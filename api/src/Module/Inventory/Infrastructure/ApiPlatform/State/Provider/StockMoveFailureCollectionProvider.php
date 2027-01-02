@@ -37,6 +37,6 @@ final readonly class StockMoveFailureCollectionProvider implements ProviderInter
             throw new BadRequestHttpException('document: name the delivery note, invoice or credit note by its id.');
         }
 
-        return array_map(static fn (StockMoveFailure $failure): StockMoveFailureResource => StockMoveFailureResource::of($failure), $this->failures->ofDocument($company, Uuid::fromString($document)));
+        return \array_map(static fn (StockMoveFailure $failure): StockMoveFailureResource => StockMoveFailureResource::of($failure), $this->failures->ofDocument($company, Uuid::fromString($document)));
     }
 }

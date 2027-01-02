@@ -512,7 +512,7 @@ final class RecurringInvoicesTest extends ApiTestCase
      */
     private function passEachDay(int $days = 0): void
     {
-        $days = array_map($this->day(...), range(0, $days));
+        $days = \array_map($this->day(...), range(0, $days));
         foreach ($days as $day) {
             $this->runOn($day);
         }
@@ -543,19 +543,19 @@ final class RecurringInvoicesTest extends ApiTestCase
             ['r' => $recurringId],
         );
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : '', $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : '', $ids);
     }
 
     /** @return list<string> what the member who writes invoices was told, oldest first */
     private function told(): array
     {
-        return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['u' => $this->userId]));
+        return \array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['u' => $this->userId]));
     }
 
     /** @return list<string> one field of what the member was told of recurring invoices, oldest first, '' where it is missing */
     private function toldOf(string $field): array
     {
-        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>:f FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['f' => $field, 'u' => $this->userId]));
+        return \array_map(static fn (mixed $value): string => \is_string($value) ? $value : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>:f FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['f' => $field, 'u' => $this->userId]));
     }
 
     /** The company's day, `$offset` days from today. */

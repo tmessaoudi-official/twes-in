@@ -454,7 +454,7 @@ class Invoice implements CompanyOwned
                     $line->getUnit(),
                     $line->getUnitPriceNet(),
                     $line->getDiscountRate(),
-                    array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+                    \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                     $ofNote ? $source : null,
                     discountAmount: $discount,
                     section: $opens,
@@ -465,7 +465,7 @@ class Invoice implements CompanyOwned
             }
         }
         $copy->writeLines($lines);
-        $copy->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
+        $copy->writeDocumentTaxes(\array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $copy->retakeTaxes();
 
         return $copy;
@@ -531,8 +531,8 @@ class Invoice implements CompanyOwned
         $header = $invoice->getHeader();
         $credit->apply(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation));
         // Nothing left stock with a deposit, so nothing of it starts as coming back.
-        $credit->writeLines(array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned && !$invoice->deposit), $invoice->getLines()));
-        $credit->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
+        $credit->writeLines(\array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned && !$invoice->deposit), $invoice->getLines()));
+        $credit->writeDocumentTaxes(\array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $credit->retakeTaxes();
 
         return $credit;
@@ -555,7 +555,7 @@ class Invoice implements CompanyOwned
             $line->getUnit(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
-            array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+            \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
             null,
             LotCode::carried($line->getProduct(), $line->getLotCode()),
             returned: $goodsReturned && $line->billsGoods(),
@@ -592,11 +592,11 @@ class Invoice implements CompanyOwned
             $changed[] = 'customerId';
         }
         $changed = [...$changed, ...$header->differencesFrom($this->getHeader())];
-        $taxesChanged = self::taxIds($documentTaxes) !== self::taxIds(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $this->getDocumentTaxes()));
+        $taxesChanged = self::taxIds($documentTaxes) !== self::taxIds(\array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $this->getDocumentTaxes()));
         if ($taxesChanged) {
             $changed[] = 'documentTaxComponentIds';
         }
-        $linesChanged = array_map(static fn (InvoiceLineDetails $line): array => $line->values(), $lines) !== array_map(static fn (InvoiceLine $line): array => $line->values(), $this->getLines());
+        $linesChanged = \array_map(static fn (InvoiceLineDetails $line): array => $line->values(), $lines) !== \array_map(static fn (InvoiceLine $line): array => $line->values(), $this->getLines());
         if ($linesChanged) {
             $changed[] = 'lines';
         }
@@ -743,7 +743,7 @@ class Invoice implements CompanyOwned
         if ([] === $added) {
             return;
         }
-        $kept = array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::detailsOf($line, $line->getQuantity()), $this->getLines());
+        $kept = \array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::detailsOf($line, $line->getQuantity()), $this->getLines());
         // A document invoices a note line once: the rest of a line it already took part of joins that line, which a
         // revision of the draft would otherwise refuse.
         $bySource = [];
@@ -766,7 +766,7 @@ class Invoice implements CompanyOwned
             $kept[$index] = self::detailsOf(
                 $existing,
                 Decimal::format(Decimal::of($existing->getQuantity())->add(Decimal::of($line->quantity)), InvoiceLineDetails::QUANTITY_DECIMALS),
-                [] === $discounts ? null : Decimal::format(Decimal::sum(array_map(Decimal::of(...), $discounts)), 3),
+                [] === $discounts ? null : Decimal::format(Decimal::sum(\array_map(Decimal::of(...), $discounts)), 3),
             );
         }
         $this->writeLines([...$kept, ...$appended]);
@@ -780,7 +780,7 @@ class Invoice implements CompanyOwned
      */
     public function linesGivingBack(Uuid $depositId): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (InvoiceLine $line): InvoiceLineDetails => self::detailsOf($line, $line->getQuantity()),
             array_filter($this->getLines(), static fn (InvoiceLine $line): bool => true === $line->getDeduction()?->deposit->getId()->equals($depositId)),
         ));
@@ -800,7 +800,7 @@ class Invoice implements CompanyOwned
             $line->getUnit(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
-            array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+            \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
             $line->getSourceDeliveryNoteLineId(),
             $line->getLotCode(),
             $line->isReturned(),
@@ -910,18 +910,18 @@ class Invoice implements CompanyOwned
         if (null === $this->number || null === $this->issueDate || InvoiceStatus::Draft === $this->status) {
             throw new \LogicException('Only an issued document says what it sold.');
         }
-        $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->getLines())));
-        $direct = array_values(array_filter(array_map(
+        $sources = array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->getLines())));
+        $direct = array_values(array_filter(\array_map(
             static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantityLeaving(), $line->getUnit()->getId(), $line->getLotCode()),
             $this->goodsLeavingWithIt(),
         )));
-        $returned = InvoiceType::CreditNote !== $this->documentType ? [] : array_values(array_filter(array_map(
+        $returned = InvoiceType::CreditNote !== $this->documentType ? [] : array_values(array_filter(\array_map(
             static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() || !$line->isReturned() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
             $this->getLines(),
         )));
         // What the corrected invoice sold through delivery notes is returned against those notes' own movements, and may be
         // left to invoice again.
-        $correctedSources = null === $this->correctsInvoice ? [] : array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->correctsInvoice->getLines())));
+        $correctedSources = null === $this->correctsInvoice ? [] : array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->correctsInvoice->getLines())));
 
         return new InvoiceIssued($this->id, $this->company->getId(), $this->establishment->getId(), $this->documentType, $this->number, $this->issueDate, $sources, $direct, $this->correctsInvoice?->getId(), $returned, $correctedSources, $this->issuedBy);
     }
@@ -1234,7 +1234,7 @@ class Invoice implements CompanyOwned
         }
         $sold = array_filter($this->getLines(), static fn (InvoiceLine $line): bool => null === $line->getDeduction());
 
-        return OperationCategory::ofProducts(array_map(static fn (InvoiceLine $line): ?Product => $line->getProduct(), $sold));
+        return OperationCategory::ofProducts(\array_map(static fn (InvoiceLine $line): ?Product => $line->getProduct(), $sold));
     }
 
     /** The category an issued document states; null on a draft and where the law asks for none. */
@@ -1270,7 +1270,7 @@ class Invoice implements CompanyOwned
     public function chargedTaxIds(): array
     {
         $ids = [];
-        foreach ([...array_merge(...array_map(static fn (InvoiceLine $line): array => $line->getTaxes(), $this->getLines())), ...$this->getDocumentTaxes()] as $tax) {
+        foreach ([...array_merge(...\array_map(static fn (InvoiceLine $line): array => $line->getTaxes(), $this->getLines())), ...$this->getDocumentTaxes()] as $tax) {
             $ids[$tax->getTaxComponent()->getId()->toRfc4122()] = true;
         }
 
@@ -1301,7 +1301,7 @@ class Invoice implements CompanyOwned
             $this->totalNet,
             self::rated($this->taxBreakdown ?? []),
             $this->totalTax,
-            array_map(static fn (array $charge): array => ['code' => self::text($charge, 'code'), 'amount' => self::text($charge, 'amount')], $this->fixedTaxes ?? []),
+            \array_map(static fn (array $charge): array => ['code' => self::text($charge, 'code'), 'amount' => self::text($charge, 'amount')], $this->fixedTaxes ?? []),
             $this->totalGross,
             self::rated($this->withholdings ?? []),
             $this->withholdingAmount,
@@ -1372,7 +1372,7 @@ class Invoice implements CompanyOwned
     {
         $keys = $this->mentions['keys'] ?? [];
 
-        return \is_array($keys) ? array_values(array_filter($keys, is_string(...))) : [];
+        return \is_array($keys) ? array_values(array_filter($keys, \is_string(...))) : [];
     }
 
     /**
@@ -1408,7 +1408,7 @@ class Invoice implements CompanyOwned
     public function exemptionsOfItsTaxes(): array
     {
         return array_values(array_unique(array_filter(
-            array_map(static fn (TaxComponent $tax): ?string => $tax->getExemptionMention(), $this->vatAtZero()),
+            \array_map(static fn (TaxComponent $tax): ?string => $tax->getExemptionMention(), $this->vatAtZero()),
             static fn (?string $mention): bool => null !== $mention,
         )));
     }
@@ -1421,7 +1421,7 @@ class Invoice implements CompanyOwned
      */
     public function taxesWithoutExemption(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (TaxComponent $tax): string => $tax->getName(),
             array_filter($this->vatAtZero(), static fn (TaxComponent $tax): bool => null === $tax->getExemptionMention()),
         ));
@@ -1447,7 +1447,7 @@ class Invoice implements CompanyOwned
     {
         $kept = $this->mentions['exemptions'] ?? [];
 
-        return \is_array($kept) ? array_values(array_filter($kept, is_string(...))) : [];
+        return \is_array($kept) ? array_values(array_filter($kept, \is_string(...))) : [];
     }
 
     /** The company's late penalty text as it read at issue; null when it had none or on a draft. */
@@ -1569,7 +1569,7 @@ class Invoice implements CompanyOwned
         if (null === $this->totalGross || null === $this->withholdingAmount) {
             throw new \LogicException(\sprintf('The invoice %s has no figures to settle.', $this->reference()));
         }
-        $paid = Decimal::sum(array_map(static fn (Payment $payment) => Decimal::of($payment->getAmount()), $this->getPayments()));
+        $paid = Decimal::sum(\array_map(static fn (Payment $payment) => Decimal::of($payment->getAmount()), $this->getPayments()));
         $credited = Decimal::of($this->amountCredited);
         $due = Decimal::of($this->totalGross)->sub(Decimal::of($this->withholdingAmount))->sub($paid)->sub($credited);
         // What was paid beyond what a credit note left due is the customer's again and lives in their credit balance.
@@ -1737,7 +1737,7 @@ class Invoice implements CompanyOwned
      */
     private static function taxIds(array $taxes): array
     {
-        return array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $taxes);
+        return \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $taxes);
     }
 
     /**
@@ -1747,7 +1747,7 @@ class Invoice implements CompanyOwned
      */
     private static function rated(array $stored): array
     {
-        return array_map(static fn (array $each): array => ['code' => self::text($each, 'code'), 'rate' => self::text($each, 'rate'), 'base' => self::text($each, 'base'), 'amount' => self::text($each, 'amount')], $stored);
+        return \array_map(static fn (array $each): array => ['code' => self::text($each, 'code'), 'rate' => self::text($each, 'rate'), 'base' => self::text($each, 'base'), 'amount' => self::text($each, 'amount')], $stored);
     }
 
     /** @param array<string, mixed> $stored */
@@ -1827,7 +1827,7 @@ class Invoice implements CompanyOwned
             if (null !== $line->leftWithLineId && InvoiceType::Invoice !== $this->documentType) {
                 throw new InvalidInvoice("lines[$index].leftWithLineId", 'Only an invoice bills goods that left before it.', 'left_with_not_drafted');
             }
-            if (null !== $line->creditedLineId && !\in_array($line->creditedLineId->toRfc4122(), array_map(static fn (InvoiceLine $credited): string => $credited->getId()->toRfc4122(), $this->correctsInvoice?->getLines() ?? []), true)) {
+            if (null !== $line->creditedLineId && !\in_array($line->creditedLineId->toRfc4122(), \array_map(static fn (InvoiceLine $credited): string => $credited->getId()->toRfc4122(), $this->correctsInvoice?->getLines() ?? []), true)) {
                 throw new InvalidInvoice("lines[$index].creditedLineId", 'A credit note\'s line gives back a line of the invoice it corrects.', 'credited_line_of_invoice');
             }
             $source = $line->sourceDeliveryNoteLineId?->toRfc4122();
@@ -1901,7 +1901,7 @@ class Invoice implements CompanyOwned
      */
     private function depositsCredited(array $lines): array
     {
-        return array_map(static fn (array $kept): InvoiceLineDetails => $kept[0], $this->keptFrom($lines));
+        return \array_map(static fn (array $kept): InvoiceLineDetails => $kept[0], $this->keptFrom($lines));
     }
 
     /**
@@ -1917,7 +1917,7 @@ class Invoice implements CompanyOwned
      */
     public function linesSentFrom(array $lines): array
     {
-        return array_map(static fn (array $kept): ?int => $kept[1], $this->keptFrom($lines));
+        return \array_map(static fn (array $kept): ?int => $kept[1], $this->keptFrom($lines));
     }
 
     /**
@@ -1929,19 +1929,19 @@ class Invoice implements CompanyOwned
      */
     private function keptFrom(array $lines): array
     {
-        $sentAt = array_map(static fn (InvoiceLineDetails $line, int $index): array => [$line, $index], $lines, array_keys($lines));
+        $sentAt = \array_map(static fn (InvoiceLineDetails $line, int $index): array => [$line, $index], $lines, array_keys($lines));
         $given = array_values(array_filter($this->correctsInvoice?->getLines() ?? [], static fn (InvoiceLine $line): bool => null !== $line->getDeduction()));
         if (null === $this->correctsInvoice || [] === $given) {
             return $sentAt;
         }
         $sold = array_values(array_filter($sentAt, static fn (array $sent): bool => null === $sent[0]->deduction));
-        if ($this->givesBackWhole($this->correctsInvoice, array_map(static fn (array $sent): InvoiceLineDetails => $sent[0], $sold))) {
-            $sent = array_values(array_filter(array_map(static fn (InvoiceLineDetails $line): ?string => $line->deduction?->deposit->getId()->toRfc4122(), $lines)));
-            $owed = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?string => $line->getDeduction()?->deposit->getId()->toRfc4122(), $given)));
+        if ($this->givesBackWhole($this->correctsInvoice, \array_map(static fn (array $sent): InvoiceLineDetails => $sent[0], $sold))) {
+            $sent = array_values(array_filter(\array_map(static fn (InvoiceLineDetails $line): ?string => $line->deduction?->deposit->getId()->toRfc4122(), $lines)));
+            $owed = array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?string => $line->getDeduction()?->deposit->getId()->toRfc4122(), $given)));
             sort($sent);
             sort($owed);
 
-            return $sent === $owed ? $sentAt : [...$sold, ...array_map(static fn (InvoiceLine $line): array => [self::creditOf($line), null], $given)];
+            return $sent === $owed ? $sentAt : [...$sold, ...\array_map(static fn (InvoiceLine $line): array => [self::creditOf($line), null], $given)];
         }
         $part = [];
         $carried = null;
@@ -1970,7 +1970,7 @@ class Invoice implements CompanyOwned
     private function givesBackWhole(self $invoice, array $sold): bool
     {
         $charged = static function (InvoiceLineDetails $line): array {
-            $taxes = array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $line->taxes);
+            $taxes = \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $line->taxes);
             sort($taxes);
 
             return [$line->product?->getId()->toRfc4122(), $line->quantity, $line->unit->getId()->toRfc4122(), $line->unitPriceNet, $line->discountRate, $taxes];
@@ -2062,7 +2062,7 @@ class Invoice implements CompanyOwned
     /** What its issued credit notes took back of its net, as a positive amount: a draft one has taken nothing. */
     public function netCredited(): string
     {
-        return Decimal::format(Decimal::sum(array_map(static fn (self $credit) => Decimal::absolute(Decimal::of($credit->totalNet ?? '0')), $this->issuedCorrections())), self::STORED_SCALE);
+        return Decimal::format(Decimal::sum(\array_map(static fn (self $credit) => Decimal::absolute(Decimal::of($credit->totalNet ?? '0')), $this->issuedCorrections())), self::STORED_SCALE);
     }
 
     /**

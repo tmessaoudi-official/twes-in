@@ -56,7 +56,7 @@ final readonly class StockLossRemovedFiles implements DeclaresRemovedFiles
             $labels = [];
             foreach ($this->connection->fetchFirstColumn(
                 'SELECT id FROM stock_movement WHERE company_id = :company AND id IN (:ids)',
-                ['company' => $company->getId()->toRfc4122(), 'ids' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)],
+                ['company' => $company->getId()->toRfc4122(), 'ids' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)],
                 ['ids' => ArrayParameterType::STRING],
             ) as $id) {
                 $labels[Rows::text($id)] = null;

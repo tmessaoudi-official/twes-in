@@ -199,7 +199,7 @@ final class ProductScanTest extends ApiTestCase
     private function aProductWith(array $codes, string $price = '10', array $taxCodes = [], string $reference = 'ART-001'): string
     {
         $taxes = static::getContainer()->get(TaxComponentRepository::class);
-        $taxIds = array_map(function (string $code) use ($taxes): string {
+        $taxIds = \array_map(function (string $code) use ($taxes): string {
             $tax = $taxes->ofCodeInCompany($code, $this->company->getId());
             self::assertNotNull($tax);
 

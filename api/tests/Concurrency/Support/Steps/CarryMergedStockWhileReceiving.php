@@ -58,7 +58,7 @@ final class CarryMergedStockWhileReceiving implements RaceStep
             Signal::awaitAnotherBlocked($connection);
             $line = static fn (Uuid $product): OrderedGoods => new OrderedGoods(Uuid::v7(), $product, RacerContext::unitOf($container, $product), $place, '3', null, null, false);
 
-            return \count($container->get(KeepStock::class)->receiveOrdered($company, array_map($line, $received), new ReceiptDocument(), null, null));
+            return \count($container->get(KeepStock::class)->receiveOrdered($company, \array_map($line, $received), new ReceiptDocument(), null, null));
         });
     }
 
@@ -69,7 +69,7 @@ final class CarryMergedStockWhileReceiving implements RaceStep
             $company,
             $container->get(RecordCatalogue::class)->subject('product'),
             $kept->toRfc4122(),
-            array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged),
+            \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged),
             new MergeActor($actor, static fn (string $permission): bool => true),
         )->getId();
     }

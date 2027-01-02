@@ -102,7 +102,7 @@ final readonly class CustomerPrice
     {
         $taxes = $this->lineTaxes($company, array_values(array_unique($taxComponentIds)));
 
-        return array_map(function (string $quantity) use ($company, $unitPriceNet, $taxes): PricePreview {
+        return \array_map(function (string $quantity) use ($company, $unitPriceNet, $taxes): PricePreview {
             $totals = $this->counted($company, $quantity, $unitPriceNet, $taxes);
 
             return new PricePreview($quantity, $totals->subtotalNet, $totals->totalTax, $totals->total);

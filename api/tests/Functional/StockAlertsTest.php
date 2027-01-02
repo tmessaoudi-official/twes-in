@@ -66,7 +66,7 @@ final class StockAlertsTest extends ApiTestCase
         self::assertSame([], $this->effects('stock.count_difference'), 'nor to the person who counted');
 
         $this->movement('count', $site, '7');
-        self::assertSame(['-3.000'], array_map(static fn (mixed $effect): mixed => \is_array($effect) && \is_array($effect['params'] ?? null) ? $effect['params']['difference'] ?? null : null, $this->effects('stock.count_difference')), 'the person who counted hears what was booked');
+        self::assertSame(['-3.000'], \array_map(static fn (mixed $effect): mixed => \is_array($effect) && \is_array($effect['params'] ?? null) ? $effect['params']['difference'] ?? null : null, $this->effects('stock.count_difference')), 'the person who counted hears what was booked');
 
         $told = $this->told('stock.count_difference');
         self::assertSame([$this->bossId], $this->recipients($told), 'the person who counted knows; the other keepers are told, a reader is not');

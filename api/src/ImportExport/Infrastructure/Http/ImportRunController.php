@@ -83,7 +83,7 @@ final readonly class ImportRunController
         $company = $this->company($companyId);
         $subjects = array_values(array_filter($this->catalogue->keys(), fn (string $key): bool => $this->mayWrite($company, $key)));
 
-        return new JsonResponse(array_map(static fn (array $recent): array => [
+        return new JsonResponse(\array_map(static fn (array $recent): array => [
             'id' => $recent['run']->getId()->toRfc4122(),
             'subject' => $recent['run']->getSubject(),
             'at' => $recent['run']->getAt()->format(\DATE_ATOM),
@@ -117,7 +117,7 @@ final readonly class ImportRunController
     public function restoreJob(Request $request, string $companyId, string $removalId): Response
     {
         // Reached as the bin's restore is, under any permission an import could need, the import's own asked once read.
-        $writes = array_values(array_unique(array_map(fn (string $key): string => $this->catalogue->declaration($key)->permission(), $this->catalogue->keys())));
+        $writes = array_values(array_unique(\array_map(fn (string $key): string => $this->catalogue->declaration($key)->permission(), $this->catalogue->keys())));
         $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $writes);
         $id = CompanyPath::identifier(['removalId' => $removalId], 'removalId');
 

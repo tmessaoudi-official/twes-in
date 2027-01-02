@@ -100,7 +100,7 @@ final readonly class SalesByCustomerReport implements DeclaresReport
         $from = $period->from->format('Y-m-d');
         $to = $period->to->format('Y-m-d');
 
-        return array_map(static function (array $row) use ($narrowed, $from, $to, $before): ReportRow {
+        return \array_map(static function (array $row) use ($narrowed, $from, $to, $before): ReportRow {
             $customer = self::text($row['customer_id']);
 
             // The invoices list's own address: the customer, the period's issue days, every kind of document, and the
@@ -138,7 +138,7 @@ final readonly class SalesByCustomerReport implements DeclaresReport
             ['limit' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['id']),
             null === $row['number'] ? null : self::text($row['number']),

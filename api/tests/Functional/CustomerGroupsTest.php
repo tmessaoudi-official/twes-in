@@ -70,7 +70,7 @@ final class CustomerGroupsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type']);
         $this->getJson($this->path());
-        self::assertSame([['Grossistes B2B', 2]], array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
+        self::assertSame([['Grossistes B2B', 2]], \array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
     }
 
     public function testARevisionThatChangesNothingKeepsItsVersionAndOneWithoutAVersionIsRefused(): void

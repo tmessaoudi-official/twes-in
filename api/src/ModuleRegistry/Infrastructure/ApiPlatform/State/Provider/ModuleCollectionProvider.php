@@ -33,6 +33,6 @@ final readonly class ModuleCollectionProvider implements ProviderInterface
 
         $waiting = $this->interests->keysOf($company->getId());
 
-        return array_map(static fn (ModuleView $view) => ModuleResource::of($view, \in_array($view->manifest->key, $waiting, true)), $this->manage->list($company));
+        return \array_map(static fn (ModuleView $view) => ModuleResource::of($view, \in_array($view->manifest->key, $waiting, true)), $this->manage->list($company));
     }
 }

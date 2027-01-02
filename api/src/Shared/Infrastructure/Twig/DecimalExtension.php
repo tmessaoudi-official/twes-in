@@ -72,7 +72,7 @@ final class DecimalExtension extends AbstractExtension
         $groups = array_reverse(str_split(strrev('' === $integer ? '0' : $integer), 3));
         $decimals = str_pad(rtrim($parts[3] ?? '', '0'), $minimumDecimals, '0');
 
-        return $this->sign($parts[1], $language).implode($thousands, array_map(strrev(...), $groups)).('' === $decimals ? '' : $point.$decimals);
+        return $this->sign($parts[1], $language).implode($thousands, \array_map(strrev(...), $groups)).('' === $decimals ? '' : $point.$decimals);
     }
 
     public function deduction(string $value, int $minimumDecimals, string $language, string $style = 'auto'): string

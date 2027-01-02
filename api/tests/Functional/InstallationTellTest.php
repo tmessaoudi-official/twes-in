@@ -58,7 +58,7 @@ final class InstallationTellTest extends ApiTestCase
         self::assertEqualsCanonicalizing([
             [$owner->getId()->toRfc4122(), $shop->getId()->toRfc4122()],
             [$second->getId()->toRfc4122(), $other->getId()->toRfc4122()],
-        ], array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
+        ], \array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
         self::assertSame(['version' => 'v2026.10.21.1', 'previous' => 'v2026.10.20.1'], json_decode($this->stringAt($told[0], 'payload'), true));
     }
 
@@ -125,7 +125,7 @@ final class InstallationTellTest extends ApiTestCase
             self::assertSame($operator->getId()->toRfc4122(), $row['recipient_id']);
             self::assertNull($row['company_id']);
         }
-        self::assertContains(['check' => 'api (502)'], array_map(fn (array $row): mixed => json_decode($this->stringAt($row, 'payload'), true), $rows));
+        self::assertContains(['check' => 'api (502)'], \array_map(fn (array $row): mixed => json_decode($this->stringAt($row, 'payload'), true), $rows));
     }
 
     /** A line the script could not have meant is refused whole, so nothing half-said reaches anyone. */
@@ -172,7 +172,7 @@ final class InstallationTellTest extends ApiTestCase
         self::assertEqualsCanonicalizing([
             [$owner->getId()->toRfc4122(), $shop->getId()->toRfc4122()],
             [$operator->getId()->toRfc4122(), null],
-        ], array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
+        ], \array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
         self::assertSame(['from' => '192.168.1.20', 'to' => '192.168.1.42'], json_decode($this->stringAt($told[0], 'payload'), true));
 
         $refused = $this->tell('installation.address_moved', 'from=192.168.1.42', 'to=https://evil.example/x');
@@ -200,12 +200,12 @@ final class InstallationTellTest extends ApiTestCase
         self::assertEqualsCanonicalizing([
             [$owner->getId()->toRfc4122(), $shop->getId()->toRfc4122()],
             [$operator->getId()->toRfc4122(), null],
-        ], array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
+        ], \array_map(static fn (array $row): array => [$row['recipient_id'], $row['company_id']], $told));
         self::assertSame(['version' => 'v2026.10.21.1', 'previous' => 'v2026.10.20.1'], json_decode($this->stringAt($told[0], 'payload'), true));
 
         self::assertGreaterThan(0, $this->deliverQueued());
         $toOwner = array_values(array_filter(self::getMailerMessages(), static fn (RawMessage $mail): bool => $mail instanceof Email
-            && \in_array('owner@shop.test', array_map(static fn ($address): string => $address->getAddress(), $mail->getTo()), true)));
+            && \in_array('owner@shop.test', \array_map(static fn ($address): string => $address->getAddress(), $mail->getTo()), true)));
         self::assertCount(1, $toOwner);
         $body = (string) $toOwner[0]->getHtmlBody();
         self::assertStringContainsString('v2026.10.21.1', $body);

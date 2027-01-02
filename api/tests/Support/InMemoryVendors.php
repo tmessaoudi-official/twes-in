@@ -64,14 +64,14 @@ final class InMemoryVendors implements VendorRepository
             static fn (Vendor $v): bool => null === $v->getMergedInto() && mb_strlen(trim($words)) >= 3 && InMemorySearch::finds($words, '', [$v->getProfile()->name]),
         );
 
-        return array_values(array_map(static fn (Vendor $v): Uuid => $v->getId(), $named));
+        return array_values(\array_map(static fn (Vendor $v): Uuid => $v->getId(), $named));
     }
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
         return array_values(array_filter(
             $this->ofCompany($companyId),
-            static fn (Vendor $v): bool => \in_array($v->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true),
+            static fn (Vendor $v): bool => \in_array($v->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true),
         ));
     }
 

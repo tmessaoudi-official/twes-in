@@ -124,7 +124,7 @@ final readonly class ActivityByMemberReport implements DeclaresReport
         $from = $period->from->format('Y-m-d');
         $to = $period->to->format('Y-m-d');
 
-        return array_map(static function (array $row) use ($from, $to): ReportRow {
+        return \array_map(static function (array $row) use ($from, $to): ReportRow {
             $user = self::text($row['user_id']);
             $name = null === $row['display_name'] || '' === TypedText::trimmed(self::text($row['display_name'])) ? self::text($row['email']) : self::text($row['display_name']);
 

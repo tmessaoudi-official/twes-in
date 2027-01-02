@@ -38,7 +38,7 @@ final readonly class DeliveryNoteProductPickProvider implements ProviderInterfac
 
         $ids = $this->asked->of($operation);
 
-        return array_map(DeliveryNoteProductPickResource::of(...), [] === $ids
+        return \array_map(DeliveryNoteProductPickResource::of(...), [] === $ids
             ? $this->products->matching($company, Paging::text($operation) ?? '')
             : $this->products->byIds($company, $ids));
     }

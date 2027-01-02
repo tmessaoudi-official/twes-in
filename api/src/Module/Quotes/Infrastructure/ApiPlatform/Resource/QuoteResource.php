@@ -603,12 +603,12 @@ final class QuoteResource
         $resource->invoiceId = $quote->getInvoiceId()?->toRfc4122();
         $resource->invoiced = $invoiced;
         $resource->attachmentCount = $attachmentCount;
-        $resource->deposits = array_map(static fn (QuoteDeposit $deposit): array => ['invoiceId' => $deposit->invoiceId, 'number' => $deposit->number, 'status' => $deposit->status, 'total' => $deposit->total, 'stands' => $deposit->stands], $deposits);
+        $resource->deposits = \array_map(static fn (QuoteDeposit $deposit): array => ['invoiceId' => $deposit->invoiceId, 'number' => $deposit->number, 'status' => $deposit->status, 'total' => $deposit->total, 'stands' => $deposit->stands], $deposits);
         $resource->customerReference = $header->customerReference;
         $resource->notesPrinted = $header->notesPrinted;
         $resource->notesInternal = $header->notesInternal;
         $resource->discountAmount = $header->discountAmount;
-        $resource->lines = array_map(static fn (QuoteLine $line, LineTotals $figures): array => [
+        $resource->lines = \array_map(static fn (QuoteLine $line, LineTotals $figures): array => [
             'productId' => $line->getProduct()?->getId()->toRfc4122(),
             'productReference' => $line->getProduct()?->getReference(),
             'productName' => $line->getProduct()?->getDetails()->name,
@@ -618,20 +618,20 @@ final class QuoteResource
             'unitPriceNet' => $line->getUnitPriceNet(),
             'discountRate' => $line->getDiscountRate(),
             'discountAmount' => $line->getDiscountAmount(),
-            'taxComponentIds' => array_map(static fn (QuoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
+            'taxComponentIds' => \array_map(static fn (QuoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
             'net' => $figures->net,
             'id' => $line->getId()->toRfc4122(),
             'onNotes' => Decimal::format(Decimal::of($deliveries?->onNotes[$line->getId()->toRfc4122()] ?? '0'), 3),
             'delivered' => Decimal::format(Decimal::of($deliveries?->delivered[$line->getId()->toRfc4122()] ?? '0'), 3),
             'alreadyOut' => $alreadyOut[$line->getId()->toRfc4122()] ?? '0.000',
         ], $quote->getLines(), $totals->lines);
-        $resource->deliveryNotes = array_map(static fn (QuoteDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $deliveries->notes ?? []);
+        $resource->deliveryNotes = \array_map(static fn (QuoteDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $deliveries->notes ?? []);
         $resource->delivery = self::delivery($quote, $deliveries);
         $resource->taxBasis = $quote->getTaxBasis()->value;
         $resource->subtotalNet = $totals->subtotalNet;
         $resource->documentDiscount = $totals->documentDiscount;
         $resource->savings = $totals->savings();
-        $resource->taxes = array_map(static fn (TaxTotal $tax): array => [
+        $resource->taxes = \array_map(static fn (TaxTotal $tax): array => [
             'code' => $tax->code,
             'rate' => Decimal::format(Decimal::of($tax->rate->percentage()), 3),
             'base' => $tax->base,
@@ -656,7 +656,7 @@ final class QuoteResource
                 self::uuid(self::text($line, 'unitId')),
                 self::text($line, 'unitPriceNet'),
                 self::text($line, 'discountRate'),
-                \is_array($taxIds) ? array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $taxIds)) : null,
+                \is_array($taxIds) ? array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $taxIds)) : null,
                 self::text($line, 'discountAmount'),
             );
         }

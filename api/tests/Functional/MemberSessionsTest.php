@@ -45,7 +45,7 @@ final class MemberSessionsTest extends ApiTestCase
         $this->getJson($this->path($clerk));
         self::assertResponseIsSuccessful();
         $sessions = $this->jsonList();
-        self::assertSame(['Safari on iPhone'], array_map(fn (array $s): string => $this->stringAt($s, 'device'), $sessions));
+        self::assertSame(['Safari on iPhone'], \array_map(fn (array $s): string => $this->stringAt($s, 'device'), $sessions));
         self::assertNotSame('', $this->stringAt($sessions[0], 'address'), 'the address it was used from is shown');
 
         $this->sendJson('DELETE', $this->path($clerk).'/'.$this->stringAt($sessions[0], 'id'));
@@ -100,7 +100,7 @@ final class MemberSessionsTest extends ApiTestCase
         $this->ownerSignedIn();
 
         $this->getJson($this->path($clerk));
-        self::assertSame(['Firefox on Linux'], array_map(fn (array $s): string => $this->stringAt($s, 'device'), $this->jsonList()));
+        self::assertSame(['Firefox on Linux'], \array_map(fn (array $s): string => $this->stringAt($s, 'device'), $this->jsonList()));
 
         $this->sendJson('DELETE', $this->path($clerk));
         self::assertSame(1, $this->json()['ended'] ?? null);

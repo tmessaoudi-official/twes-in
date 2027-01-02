@@ -33,7 +33,7 @@ final readonly class ProductSubstitutesProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
 
         try {
-            return array_map(static fn (Product $product): ProductSubstituteResource => ProductSubstituteResource::of($product), $this->manage->substitutesOf($company, CompanyPath::identifier($uriVariables, 'productId')));
+            return \array_map(static fn (Product $product): ProductSubstituteResource => ProductSubstituteResource::of($product), $this->manage->substitutesOf($company, CompanyPath::identifier($uriVariables, 'productId')));
         } catch (ProductNotFound $absent) {
             throw new NotFoundHttpException('No such product.', $absent);
         }

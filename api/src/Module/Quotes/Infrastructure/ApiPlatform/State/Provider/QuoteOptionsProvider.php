@@ -48,7 +48,7 @@ final readonly class QuoteOptionsProvider implements ProviderInterface
         $options = new QuoteOptionsResource();
         $options->currency = $company->getCurrency();
         $options->currencyScale = $this->scales->of($company->getCurrency());
-        $options->establishments = array_map(static fn (Establishment $establishment): array => [
+        $options->establishments = \array_map(static fn (Establishment $establishment): array => [
             'id' => $establishment->getId()->toRfc4122(),
             'code' => $establishment->getCode(),
             'name' => $establishment->getName(),
@@ -62,8 +62,8 @@ final readonly class QuoteOptionsProvider implements ProviderInterface
             'decimals' => $unit->getDecimals(),
         ];
         $units = $this->units->ofCompany($companyId);
-        $options->units = array_values(array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => $unit->isActive())));
-        $options->retiredUnits = array_values(array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => !$unit->isActive())));
+        $options->units = array_values(\array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => $unit->isActive())));
+        $options->retiredUnits = array_values(\array_map($asUnit, array_filter($units, static fn (Unit $unit): bool => !$unit->isActive())));
         $asTax = static fn (TaxComponent $tax): array => [
             'id' => $tax->getId()->toRfc4122(),
             'code' => $tax->getCode(),
@@ -77,8 +77,8 @@ final readonly class QuoteOptionsProvider implements ProviderInterface
             'isDefault' => $tax->isDefault(),
         ];
         $taxes = $this->taxes->ofCompany($companyId);
-        $options->taxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => $tax->isActive())));
-        $options->retiredTaxes = array_values(array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => !$tax->isActive())));
+        $options->taxes = array_values(\array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => $tax->isActive())));
+        $options->retiredTaxes = array_values(\array_map($asTax, array_filter($taxes, static fn (TaxComponent $tax): bool => !$tax->isActive())));
 
         $options->lineDiscountAmountEntry = LineDiscountEntrySettings::entryOf($this->settings, $company);
 

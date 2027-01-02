@@ -65,7 +65,7 @@ final readonly class RepeatStockDrawingProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }
 
-        $data->drawings = array_map(
+        $data->drawings = \array_map(
             static fn (StockLocation $copy): StockDrawingResource => StockDrawingResource::ofDrawn($copy),
             $copies,
         );

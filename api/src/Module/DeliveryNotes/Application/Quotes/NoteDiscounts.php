@@ -181,7 +181,7 @@ final readonly class NoteDiscounts
             }
         }
 
-        return array_map(static function (array $lines): array {
+        return \array_map(static function (array $lines): array {
             uasort($lines, static fn (array $one, array $other): int => strcmp($one[0], $other[0]));
 
             return $lines;

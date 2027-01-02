@@ -146,7 +146,7 @@ final class PlatformAccountResource
         $resource->platformOperator = $view->platformOperator;
         $resource->createdAt = $view->createdAt;
         $resource->passwordLockedUntil = $view->passwordLockedUntil;
-        $resource->companies = null === $companies ? null : array_map(PlatformAccountCompanyRow::of(...), $companies);
+        $resource->companies = null === $companies ? null : \array_map(PlatformAccountCompanyRow::of(...), $companies);
 
         return $resource;
     }

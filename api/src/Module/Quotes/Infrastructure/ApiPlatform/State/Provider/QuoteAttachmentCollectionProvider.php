@@ -32,7 +32,7 @@ final readonly class QuoteAttachmentCollectionProvider implements ProviderInterf
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), QuotePermission::READ);
 
         try {
-            return array_map(QuoteAttachmentResource::of(...), $this->manage->attachments($company, CompanyPath::identifier($uriVariables, 'quoteId')));
+            return \array_map(QuoteAttachmentResource::of(...), $this->manage->attachments($company, CompanyPath::identifier($uriVariables, 'quoteId')));
         } catch (QuoteNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

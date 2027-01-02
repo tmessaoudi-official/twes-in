@@ -42,7 +42,7 @@ final class SearchText extends FunctionNode
 
     public function getSql(SqlWalker $sqlWalker): string
     {
-        return 'search_text('.implode(', ', array_map(static fn (Node $part): string => $sqlWalker->walkStringPrimary($part), $this->parts)).')';
+        return 'search_text('.implode(', ', \array_map(static fn (Node $part): string => $sqlWalker->walkStringPrimary($part), $this->parts)).')';
     }
 
     /** Words as LIKE reads them literally: a `%` or `_` someone typed is looked for, not a wildcard. */

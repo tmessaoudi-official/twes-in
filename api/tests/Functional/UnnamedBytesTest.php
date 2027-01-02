@@ -91,7 +91,7 @@ final class UnnamedBytesTest extends ApiTestCase
 
             Clock::set(new MockClock($written->modify('+26 hours')));
             $found = $this->storedFindings();
-            self::assertSame(['1 stored files no row names'], array_map(static fn (DataFinding $finding): string => $finding->detail, $found), 'the task should have taken it an hour ago');
+            self::assertSame(['1 stored files no row names'], \array_map(static fn (DataFinding $finding): string => $finding->detail, $found), 'the task should have taken it an hour ago');
 
             $this->removeDue();
             self::assertSame([], $this->storedFindings());
@@ -200,7 +200,7 @@ final class UnnamedBytesTest extends ApiTestCase
     {
         $found = array_filter(static::getContainer()->get(RunDataChecks::class)->findings(), static fn (DataFinding $finding): bool => 'files.stored' === $finding->check && null === $finding->companyId);
 
-        return array_values(array_map(static fn (DataFinding $finding): string => $finding->detail, $found));
+        return array_values(\array_map(static fn (DataFinding $finding): string => $finding->detail, $found));
     }
 
     private function writtenWithNoRow(string $contents): string

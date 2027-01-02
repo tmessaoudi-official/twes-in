@@ -61,7 +61,7 @@ final class RecoveryCodeTest extends TestCase
         $set = RecoveryCode::generateSet($count);
 
         self::assertCount($count, $set);
-        self::assertCount($count, array_unique(array_map(static fn (RecoveryCode $c): string => $c->raw, $set)));
+        self::assertCount($count, array_unique(\array_map(static fn (RecoveryCode $c): string => $c->raw, $set)));
     }
 
     public function testASetOfNoCodeIsRefused(): void

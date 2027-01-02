@@ -88,7 +88,7 @@ final class Version20260922210000 extends AbstractMigration
         if (!\in_array(\strlen($code), [8, 12, 13, 14], true) || 1 !== preg_match('/^[0-9]+$/', $code)) {
             return $code;
         }
-        $digits = array_map(intval(...), str_split($code));
+        $digits = \array_map(\intval(...), str_split($code));
         $check = array_pop($digits);
         $sum = 0;
         foreach (array_reverse($digits) as $place => $digit) {

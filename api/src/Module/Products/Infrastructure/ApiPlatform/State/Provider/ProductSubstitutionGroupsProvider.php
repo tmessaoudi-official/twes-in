@@ -29,7 +29,7 @@ final readonly class ProductSubstitutionGroupsProvider implements ProviderInterf
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
 
-        return array_map(static function (array $group): ProductSubstitutionGroupResource {
+        return \array_map(static function (array $group): ProductSubstitutionGroupResource {
             $resource = new ProductSubstitutionGroupResource();
             $resource->name = $group['name'];
             $resource->products = $group['products'];

@@ -180,7 +180,7 @@ final class TextCatalogueTest extends ApiTestCase
     /** @return list<string> each item as « domain key » */
     private function found(): array
     {
-        return array_map(fn (array $item): string => $this->stringAt($item, 'domain').' '.$this->stringAt($item, 'key'), $this->items());
+        return \array_map(fn (array $item): string => $this->stringAt($item, 'domain').' '.$this->stringAt($item, 'key'), $this->items());
     }
 
     /** @return list<array<string, mixed>> */

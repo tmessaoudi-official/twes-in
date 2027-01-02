@@ -67,7 +67,9 @@ final readonly class InviteToCompany implements DeclaresAuditActions
      * What the actor's role refuses, said before the proof of who is at the screen is asked: nobody proves themselves
      * only to be told no.
      *
-     * @throws CompanyNotFound|UnknownRole|RoleNotManageable
+     * @throws CompanyNotFound
+     * @throws UnknownRole
+     * @throws RoleNotManageable
      */
     public function assertMayInvite(InviteRequest $request, ?Uuid $actorUserId): void
     {
@@ -83,7 +85,10 @@ final readonly class InviteToCompany implements DeclaresAuditActions
     /**
      * An invitation the platform sends, by the operator who acts for it and whom the journal names.
      *
-     * @throws CompanyNotFound|UnknownRole|RoleNotManageable|AlreadyAMember
+     * @throws CompanyNotFound
+     * @throws UnknownRole
+     * @throws RoleNotManageable
+     * @throws AlreadyAMember
      */
     public function handleForPlatform(InviteRequest $request, Uuid $operatorUserId): InviteOutcome
     {
@@ -166,7 +171,9 @@ final readonly class InviteToCompany implements DeclaresAuditActions
      *
      * @return array{Company, Role, ?Invitation} the company, the role, and the open invitation of that address
      *
-     * @throws CompanyNotFound|UnknownRole|RoleNotManageable
+     * @throws CompanyNotFound
+     * @throws UnknownRole
+     * @throws RoleNotManageable
      */
     private function bounded(InviteRequest $request, ?Uuid $actorUserId, bool $forPlatform = false, bool $held = false): array
     {

@@ -87,14 +87,14 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         }
         $this->entityManager
             ->createQuery('SELECT q, l, lt, u, p FROM '.Quote::class.' q LEFT JOIN q.lines l LEFT JOIN l.taxes lt LEFT JOIN l.unit u LEFT JOIN l.product p WHERE q.id IN (:ids)')
-            ->setParameter('ids', array_map(static fn (Quote $quote): string => $quote->getId()->toRfc4122(), $quotes), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Quote $quote): string => $quote->getId()->toRfc4122(), $quotes), ArrayParameterType::STRING)
             ->getResult();
     }
 
     public function statusCounts(Uuid $companyId, QuoteSearch $search): array
     {
         // The chips narrow by status themselves, so whatever status the search carried is left aside.
-        $counts = array_fill_keys(array_map(static fn (QuoteStatus $status): string => $status->value, QuoteStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (QuoteStatus $status): string => $status->value, QuoteStatus::cases()), 0);
         /** @var list<array{status: QuoteStatus, total: int|string}> $rows the column is mapped to the enum */
         $rows = $this->filtered($companyId, $search->withoutStatus())
             ->select('q.status AS status', 'COUNT(q.id) AS total')->groupBy('q.status')
@@ -121,7 +121,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
             ->andWhere('q.invoiceId IS NOT NULL')
             ->getQuery()->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     /** The company's quotes narrowed as a search asks, its order and its page left to the caller. */
@@ -135,7 +135,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         $words = TypedText::trimmed($search->text ?? '');
         if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->customersNamed) {
             $query->andWhere(self::MATCHES_WORDS_OR_CUSTOMERS)->setParameter('text', SearchText::escapeLike($words))
-                ->setParameter('customersNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
+                ->setParameter('customersNamed', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
         } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
@@ -145,7 +145,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         $status = [];
         if ([] !== $search->statuses) {
             $status[] = 'q.status IN (:statuses)';
-            $query->setParameter('statuses', array_map(static fn (QuoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $query->setParameter('statuses', \array_map(static fn (QuoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
         }
         if ($search->expired) {
             // As `Quote::isExpired` reads it.
@@ -157,7 +157,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
             $status[] = '(q.status = :accepted AND q.invoiceId IS NOT NULL'.([] === $search->invoicesGone ? '' : ' AND q.invoiceId NOT IN (:invoicesGone)').')';
             $query->setParameter('accepted', QuoteStatus::Accepted->value);
             if ([] !== $search->invoicesGone) {
-                $query->setParameter('invoicesGone', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->invoicesGone), ArrayParameterType::STRING);
+                $query->setParameter('invoicesGone', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->invoicesGone), ArrayParameterType::STRING);
             }
         }
         if ([] !== $status) {
@@ -166,7 +166,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
             $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
-                ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
+                ->setParameter('customerIds', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'q.issueDate', 'issued', $search->issueDate);
 
@@ -213,7 +213,7 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
             ->where('q.id IN (SELECT IDENTITY(l.quote) FROM '.QuoteLine::class.' l WHERE l.id IN (:ids))')
             ->andWhere('q.company = :company')
             ->orderBy('q.id')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery();
         if ($locked) {

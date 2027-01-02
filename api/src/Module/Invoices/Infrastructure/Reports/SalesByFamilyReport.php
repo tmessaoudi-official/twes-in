@@ -121,7 +121,7 @@ final readonly class SalesByFamilyReport implements DeclaresReport
         );
         $costing = ($context->may)(ProductPermission::COST_READ);
 
-        return array_map(static function (array $row) use ($costing, $before): ReportRow {
+        return \array_map(static function (array $row) use ($costing, $before): ReportRow {
             $named = null !== $row['category_id'];
             $cells = [
                 'family' => $named ? self::text($row['name']) : null,
@@ -163,7 +163,7 @@ final readonly class SalesByFamilyReport implements DeclaresReport
             ['limit' => ParameterType::INTEGER, 'scale' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['document']),
             null === $row['number'] ? null : self::text($row['number']),

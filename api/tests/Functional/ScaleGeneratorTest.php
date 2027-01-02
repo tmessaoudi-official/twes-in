@@ -54,7 +54,7 @@ final class ScaleGeneratorTest extends ApiTestCase
 
         $found = static::getContainer()->get(CompanyReferences::class)->crossCompanyReferences();
 
-        self::assertContains('invoice.customer_id', array_map(static fn (array $hit): string => $hit['table'].'.'.$hit['column'], $found));
+        self::assertContains('invoice.customer_id', \array_map(static fn (array $hit): string => $hit['table'].'.'.$hit['column'], $found));
     }
 
     public function testNumbersFollowTheIssueDatesAndTheSeriesResumesAfterThem(): void

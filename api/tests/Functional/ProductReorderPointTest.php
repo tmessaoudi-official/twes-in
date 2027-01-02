@@ -185,7 +185,7 @@ final class ProductReorderPointTest extends ApiTestCase
     /** @return list<array{mixed, mixed}> each establishment and its point, read row by row: array_column drops a null */
     private function rows(): array
     {
-        return array_map(static fn (array $row): array => [$row['establishmentId'] ?? null, $row['quantity'] ?? null], $this->jsonList());
+        return \array_map(static fn (array $row): array => [$row['establishmentId'] ?? null, $row['quantity'] ?? null], $this->jsonList());
     }
 
     private function points(?string $establishmentId = null): string

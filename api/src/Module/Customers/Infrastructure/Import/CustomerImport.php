@@ -485,7 +485,7 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
     {
         $codes = $record->value('default_tax_codes');
         if (null === $codes) {
-            return $record->empties('default_tax_codes') ? [] : array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
+            return $record->empties('default_tax_codes') ? [] : \array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
         }
 
         $ids = [];

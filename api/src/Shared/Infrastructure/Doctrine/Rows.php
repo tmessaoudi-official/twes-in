@@ -117,6 +117,6 @@ final class Rows
      */
     public static function texts(array $values): array
     {
-        return array_map(self::text(...), $values);
+        return \array_map(self::text(...), $values);
     }
 }

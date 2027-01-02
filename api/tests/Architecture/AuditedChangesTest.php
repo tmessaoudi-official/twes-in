@@ -35,7 +35,7 @@ final class AuditedChangesTest extends TestCase
         $missing = [];
         foreach (self::applicationClasses() as $class) {
             $parameters = new \ReflectionClass($class)->getConstructor()?->getParameters() ?? [];
-            $types = array_map(static fn (\ReflectionParameter $parameter): string => (string) $parameter->getType(), $parameters);
+            $types = \array_map(static fn (\ReflectionParameter $parameter): string => (string) $parameter->getType(), $parameters);
             if (!\in_array(AuditTrail::class, $types, true) || isset(self::AUTH_EVENTS[$class])) {
                 continue;
             }

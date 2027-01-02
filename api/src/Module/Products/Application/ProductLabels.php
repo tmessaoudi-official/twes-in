@@ -70,7 +70,7 @@ final readonly class ProductLabels
     private function label(Product $product, bool $withCosts): array
     {
         $codes = array_values(array_filter(
-            array_map(ScannedCode::barcode(...), $product->getBarcodes()),
+            \array_map(ScannedCode::barcode(...), $product->getBarcodes()),
             static fn (ScannedCode $code): bool => $withCosts || BarcodeRole::Supplier !== $code->role,
         ));
         // Loose goods hold no code of their own to print (a supplier's is theirs): the label carries the reference,
@@ -84,7 +84,7 @@ final readonly class ProductLabels
             'productId' => $product->getId()->toRfc4122(),
             'reference' => $product->getReference(),
             'name' => $product->getDetails()->name,
-            'codes' => array_map(fn (ScannedCode $code): array => [
+            'codes' => \array_map(fn (ScannedCode $code): array => [
                 'code' => $code->code,
                 'role' => $code->role->value,
                 'quantity' => $code->quantity,

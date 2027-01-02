@@ -735,7 +735,7 @@ final class InvoiceResource
         $resource->deposit = $invoice->isDeposit();
         $resource->takesGoodsBack = $invoice->takesGoodsBack();
         $resource->quoteId = $invoice->getQuoteId()?->toRfc4122();
-        $resource->deliveryNotes = array_map(static fn (SourceDeliveryNote $note): array => ['deliveryNoteId' => $note->id->toRfc4122(), 'number' => $note->number], $deliveryNotes);
+        $resource->deliveryNotes = \array_map(static fn (SourceDeliveryNote $note): array => ['deliveryNoteId' => $note->id->toRfc4122(), 'number' => $note->number], $deliveryNotes);
         $resource->creditNoteReason = $invoice->getCreditNoteReason();
         $resource->number = $invoice->getNumber();
         $resource->status = $invoice->getStatus()->value;
@@ -755,9 +755,9 @@ final class InvoiceResource
         $resource->purchaseAttestationNumber = $header->purchaseAttestation?->number;
         $resource->purchaseAttestationDate = $header->purchaseAttestation?->date->format('Y-m-d');
         $resource->vatOnDebits = $invoice->getVatOnDebits();
-        $resource->documentTaxComponentIds = array_map(static fn (InvoiceTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $invoice->getDocumentTaxes());
+        $resource->documentTaxComponentIds = \array_map(static fn (InvoiceTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $invoice->getDocumentTaxes());
         $discountsGivenBack = $invoice->discountsGivenBack();
-        $resource->lines = array_map(static fn (InvoiceLine $line, array $fixed): array => [
+        $resource->lines = \array_map(static fn (InvoiceLine $line, array $fixed): array => [
             'id' => $line->getId()->toRfc4122(),
             'productId' => $line->getProduct()?->getId()->toRfc4122(),
             'productReference' => $line->getProduct()?->getReference(),
@@ -768,7 +768,7 @@ final class InvoiceResource
             'unitPriceNet' => $line->getUnitPriceNet(),
             'discountRate' => $line->getDiscountRate(),
             'discountAmount' => $line->getDiscountAmount(),
-            'taxComponentIds' => array_map(static fn (InvoiceLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
+            'taxComponentIds' => \array_map(static fn (InvoiceLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
             'sourceDeliveryNoteLineId' => $line->getSourceDeliveryNoteLineId()?->toRfc4122(),
             'sourceLeft' => $sourceRoom[$line->getSourceDeliveryNoteLineId()?->toRfc4122() ?? ''] ?? null,
             'productTracking' => $line->getProduct()?->getTracking()->value,
@@ -788,7 +788,7 @@ final class InvoiceResource
         ], $invoice->getLines(), $figures->lines);
         $resource->taxBasis = $invoice->getTaxBasis()->value;
         $resource->subtotalNet = $figures->subtotalNet;
-        $resource->sections = DocumentPreview::sections(SectionSubtotals::of(array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $invoice->getLines(), $figures->lines)));
+        $resource->sections = DocumentPreview::sections(SectionSubtotals::of(\array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $invoice->getLines(), $figures->lines)));
         $resource->documentDiscount = $figures->documentDiscount;
         $resource->savings = $figures->savings;
         $resource->totalNet = $figures->totalNet;
@@ -801,7 +801,7 @@ final class InvoiceResource
         $resource->amountDue = $figures->amountDue;
         $resource->amountPaid = $figures->amountPaid;
         $resource->amountCredited = $figures->amountCredited;
-        $resource->payments = array_map(static function (Payment $payment): array {
+        $resource->payments = \array_map(static function (Payment $payment): array {
             $row = PaymentResource::of($payment);
 
             return ['id' => (string) $row->id, 'date' => $row->date, 'amount' => $row->amount, 'method' => $row->method, 'reference' => $row->reference, 'fromCredit' => $row->fromCredit, 'notes' => $row->notes, 'recordedBy' => $row->recordedBy, 'createdAt' => $row->createdAt];
@@ -899,7 +899,7 @@ final class InvoiceResource
      */
     private static function uuids(array $ids): array
     {
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $ids));
     }
 
     /** @param array<string, mixed> $line */

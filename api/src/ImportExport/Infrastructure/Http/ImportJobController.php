@@ -96,7 +96,7 @@ final readonly class ImportJobController
             'reason' => $job->getReason(),
             'report' => self::contracted($job->getReport()),
             // As an answer's `X-Effects` says them, their figures an object even when there are none.
-            'effects' => array_map(static fn (array $effect): array => ['kind' => $effect['kind'] ?? null, 'id' => $effect['id'] ?? null, 'params' => (object) (\is_array($effect['params'] ?? null) ? $effect['params'] : [])] + $effect, $job->getEffects() ?? []),
+            'effects' => \array_map(static fn (array $effect): array => ['kind' => $effect['kind'] ?? null, 'id' => $effect['id'] ?? null, 'params' => (object) (\is_array($effect['params'] ?? null) ? $effect['params'] : [])] + $effect, $job->getEffects() ?? []),
             'createdAt' => $job->getCreatedAt()->format(\DATE_ATOM),
             'endedAt' => $job->getEndedAt()?->format(\DATE_ATOM),
         ]);
@@ -114,7 +114,7 @@ final readonly class ImportJobController
     {
         foreach (['rejected', 'notes', 'changesNoted'] as $list) {
             if (\is_array($report[$list] ?? null)) {
-                $report[$list] = array_map(static fn (mixed $row): mixed => \is_array($row) && [] === ($row['params'] ?? null) ? [...$row, 'params' => new \stdClass()] : $row, $report[$list]);
+                $report[$list] = \array_map(static fn (mixed $row): mixed => \is_array($row) && [] === ($row['params'] ?? null) ? [...$row, 'params' => new \stdClass()] : $row, $report[$list]);
             }
         }
 

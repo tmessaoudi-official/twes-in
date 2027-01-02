@@ -85,13 +85,13 @@ final readonly class PresetReader
 
         $rounding = $this->node($config, 'rounding', 'rounding');
         $vatPoint = RoundingPoint::from($this->string($rounding, 'vat_point', 'rounding.vat_point'));
-        $vatPoints = array_map(static fn (string $point): RoundingPoint => RoundingPoint::from($point), $this->strings($rounding, 'vat_points', 'rounding.vat_points'));
+        $vatPoints = \array_map(static fn (string $point): RoundingPoint => RoundingPoint::from($point), $this->strings($rounding, 'vat_points', 'rounding.vat_points'));
         if (!\in_array($vatPoint, $vatPoints, true)) {
             $this->refuse('rounding.vat_points', 'must allow the default vat_point, '.$vatPoint->value);
         }
 
         $basis = TaxBasis::from($this->string($rounding, 'tax_basis', 'rounding.tax_basis'));
-        $bases = array_map(static fn (string $one): TaxBasis => TaxBasis::from($one), $this->strings($rounding, 'tax_bases', 'rounding.tax_bases'));
+        $bases = \array_map(static fn (string $one): TaxBasis => TaxBasis::from($one), $this->strings($rounding, 'tax_bases', 'rounding.tax_bases'));
         if (!\in_array($basis, $bases, true)) {
             $this->refuse('rounding.tax_bases', 'must allow the default tax_basis, '.$basis->value);
         }

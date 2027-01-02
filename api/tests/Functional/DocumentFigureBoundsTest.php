@@ -125,7 +125,7 @@ final class DocumentFigureBoundsTest extends ApiTestCase
             'notesInternal' => null,
             'discountAmount' => null,
             'documentTaxComponentIds' => [],
-            'lines' => array_map(static fn (array $line): array => ['description' => $line[0], 'quantity' => $line[1], 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => $line[2], 'taxComponentIds' => []], $lines),
+            'lines' => \array_map(static fn (array $line): array => ['description' => $line[0], 'quantity' => $line[1], 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => $line[2], 'taxComponentIds' => []], $lines),
         ];
     }
 

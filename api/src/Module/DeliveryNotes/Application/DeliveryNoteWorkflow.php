@@ -185,7 +185,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         // The note is held while the invoices carrying it are read: a conversion that locks it waits, or is waited for.
         $note = $this->transactions->run(function () use ($company, $id, $actorUserId): DeliveryNote {
             $note = $this->locked($company, $id);
-            $lines = array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines());
+            $lines = \array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines());
             $invoice = [] === $lines ? null : ($this->invoiced->carrying($company->getId(), $lines)[0] ?? null);
             if (null !== $invoice) {
                 $reference = $note->getNumber() ?? $note->getId()->toRfc4122();
@@ -234,7 +234,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             throw new DeliveryNoteNumberTaken(\sprintf('The number %s is already on another delivery note of this company: give the delivery note series of establishment %s a format with {EST}, so that establishments number apart.', $allocated->number, $note->getEstablishment()->getCode()), $allocated->number, $note->getEstablishment()->getCode(), self::DOCUMENT_TYPE);
         }
         $printing = DeliveryNotePrinting::today($this->settings, $note);
-        $units = array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines());
+        $units = \array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines());
         $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note), $actorUserId, $this->totals->pointOf($note), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
         // Shared under the quote's lock, which `stillDeliverable` took: two notes validated at once share one after the other.
         $discounts = $this->discounts->of($company, [$note]);
@@ -306,13 +306,13 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
      */
     private function stillDeliverable(Company $company, DeliveryNote $note): void
     {
-        $lines = array_map(static fn (DeliveryNoteLine $line): DeliveryNoteLineInput => new DeliveryNoteLineInput(
+        $lines = \array_map(static fn (DeliveryNoteLine $line): DeliveryNoteLineInput => new DeliveryNoteLineInput(
             $line->getProduct()?->getId(),
             $line->getDescription(),
             $line->getQuantity(),
             $line->getUnit()->getId(),
             $line->getUnitPriceNet(),
-            array_map(static fn (DeliveryNoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
+            \array_map(static fn (DeliveryNoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
             $line->getLotCode(),
             $line->getSourceQuoteLineId(),
             $line->getSourceInvoiceLineId(),

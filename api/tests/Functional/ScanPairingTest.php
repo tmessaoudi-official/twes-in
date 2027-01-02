@@ -328,7 +328,7 @@ final class ScanPairingTest extends ApiTestCase
 
             return $photo;
         };
-        $photos = array_map($sends, range(1, PhonePhotos::HELD_MAX));
+        $photos = \array_map($sends, range(1, PhonePhotos::HELD_MAX));
         $this->login('till@twes.local', 'password-1234');
         $this->postJson($this->pairingPath($id)."/photos/{$photos[0]}/take", null);
         self::assertResponseIsSuccessful();

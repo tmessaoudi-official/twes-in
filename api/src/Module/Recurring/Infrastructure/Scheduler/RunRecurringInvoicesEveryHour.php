@@ -34,7 +34,7 @@ final readonly class RunRecurringInvoicesEveryHour
     public function __invoke(): void
     {
         // Their ids, each read again on its turn: what one company's failure lets go takes the others' records with it.
-        foreach (array_map(static fn (Company $company): Uuid => $company->getId(), $this->companies->all()) as $companyId) {
+        foreach (\array_map(static fn (Company $company): Uuid => $company->getId(), $this->companies->all()) as $companyId) {
             try {
                 $company = $this->companies->ofId($companyId);
                 if (null === $company || !$company->isActive() || !$this->modules->isEnabled($companyId, RecurringModule::KEY)) {

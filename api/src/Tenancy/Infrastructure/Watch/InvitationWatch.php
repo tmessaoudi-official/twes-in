@@ -82,7 +82,7 @@ final readonly class InvitationWatch implements DeclaresWatch, ComesDueWithTime
             [...$this->parameters($company), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::UNSENT, self::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::UNSENT, self::text($row['id']), [
             'email' => self::text($row['email']),
             'role' => self::text($row['role_name']),
             'roleBuiltIn' => true === $row['built_in'] ? 1 : 0,

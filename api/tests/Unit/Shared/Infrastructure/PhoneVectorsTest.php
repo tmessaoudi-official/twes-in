@@ -51,7 +51,7 @@ final class PhoneVectorsTest extends TestCase
 
     public function testTheVectorsHoldEveryVerdictOfTunisiaAndFrance(): void
     {
-        $held = array_map(static fn (array $vector): string => ($vector['plan'] ?? '-').' '.$vector['verdict'], self::vectors());
+        $held = \array_map(static fn (array $vector): string => ($vector['plan'] ?? '-').' '.$vector['verdict'], self::vectors());
         foreach (['TN', 'FR'] as $plan) {
             foreach (['valid', 'to_check', 'wrong_length'] as $verdict) {
                 self::assertContains("$plan $verdict", $held);

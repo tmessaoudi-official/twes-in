@@ -641,11 +641,11 @@ final readonly class KeepStock
     {
         $values = $this->movements->valuation($company->getId());
         $costs = [];
-        foreach ($this->products->ofIdsInCompany(array_map(static fn (StockValue $value): Uuid => $value->productId, $values), $company->getId()) as $product) {
+        foreach ($this->products->ofIdsInCompany(\array_map(static fn (StockValue $value): Uuid => $value->productId, $values), $company->getId()) as $product) {
             $costs[$product->getId()->toRfc4122()] = $product->getDetails()->costPrice;
         }
 
-        return array_map(static fn (StockValue $value): StockValue => $value->estimatedAt($costs[$value->productId->toRfc4122()] ?? null), $values);
+        return \array_map(static fn (StockValue $value): StockValue => $value->estimatedAt($costs[$value->productId->toRfc4122()] ?? null), $values);
     }
 
     /**

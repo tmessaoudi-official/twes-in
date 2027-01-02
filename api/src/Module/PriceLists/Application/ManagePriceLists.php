@@ -142,9 +142,9 @@ final readonly class ManagePriceLists implements DeclaresAuditActions
      */
     private function itemsOf(Company $company, PriceList $list, array $rows): array
     {
-        $ids = array_values(array_unique(array_map(static fn (PriceListItemInput $row): string => $row->productId->toRfc4122(), $rows)));
+        $ids = array_values(array_unique(\array_map(static fn (PriceListItemInput $row): string => $row->productId->toRfc4122(), $rows)));
         $products = [];
-        foreach ($this->products->ofIdsInCompany(array_map(Uuid::fromString(...), $ids), $company->getId()) as $product) {
+        foreach ($this->products->ofIdsInCompany(\array_map(Uuid::fromString(...), $ids), $company->getId()) as $product) {
             $products[$product->getId()->toRfc4122()] = $product;
         }
         $items = [];

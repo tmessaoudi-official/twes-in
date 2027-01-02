@@ -80,8 +80,8 @@ final class DoctrineAuditTrailTest extends TestCase
         $trail->record(new AuditEntry('grant', null, 'grant.read', null, [], Uuid::v7()));
         $trail->record(new AuditEntry('grant', null, 'grant.changed', null, [], Uuid::v7()));
 
-        self::assertSame(['grant.read', 'grant.changed'], array_map(static fn (AuditLog $row): string => $row->getAction(), $persisted->rows));
-        self::assertSame(['grant.changed'], array_map(static fn (LiveChange $change): string => $change->action, $staged->changes));
+        self::assertSame(['grant.read', 'grant.changed'], \array_map(static fn (AuditLog $row): string => $row->getAction(), $persisted->rows));
+        self::assertSame(['grant.changed'], \array_map(static fn (LiveChange $change): string => $change->action, $staged->changes));
     }
 
     /**

@@ -106,11 +106,11 @@ final class StockReportsTest extends KernelTestCase
 
         $result = $this->report(StockMovementsReport::class, '2026-09-01', '2026-09-30');
 
-        self::assertSame(['product', 'reference', 'unit', 'opening', 'received', 'sold', 'returned', 'lost', 'counted', 'closing'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['product', 'reference', 'unit', 'opening', 'received', 'sold', 'returned', 'lost', 'counted', 'closing'], \array_map(static fn ($column): string => $column->key, $result->columns));
         self::assertSame([
             ['Perceuse', 'PER-08', 'C62', '10.000', '6.000', '4.000', '1.000', '1.000', '1.000', '13.000'],
             ['Vis', 'VIS-04', 'C62', '5.000', '0.000', '0.000', '0.000', '0.000', '0.000', '5.000'],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'a product that held stock is a row though it did not move, one that never held any is not');
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'a product that held stock is a row though it did not move, one that never held any is not');
         self::assertSame('stock-movements', $result->rows[0]['row']->drill?->list);
         self::assertSame(['product' => $drill->getId()->toRfc4122(), 'movedAt.from' => '2026-09-01', 'movedAt.to' => '2026-09-30'], $result->rows[0]['row']->drill->filters);
 
@@ -118,7 +118,7 @@ final class StockReportsTest extends KernelTestCase
         self::assertSame(['10.000', '4.000', '4.000', '1.000', '1.000', '1.000', '11.000'], \array_slice(array_values($shop->rows[0]['row']->cells), 3), 'the depot\'s receipt is not the shop\'s');
         self::assertSame($this->shelf->getId()->toRfc4122(), $shop->rows[0]['row']->drill?->filters['location'] ?? null, 'the list is opened on the establishment\'s top location');
         $depot = $this->report(StockMovementsReport::class, '2026-09-01', '2026-09-30', $this->depot);
-        self::assertSame([['Perceuse', '0.000', '2.000', '2.000']], array_map(static fn (array $line): array => [$line['row']->cells['product'], $line['row']->cells['opening'], $line['row']->cells['received'], $line['row']->cells['closing']], $depot->rows));
+        self::assertSame([['Perceuse', '0.000', '2.000', '2.000']], \array_map(static fn (array $line): array => [$line['row']->cells['product'], $line['row']->cells['opening'], $line['row']->cells['received'], $line['row']->cells['closing']], $depot->rows));
     }
 
     public function testDeadStockIsWhatIsOnHandAndUnsoldForTheCompanysOwnDaysQuietestFirst(): void
@@ -147,19 +147,19 @@ final class StockReportsTest extends KernelTestCase
 
         $result = $this->report(DeadStockReport::class);
 
-        self::assertSame(['product', 'reference', 'unit', 'on_hand', 'last_sold', 'quiet_days', 'value'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['product', 'reference', 'unit', 'on_hand', 'last_sold', 'quiet_days', 'value'], \array_map(static fn ($column): string => $column->key, $result->columns));
         self::assertSame([
             ['Vis', 'VIS-04', 'C62', '5.000', null, 183, '10.000'],
             ['Marteau', 'MAR-01', 'C62', '4.000', null, 152, '12.000'],
             ['Perceuse', 'PER-08', 'C62', '8.000', '2026-09-06', 116, '80.000'],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'the default is 90 days: the bolts came in 30 days ago and the keys sold 11 days ago');
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'the default is 90 days: the bolts came in 30 days ago and the keys sold 11 days ago');
         self::assertSame(['product' => $screws->getId()->toRfc4122()], $result->rows[0]['row']->drill?->filters);
-        self::assertSame(['product', 'reference', 'unit', 'on_hand', 'last_sold', 'quiet_days'], array_map(static fn ($column): string => $column->key, $this->report(DeadStockReport::class, may: false)->columns));
+        self::assertSame(['product', 'reference', 'unit', 'on_hand', 'last_sold', 'quiet_days'], \array_map(static fn ($column): string => $column->key, $this->report(DeadStockReport::class, may: false)->columns));
 
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('The company is gone.');
         $this->em()->persist(new Setting(SettingAddress::company($company), 'watch.unsold_after_days', 120, new \DateTimeImmutable()));
         $this->em()->flush();
-        self::assertSame(['Vis', 'Marteau'], array_map(static fn (array $line): mixed => $line['row']->cells['product'], $this->report(DeadStockReport::class)->rows), 'past 120 days the drill sold recently enough');
+        self::assertSame(['Vis', 'Marteau'], \array_map(static fn (array $line): mixed => $line['row']->cells['product'], $this->report(DeadStockReport::class)->rows), 'past 120 days the drill sold recently enough');
 
         $depot = $this->report(DeadStockReport::class, establishment: $this->depot);
         self::assertSame([], $depot->rows, 'the depot holds only the bolts, which are not dead yet');
@@ -185,7 +185,7 @@ final class StockReportsTest extends KernelTestCase
         $this->save(StockMovement::reversal($undo, StockMovement::SOURCE_IMPORT_REDO, $undo->getSourceId() ?? Uuid::v7(), null, $this->at('2026-03-02 10:00')));
 
         $putBack = $this->report(DeadStockReport::class);
-        self::assertSame(['Clous'], array_map(static fn (array $line): mixed => $line['row']->cells['product'], $putBack->rows), 'the bin put the file back: they came in that day');
+        self::assertSame(['Clous'], \array_map(static fn (array $line): mixed => $line['row']->cells['product'], $putBack->rows), 'the bin put the file back: they came in that day');
     }
 
     /** @param class-string<DeclaresReport> $report */

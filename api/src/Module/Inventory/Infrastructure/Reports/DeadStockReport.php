@@ -140,7 +140,7 @@ final readonly class DeadStockReport implements DeclaresReport
         $costs = ($context->may)(ProductPermission::COST_READ) ? $this->unitCosts($context) : null;
         $located = [] === $rows ? [] : $this->tops->filters($context);
 
-        return array_map(static function (array $row) use ($costs, $located): ReportRow {
+        return \array_map(static function (array $row) use ($costs, $located): ReportRow {
             $product = self::text($row['product_id']);
             $onHand = self::decimal($row['on_hand']);
             $cells = [

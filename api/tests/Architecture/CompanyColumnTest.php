@@ -114,7 +114,7 @@ final class CompanyColumnTest extends KernelTestCase
 
     public function testTheExemptionsAreEntitiesThatReallyHaveNoCompany(): void
     {
-        $names = array_map(static fn (ClassMetadata $metadata): string => $metadata->getName(), $this->allMetadata());
+        $names = \array_map(static fn (ClassMetadata $metadata): string => $metadata->getName(), $this->allMetadata());
         foreach (array_keys(self::WITHOUT_COMPANY) as $class) {
             self::assertContains($class, $names, "$class is still an entity");
         }

@@ -488,12 +488,12 @@ final class TaxUsesTest extends ApiTestCase
     /** @param list<list<string>> $lineTaxes each line's tax codes */
     private function note(string $customerId, array $lineTaxes): string
     {
-        $lines = array_map(fn (array $codes): array => [
+        $lines = \array_map(fn (array $codes): array => [
             'description' => 'Pose',
             'quantity' => '1',
             'unitId' => $this->unitId('C62'),
             'unitPriceNet' => '100',
-            'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $codes),
+            'taxComponentIds' => \array_map(fn (string $code): string => $this->taxId($code), $codes),
         ], $lineTaxes);
         $this->postJson($this->notes(), [
             'customerId' => $customerId,
@@ -530,16 +530,16 @@ final class TaxUsesTest extends ApiTestCase
             'notesPrinted' => null,
             'notesInternal' => null,
             'discountAmount' => null,
-            'lines' => array_map(fn (array $codes): array => [
+            'lines' => \array_map(fn (array $codes): array => [
                 'description' => 'Pose',
                 'quantity' => '1',
                 'unitId' => $this->unitId('C62'),
                 'unitPriceNet' => '100',
-                'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $codes),
+                'taxComponentIds' => \array_map(fn (string $code): string => $this->taxId($code), $codes),
             ], $lineTaxes),
         ];
         if (null !== $documentTaxes) {
-            $body += ['supplyDate' => null, 'paymentTermsDays' => null, 'documentTaxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $documentTaxes)];
+            $body += ['supplyDate' => null, 'paymentTermsDays' => null, 'documentTaxComponentIds' => \array_map(fn (string $code): string => $this->taxId($code), $documentTaxes)];
         }
         $this->postJson($this->companyPath().'/'.$collection, $body);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $collection);

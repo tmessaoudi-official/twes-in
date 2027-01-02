@@ -32,7 +32,7 @@ final readonly class StockLossAttachmentCollectionProvider implements ProviderIn
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
 
         try {
-            return array_map(StockLossAttachmentResource::of(...), $this->attachments->attachments($company, CompanyPath::identifier($uriVariables, 'movementId')));
+            return \array_map(StockLossAttachmentResource::of(...), $this->attachments->attachments($company, CompanyPath::identifier($uriVariables, 'movementId')));
         } catch (StockMovementNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

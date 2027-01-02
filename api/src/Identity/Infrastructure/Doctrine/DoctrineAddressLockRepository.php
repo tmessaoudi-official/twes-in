@@ -88,7 +88,7 @@ final readonly class DoctrineAddressLockRepository implements AddressLockReposit
         }
         $rows = $this->connection->fetchAllAssociative(
             'SELECT user_id, max(locked_until) AS until FROM password_address_lock WHERE user_id IN (:users) AND locked_until > :now GROUP BY user_id',
-            ['users' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds), 'now' => $now],
+            ['users' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds), 'now' => $now],
             ['users' => ArrayParameterType::STRING, 'now' => Types::DATETIME_IMMUTABLE],
         );
         $until = [];

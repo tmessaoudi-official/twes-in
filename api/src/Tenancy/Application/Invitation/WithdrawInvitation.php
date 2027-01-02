@@ -44,7 +44,8 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      * What the actor's role refuses, said before the proof of who is at the screen is asked: nobody proves themselves
      * only to be told no.
      *
-     * @throws InvitationNotFound|RoleNotManageable
+     * @throws InvitationNotFound
+     * @throws RoleNotManageable
      */
     public function assertMayWithdraw(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId): void
     {
@@ -61,7 +62,8 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      * The platform's withdrawal of an owner's invitation, which an operator sent to a mistyped address: the platform
      * invites nobody but owners, so another role's invitation is the company's to withdraw and reads as none here.
      *
-     * @throws InvitationNotFound|RoleNotManageable
+     * @throws InvitationNotFound
+     * @throws RoleNotManageable
      */
     public function handleOwnerInvitation(Uuid $companyId, Uuid $invitationId, Uuid $operatorUserId): void
     {
@@ -94,7 +96,8 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      * The open invitation, once the actor's role may give the role it offers: whoever may not give a role may not take
      * back the invitation to it either.
      *
-     * @throws InvitationNotFound|RoleNotManageable
+     * @throws InvitationNotFound
+     * @throws RoleNotManageable
      */
     private function bounded(Uuid $companyId, ?Invitation $invitation, Uuid $invitationId, ?Uuid $actorUserId, bool $forPlatform = false): Invitation
     {

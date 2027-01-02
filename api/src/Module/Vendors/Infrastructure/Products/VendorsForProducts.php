@@ -38,12 +38,12 @@ final readonly class VendorsForProducts implements ProductVendorPicks
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::pick(...), $this->vendors->pick($company->getId(), $words, $this->shown));
+        return \array_map(self::pick(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     public function ofIds(Company $company, array $ids): array
     {
-        return array_map(self::pick(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
+        return \array_map(self::pick(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
     }
 
     private static function pick(Vendor $vendor): ProductVendorPick

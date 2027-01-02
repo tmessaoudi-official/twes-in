@@ -121,7 +121,7 @@ final class ExpensesTest extends ApiTestCase
         $this->sendJson('PUT', $this->companyPath().'/expense-categories/'.$fuel, ['name' => 'Carburant', 'parentId' => $vehicles, 'isActive' => false, 'version' => 1]);
         self::assertResponseIsSuccessful();
         $this->getJson($this->companyPath().'/expense-categories');
-        self::assertSame([['Carburant', $vehicles, false], ['Véhicules', null, true]], array_map(static fn (array $row) => [$row['name'], $row['parentId'], $row['isActive']], $this->jsonList()));
+        self::assertSame([['Carburant', $vehicles, false], ['Véhicules', null, true]], \array_map(static fn (array $row) => [$row['name'], $row['parentId'], $row['isActive']], $this->jsonList()));
         $this->getJson($this->companyPath().'/expense-options');
         self::assertSame(['Véhicules'], array_column($this->arrayAt($this->json(), 'categories'), 'name'), 'an inactive category is not offered');
         $this->sendJson('DELETE', $this->companyPath().'/expense-categories/'.$fuel);
@@ -146,7 +146,7 @@ final class ExpensesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['version'], array_column($this->arrayAt($this->json(), 'violations'), 'propertyPath'));
         $this->getJson($this->companyPath().'/expense-categories');
-        self::assertSame([['Gazole', 2]], array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
+        self::assertSame([['Gazole', 2]], \array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
     }
 
     public function testARevisionOfAVersionSavedSinceIsRefusedAsChangedAndWhatWasSavedStays(): void
@@ -354,7 +354,7 @@ final class ExpensesTest extends ApiTestCase
 
         // The list's column reads the vendor, else the payee, and sorts by what it reads: Parking before Sotumag.
         $this->getJson($this->path().'?order[vendor]=asc');
-        self::assertSame(['Parking Lafayette', 'Sotumag'], array_map(static fn (array $row): mixed => $row['payee'] ?? $row['vendorName'], $this->jsonList()));
+        self::assertSame(['Parking Lafayette', 'Sotumag'], \array_map(static fn (array $row): mixed => $row['payee'] ?? $row['vendorName'], $this->jsonList()));
     }
 
     public function testWhatTheShapeOrTheCompanyRefusesAnswersUnprocessableNamingTheField(): void
@@ -770,7 +770,7 @@ final class ExpensesTest extends ApiTestCase
         $this->getJson($this->companyPath().'/expense-options');
 
         self::assertResponseIsSuccessful();
-        self::assertSame([['code' => 'RS1', 'rate' => '1.000', 'threshold' => '1000.000']], array_map(
+        self::assertSame([['code' => 'RS1', 'rate' => '1.000', 'threshold' => '1000.000']], \array_map(
             static fn (mixed $withholding): array => \is_array($withholding) ? array_intersect_key($withholding, ['code' => 1, 'rate' => 1, 'threshold' => 1]) : [],
             $this->arrayAt($this->json(), 'withholdings'),
         ));

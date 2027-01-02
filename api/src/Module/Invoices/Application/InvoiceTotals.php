@@ -217,7 +217,7 @@ final readonly class InvoiceTotals
         foreach ($corrected->getLines() as $line) {
             $credited[$line->getId()->toRfc4122()] = $line;
         }
-        $codes = static fn (InvoiceLine $line): array => array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes());
+        $codes = static fn (InvoiceLine $line): array => \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes());
         foreach ($correction->getLines() as $line) {
             $id = $line->getCreditedLineId()?->toRfc4122() ?? '';
             $whole = $credited[$id] ?? null;
@@ -431,7 +431,7 @@ final readonly class InvoiceTotals
     public function settleLineDiscounts(Invoice $correction): void
     {
         $lines = $correction->getLines();
-        $amounts = $this->lineDiscountsGivenBack($correction, array_map(static fn (InvoiceLine $line): array => [$line->getCreditedLineId(), $line->getQuantity(), $line->getUnitPriceNet()], $lines));
+        $amounts = $this->lineDiscountsGivenBack($correction, \array_map(static fn (InvoiceLine $line): array => [$line->getCreditedLineId(), $line->getQuantity(), $line->getUnitPriceNet()], $lines));
         if ([] === $amounts) {
             return;
         }
@@ -508,7 +508,7 @@ final readonly class InvoiceTotals
         $figures = $invoice->getIssuedFigures()->lines ?? [];
         $sold = array_filter($invoice->getLines(), static fn (InvoiceLine $line): bool => null === $line->getDeduction());
 
-        return Decimal::sum(array_map(static fn (int $index): Number => Decimal::of($figures[$index]['net'] ?? '0'), array_keys($sold)));
+        return Decimal::sum(\array_map(static fn (int $index): Number => Decimal::of($figures[$index]['net'] ?? '0'), array_keys($sold)));
     }
 
     private static function least(Number $one, Number $other): Number
@@ -546,7 +546,7 @@ final readonly class InvoiceTotals
         $corrected = InvoiceType::CreditNote === $invoice->getType() ? $invoice->getCorrectedInvoice() : null;
         if (null === $corrected) {
             $withheld = array_column($this->of($invoice)->withholdings, 'code');
-            $chosen = array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), array_filter($invoice->getDocumentTaxes(), static fn (InvoiceTax $tax): bool => TaxKind::FixedDocument !== $tax->getKind()));
+            $chosen = \array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), array_filter($invoice->getDocumentTaxes(), static fn (InvoiceTax $tax): bool => TaxKind::FixedDocument !== $tax->getKind()));
 
             return array_fill_keys(array_diff($chosen, $withheld), ChargeLeftOut::BelowThreshold);
         }
@@ -596,7 +596,7 @@ final readonly class InvoiceTotals
             }
         }
 
-        return array_map(static fn (Number $amount): string => Decimal::format($amount, 3), array_filter($left, static fn (Number $amount): bool => $amount->compare(0) > 0));
+        return \array_map(static fn (Number $amount): string => Decimal::format($amount, 3), array_filter($left, static fn (Number $amount): bool => $amount->compare(0) > 0));
     }
 
     /** @param array<string, string> $taxesLeft */
@@ -613,11 +613,11 @@ final readonly class InvoiceTotals
     {
         $company = $invoice->getCompany();
         $documentLines = $invoice->getLines();
-        $lines = array_map(static fn (InvoiceLine $line, int $position): LineInput => new LineInput(
+        $lines = \array_map(static fn (InvoiceLine $line, int $position): LineInput => new LineInput(
             $line->getQuantity(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
-            array_map(static fn (InvoiceLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
+            \array_map(static fn (InvoiceLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
             null !== $line->getDeduction(),
             self::deducted($line),
             $line->getDiscountAmount(),

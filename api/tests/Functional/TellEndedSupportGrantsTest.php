@@ -80,10 +80,10 @@ final class TellEndedSupportGrantsTest extends ApiTestCase
     /** @return list<array{string, list<mixed>}> each person's notices, in the order their grants were made */
     private function inboxes(User ...$people): array
     {
-        return array_map(function (User $person): array {
+        return \array_map(function (User $person): array {
             $rows = $this->em()->getConnection()->fetchFirstColumn("SELECT payload FROM inbox_item WHERE type = ? AND recipient_id = ? ORDER BY payload->>'until'", [ManageSupportAccess::ENDED, $person->getId()->toRfc4122()]);
 
-            return [$person->getId()->toRfc4122(), array_map(static fn (mixed $row): mixed => json_decode(\is_string($row) ? $row : '', true), $rows)];
+            return [$person->getId()->toRfc4122(), \array_map(static fn (mixed $row): mixed => json_decode(\is_string($row) ? $row : '', true), $rows)];
         }, array_values($people));
     }
 }

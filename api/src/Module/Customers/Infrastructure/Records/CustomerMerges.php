@@ -53,7 +53,7 @@ final readonly class CustomerMerges implements MergeEffects
             return [];
         }
 
-        return array_map(static fn (): array => [['kind' => self::MAIN_CONTACTS, 'params' => []]], $main);
+        return \array_map(static fn (): array => [['kind' => self::MAIN_CONTACTS, 'params' => []]], $main);
     }
 
     public function refusing(Uuid $companyId, Uuid $keptId, array $mergedIds, MergeActor $actor): void
@@ -94,7 +94,7 @@ final readonly class CustomerMerges implements MergeEffects
      */
     public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void
     {
-        $homes = array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, 'contact', 'customer_id'));
+        $homes = \array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, 'contact', 'customer_id'));
         $leaving = $this->mainContacts($companyId, [$keptId])[$keptId->toRfc4122()] ?? null;
         foreach (array_keys($this->changes->noted($companyId, $mergeId, 'contact', 'is_primary')) as $main) {
             $beside = array_keys(array_filter($homes, static fn (?string $home, string $contact): bool => $contact !== $main && $home === ($homes[$main] ?? null), \ARRAY_FILTER_USE_BOTH));
@@ -149,7 +149,7 @@ final readonly class CustomerMerges implements MergeEffects
         $main = [];
         foreach ($this->connection->fetchAllAssociative(
             'SELECT customer_id::text AS customer, id::text AS contact FROM contact WHERE company_id = :company AND customer_id = ANY(CAST(:customers AS uuid[])) AND is_primary',
-            ['company' => $companyId->toRfc4122(), 'customers' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $customerIds)).'}'],
+            ['company' => $companyId->toRfc4122(), 'customers' => '{'.implode(',', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $customerIds)).'}'],
         ) as $row) {
             if (!\is_string($row['customer']) || !\is_string($row['contact'])) {
                 throw new \LogicException('A contact and its customer read as ids.');

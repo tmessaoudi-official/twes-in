@@ -83,7 +83,7 @@ final class NotificationMailTest extends ApiTestCase
         $this->tell($lea, 'invoice.late_fee_drafted', $told + ['amount_due' => '12000', 'late_fee' => '35.000', 'currency' => 'JPY', 'scale' => 0]);
         self::assertSame(3, $this->deliverQueued());
 
-        $bodies = array_map(static fn (MimeEmail $mail): string => self::said($mail), array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
+        $bodies = \array_map(static fn (MimeEmail $mail): string => self::said($mail), array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
         self::assertCount(3, $bodies);
         // French groups thousands with a no-break space and writes a decimal comma; English, a comma and a decimal point.
         self::assertStringContainsString("crédit\u{a0}: 1\u{a0}234,50 EUR dus pour 1\u{a0}000,00 après la facture F-7.", $bodies[0]);
@@ -306,7 +306,7 @@ final class NotificationMailTest extends ApiTestCase
         self::assertSame(2, $this->deliverQueued());
 
         // Both went to Léa: read them together.
-        $bodies = implode("\n", array_map(static fn (MimeEmail $mail): string => self::said($mail), array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
+        $bodies = implode("\n", \array_map(static fn (MimeEmail $mail): string => self::said($mail), array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
         self::assertStringContainsString("crédit\u{a0}: 1,234.50 EUR dus pour 1,000.00 après la facture F-7.", $bodies);
         self::assertStringContainsString('est tombé à 1,234.5 à Siège, au niveau ou sous son seuil de réapprovisionnement de 2,000.', $bodies);
     }
@@ -421,12 +421,12 @@ final class NotificationMailTest extends ApiTestCase
         ));
 
         $told = $this->em()->getConnection()->fetchFirstColumn("SELECT recipient_id FROM inbox_item WHERE type = 'invitation.accepted'");
-        self::assertSame([$owner->getId()->toRfc4122()], array_map(static function (mixed $id): string {
+        self::assertSame([$owner->getId()->toRfc4122()], \array_map(static function (mixed $id): string {
             self::assertIsString($id);
 
             return Uuid::fromString($id)->toRfc4122();
         }, $told));
-        $mailed = array_map(static function (object $message): string {
+        $mailed = \array_map(static function (object $message): string {
             self::assertInstanceOf(NotificationToMail::class, $message);
 
             return $message->userId;

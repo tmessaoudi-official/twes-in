@@ -168,7 +168,7 @@ final readonly class TextsController
         $found = $this->catalogue->page($company, $language, $query);
 
         return new JsonResponse([
-            'items' => array_map(static fn (TextCatalogueEntry $entry): array => [
+            'items' => \array_map(static fn (TextCatalogueEntry $entry): array => [
                 'domain' => $entry->domain,
                 'key' => $entry->key,
                 'original' => $entry->original,

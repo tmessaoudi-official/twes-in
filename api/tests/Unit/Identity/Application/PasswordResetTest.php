@@ -65,7 +65,7 @@ final class PasswordResetTest extends TestCase
         self::assertMatchesRegularExpression('#^https://app.test/reset-password/[0-9a-f]{64}$#', $this->mailer->sent[0]->resetUrl);
         self::assertSame(60, $this->mailer->sent[0]->validForMinutes);
         self::assertCount(1, $this->resets->resets);
-        self::assertSame(['auth.password_reset_requested'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['auth.password_reset_requested'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testAnUnknownOrDeactivatedAddressGetsNothingAndSaysNothing(): void
@@ -101,7 +101,7 @@ final class PasswordResetTest extends TestCase
         self::assertNotSame($stamp, $this->user->getSecurityStamp());
         self::assertTrue(array_last($this->resets->resets)?->isUsed(), 'the spent link stays on record, marked used');
         $this->assertNotUsable(fn () => $this->reset()->handle($raw, 'yet-another-password-1'));
-        self::assertContains('auth.password_reset', array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertContains('auth.password_reset', \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testAnUnknownMalformedOrExpiredLinkIsTheSameNonAnswer(): void

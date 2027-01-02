@@ -95,7 +95,7 @@ final class CustomerScreenProductsTest extends ApiTestCase
     private function aProduct(string $reference, string $name, string $price, ?string $cost, array $taxCodes, array $codes, bool $active = true): string
     {
         $taxes = static::getContainer()->get(TaxComponentRepository::class);
-        $taxIds = array_map(function (string $code) use ($taxes): string {
+        $taxIds = \array_map(function (string $code) use ($taxes): string {
             $tax = $taxes->ofCodeInCompany($code, $this->company->getId());
             self::assertNotNull($tax);
 

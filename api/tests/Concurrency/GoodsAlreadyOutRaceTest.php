@@ -67,10 +67,10 @@ final class GoodsAlreadyOutRaceTest extends SaleRaceTestCase
     private function race(string $step, array $arguments): array
     {
         $outcomes = Race::run($step, 2, ['company' => $this->company->getId()->toRfc4122(), 'actor' => $this->sellerId, 'lingerMs' => 600, ...$arguments]);
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
 
-        return array_map(static fn (Outcome $outcome): mixed => $outcome->value, $outcomes);
+        return \array_map(static fn (Outcome $outcome): mixed => $outcome->value, $outcomes);
     }
 
     /** Issues the invoice, then a credit note of all of it with none of its goods back. */

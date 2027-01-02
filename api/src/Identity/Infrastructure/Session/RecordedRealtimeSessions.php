@@ -44,6 +44,6 @@ final readonly class RecordedRealtimeSessions implements RealtimeSessions
         // Oldest first, so the closes are made in an order that reads back the same.
         usort($sessions, static fn (UserSession $a, UserSession $b): int => [$a->getCreatedAt(), $a->getId()->toRfc4122()] <=> [$b->getCreatedAt(), $b->getId()->toRfc4122()]);
 
-        return array_map(static fn (UserSession $session): Uuid => $session->getId(), $sessions);
+        return \array_map(static fn (UserSession $session): Uuid => $session->getId(), $sessions);
     }
 }

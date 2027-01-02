@@ -49,6 +49,6 @@ final class RateLimiterLocksTest extends KernelTestCase
         $limiters = $framework['rate_limiter'] ?? null;
         self::assertIsArray($limiters);
 
-        return array_map(strval(...), array_keys($limiters));
+        return \array_map(\strval(...), array_keys($limiters));
     }
 }

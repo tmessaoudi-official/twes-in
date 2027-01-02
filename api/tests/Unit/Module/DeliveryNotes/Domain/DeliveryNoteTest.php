@@ -92,7 +92,7 @@ final class DeliveryNoteTest extends TestCase
         self::assertSame([1, $product, 'Portable 14"', '3.000', 'C62', '1250.5000'], [$first->getPosition(), $first->getProduct(), $first->getDescription(), $first->getQuantity(), $first->getUnit()->getCode(), $first->getUnitPriceNet()]);
         self::assertSame(
             [['FODEC', '1.000', true], ['TVA19', '19.000', false]],
-            array_map(static fn (DeliveryNoteLineTax $tax): array => [$tax->getCode(), $tax->getRate(), $tax->entersVatBase()], $first->getTaxes()),
+            \array_map(static fn (DeliveryNoteLineTax $tax): array => [$tax->getCode(), $tax->getRate(), $tax->entersVatBase()], $first->getTaxes()),
         );
         self::assertSame([2, null, '1.500', 'HUR', '80.0000', []], [$second->getPosition(), $second->getProduct(), $second->getQuantity(), $second->getUnit()->getCode(), $second->getUnitPriceNet(), $second->getTaxes()]);
     }
@@ -171,7 +171,7 @@ final class DeliveryNoteTest extends TestCase
             new DeliveryNoteLineDetails($lotted, 'Colle', '2', $this->unit('C62'), '10', [], 'L-2409'),
             new DeliveryNoteLineDetails($lotted, 'Colle', '1', $this->unit('C62'), '10', []),
         ], $this->now);
-        self::assertSame(['L-2409', null], array_map(static fn ($line): ?string => $line->getLotCode(), $note->getLines()));
+        self::assertSame(['L-2409', null], \array_map(static fn ($line): ?string => $line->getLotCode(), $note->getLines()));
         self::assertSame(['lines'], $note->revise($this->establishment(), $this->customer, new DeliveryNoteHeader(), [
             new DeliveryNoteLineDetails($lotted, 'Colle', '2', $this->unit('C62'), '10', [], 'L-2410'),
             new DeliveryNoteLineDetails($lotted, 'Colle', '1', $this->unit('C62'), '10', []),

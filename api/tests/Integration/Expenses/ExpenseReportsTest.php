@@ -89,12 +89,12 @@ final class ExpenseReportsTest extends KernelTestCase
     {
         $result = $this->report(ExpensesReport::class);
 
-        self::assertSame(['category', 'net', 'taxes', 'gross', 'expenses'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['category', 'net', 'taxes', 'gross', 'expenses'], \array_map(static fn ($column): string => $column->key, $result->columns));
         self::assertSame([
             ['Énergie', '150.000', '19.000', '169.000', 2],
             ['Fournitures › Bureau', '50.000', '0.000', '50.000', 2],
             ['Fournitures', '10.000', '0.000', '10.000', 1],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame('expenses', $result->rows[0]['row']->drill?->list);
         self::assertSame(['category' => $this->energy->getId()->toRfc4122(), 'status' => 'recorded,paid', 'date.from' => '2026-09-01', 'date.to' => '2026-09-30'], $result->rows[0]['row']->drill->filters);
         self::assertSame('229.000', $result->totals['gross']);
@@ -138,7 +138,7 @@ final class ExpenseReportsTest extends KernelTestCase
         self::assertSame(['50.000', '0.000', '50.000', 2], \array_slice(array_values($payee->cells), 1), 'its case and spaces make no second supplier');
         self::assertMatchesRegularExpression('/^payee:[0-9a-f]{32}$/', $payee->key);
         self::assertNull($payee->drill?->list, 'the expenses list narrows to a vendor on record only');
-        self::assertSame(['20.000', '30.000'], array_map(static fn (array $document): string => $document[1], $this->documents(ExpensesBySupplierReport::class, $payee->key)));
+        self::assertSame(['20.000', '30.000'], \array_map(static fn (array $document): string => $document[1], $this->documents(ExpensesBySupplierReport::class, $payee->key)));
 
         $none = $result->rows[2]['row'];
         self::assertSame(['none', null, '10.000'], [$none->key, $none->cells['supplier'], $none->cells['gross']], 'a bill naming nobody comes last');
@@ -160,7 +160,7 @@ final class ExpenseReportsTest extends KernelTestCase
      */
     private function documents(string $report, string $row): array
     {
-        return array_map(static fn (ReportDocument $document): array => [$document->party, $document->amount], $this->declared($report)->documents($this->context(), $this->period(), $row, self::shown()));
+        return \array_map(static fn (ReportDocument $document): array => [$document->party, $document->amount], $this->declared($report)->documents($this->context(), $this->period(), $row, self::shown()));
     }
 
     /** @param class-string<DeclaresReport> $report */

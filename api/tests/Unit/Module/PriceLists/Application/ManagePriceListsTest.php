@@ -69,7 +69,7 @@ final class ManagePriceListsTest extends TestCase
         $list = $this->manage->create($this->company, $this->input('Public', items: [new PriceListItemInput($this->screw->getId(), '1', '12.5'), new PriceListItemInput($this->screw->getId(), '10', '11')]), $actor);
 
         self::assertSame([$list], $this->manage->list($this->company));
-        self::assertSame([['1.000', '12.5000'], ['10.000', '11.0000']], array_map(static fn ($i) => [$i->getMinQuantity(), $i->getUnitPriceNet()], $list->getItems()));
+        self::assertSame([['1.000', '12.5000'], ['10.000', '11.0000']], \array_map(static fn ($i) => [$i->getMinQuantity(), $i->getUnitPriceNet()], $list->getItems()));
         $entry = $this->audit->entries[0];
         self::assertSame([ManagePriceLists::ENTITY_TYPE, ManagePriceLists::CREATED, []], [$entry->entityType, $entry->action, $entry->changes]);
         self::assertSame($actor, $entry->actorUserId);

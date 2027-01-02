@@ -77,7 +77,7 @@ final class ProductCategoryImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -107,7 +107,7 @@ final class ProductCategoryImportTest extends ApiTestCase
 
         // A blank parent keeps the one held; a category never sits under one of its own.
         $this->import("name,parent\nVisserie,\nQuincaillerie,Visserie\n", 'upsert', dryRun: true);
-        self::assertSame([[3, 'parent', 'under_itself']], array_map(
+        self::assertSame([[3, 'parent', 'under_itself']], \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         ));

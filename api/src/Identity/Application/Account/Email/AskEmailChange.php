@@ -56,7 +56,8 @@ final readonly class AskEmailChange implements DeclaresAuditActions
     /**
      * What may be asked for, before anything is counted or written.
      *
-     * @throws EmailChangeRefused|StepUpRequired
+     * @throws EmailChangeRefused
+     * @throws StepUpRequired
      */
     public function checked(Uuid $userId, string $typed): Email
     {

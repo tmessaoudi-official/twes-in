@@ -32,7 +32,9 @@ final readonly class LiftMemberLock
     /**
      * What refuses it, said before the proof of who is at the screen is asked: nobody proves themselves only to be told no.
      *
-     * @throws OwnerOnly|OwnMembership|NotAMember
+     * @throws OwnerOnly
+     * @throws OwnMembership
+     * @throws NotAMember
      */
     public function assertMayLift(Uuid $companyId, Uuid $userId, Uuid $actorUserId): void
     {

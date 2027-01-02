@@ -39,7 +39,7 @@ final readonly class StockOptionsProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
 
         $options = new StockOptionsResource();
-        $options->establishments = array_map(static fn (Establishment $establishment) => new StockEstablishmentOption(
+        $options->establishments = \array_map(static fn (Establishment $establishment) => new StockEstablishmentOption(
             $establishment->getId()->toRfc4122(),
             $establishment->getCode(),
             $establishment->getName(),
@@ -49,7 +49,7 @@ final readonly class StockOptionsProvider implements ProviderInterface
         // The palette's sizes, resolved for this company. The order is the palette's own, which is why it is
         // written here rather than read off the catalogue: `Rayonnage` first, because it is the shape posed most.
         $context = new SettingContext($company);
-        $options->planShapes = array_map(fn (string $shape) => new StockPlanShapeOption(
+        $options->planShapes = \array_map(fn (string $shape) => new StockPlanShapeOption(
             $shape,
             $this->metres($context, "venue.shape.$shape.width"),
             $this->metres($context, "venue.shape.$shape.depth"),

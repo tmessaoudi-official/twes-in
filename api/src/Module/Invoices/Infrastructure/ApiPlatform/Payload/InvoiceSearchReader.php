@@ -39,8 +39,8 @@ final class InvoiceSearchReader
 
         return new InvoiceSearch(
             $text,
-            array_map(InvoiceStatus::from(...), array_values(array_diff($statuses, [self::OVERDUE]))),
-            array_map(InvoiceKind::from(...), $filters->choices('documentType', array_column(InvoiceKind::cases(), 'value'))),
+            \array_map(InvoiceStatus::from(...), array_values(array_diff($statuses, [self::OVERDUE]))),
+            \array_map(InvoiceKind::from(...), $filters->choices('documentType', array_column(InvoiceKind::cases(), 'value'))),
             $filters->uuids('customerId'),
             $order,
             $overdue ? $now->setTimezone(new \DateTimeZone($company->getTimezone()))->setTime(0, 0) : null,

@@ -134,7 +134,7 @@ final class ImportUndoJobTest extends ApiTestCase
         $ended = $this->job($job);
         self::assertSame(['refused', 'import_stock_stands'], [$ended['status'], $ended['reason']]);
         $report = $this->section($ended, 'report');
-        self::assertSame([['reference' => 'P-OLD', 'reason' => 'below_zero']], array_map(static fn (mixed $row): array => \is_array($row) ? array_intersect_key($row, ['reference' => 0, 'reason' => 0]) : [], $this->arrayAt($report, 'stands')));
+        self::assertSame([['reference' => 'P-OLD', 'reason' => 'below_zero']], \array_map(static fn (mixed $row): array => \is_array($row) ? array_intersect_key($row, ['reference' => 0, 'reason' => 0]) : [], $this->arrayAt($report, 'stands')));
         self::assertSame('1.000', $this->onHand('P-OLD'));
         self::assertEquals(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM import_run WHERE undone_at IS NOT NULL'), 'the import stays undoable');
     }

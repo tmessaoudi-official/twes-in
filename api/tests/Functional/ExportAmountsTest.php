@@ -249,9 +249,9 @@ final class ExportAmountsTest extends ApiTestCase
         $this->exportFile($this->path().$address);
         self::assertResponseIsSuccessful($address);
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
 
-        return [$header, array_map(static fn (string $line): array => array_combine($header, array_map(strval(...), str_getcsv($line, escape: ''))), \array_slice($lines, 1))];
+        return [$header, \array_map(static fn (string $line): array => array_combine($header, \array_map(\strval(...), str_getcsv($line, escape: ''))), \array_slice($lines, 1))];
     }
 
     private function tax(string $code): TaxComponent

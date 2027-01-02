@@ -157,8 +157,8 @@ final readonly class TellStockKeepers
      */
     private function follow(Uuid $companyId, array $said, string $since, string $field, array $payload): void
     {
-        $ids = fn (string $type): array => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->told->toldOf($type, $companyId, [$field => $payload[$field]]));
-        $waiting = array_diff(array_merge(...array_map($ids, $said)), $ids($since));
+        $ids = fn (string $type): array => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->told->toldOf($type, $companyId, [$field => $payload[$field]]));
+        $waiting = array_diff(array_merge(...\array_map($ids, $said)), $ids($since));
         if ([] === $waiting) {
             return;
         }

@@ -63,7 +63,7 @@ final class ImportFileFuzzTest extends ApiTestCase
             self::assertResponseIsSuccessful($key);
             $columns = $this->json()['columns'] ?? null;
             self::assertIsArray($columns, $key);
-            $header = array_map(static fn (mixed $column): string => \is_array($column) && \is_string($column['key'] ?? null) ? $column['key'] : '', array_values($columns));
+            $header = \array_map(static fn (mixed $column): string => \is_array($column) && \is_string($column['key'] ?? null) ? $column['key'] : '', array_values($columns));
             self::assertNotContains('', $header, $key);
             // The way a file of this subject is read, as its guide offers it: a file that only adds is refused an update.
             $mode = false === ($this->json()['updates'] ?? null) ? 'create' : 'upsert';
@@ -152,7 +152,7 @@ final class ImportFileFuzzTest extends ApiTestCase
     {
         $connection = static::getContainer()->get(Connection::class);
         $tables = Rows::texts($connection->fetchFirstColumn("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name"));
-        $select = implode(', ', array_map(static fn (string $table): string => \sprintf('(SELECT count(*) FROM %1$s) AS %1$s', $connection->quoteSingleIdentifier($table)), $tables));
+        $select = implode(', ', \array_map(static fn (string $table): string => \sprintf('(SELECT count(*) FROM %1$s) AS %1$s', $connection->quoteSingleIdentifier($table)), $tables));
         $counts = [];
         foreach (Rows::row($connection->fetchAssociative('SELECT '.$select)) as $table => $count) {
             if (!\in_array($table, self::SENDING, true)) {

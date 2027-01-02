@@ -42,7 +42,7 @@ final readonly class IdentifierParts
         }
         $pieces = preg_split('/(\{[a-z_]+\})/', $this->written, -1, \PREG_SPLIT_DELIM_CAPTURE | \PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return '^'.implode('', array_map(static fn (string $piece): string => $patterns[trim($piece, '{}')] ?? preg_quote($piece, '#'), $pieces)).'$';
+        return '^'.implode('', \array_map(static fn (string $piece): string => $patterns[trim($piece, '{}')] ?? preg_quote($piece, '#'), $pieces)).'$';
     }
 
     /** The number in its stored form; null when it cannot be read, which `fault()` then says why. */
@@ -82,7 +82,7 @@ final readonly class IdentifierParts
             return [];
         }
 
-        return array_values(array_map(static fn (IdentifierPart $part): string => $part->name, array_filter($this->parts, static fn (IdentifierPart $part): bool => !$part->fits($values[$part->name] ?? ''))));
+        return array_values(\array_map(static fn (IdentifierPart $part): string => $part->name, array_filter($this->parts, static fn (IdentifierPart $part): bool => !$part->fits($values[$part->name] ?? ''))));
     }
 
     /** @return array<string, string>|null each part's value; null when a part does not fit */
@@ -168,7 +168,7 @@ final readonly class IdentifierParts
         if (\count($segments) < 2) {
             return null;
         }
-        foreach ([$segments, array_map(array_reverse(...), $segments)] as $order) {
+        foreach ([$segments, \array_map(array_reverse(...), $segments)] as $order) {
             $read = $this->readIn($value, $order);
             if (\is_array($read)) {
                 return $read;
@@ -213,7 +213,7 @@ final readonly class IdentifierParts
         $segments = [];
         foreach (preg_split(self::SEPARATORS, $this->written) ?: [] as $group) {
             preg_match_all('/\{([a-z_]+)\}/', $group, $names);
-            $segment = array_values(array_filter(array_map(static fn (string $name): ?IdentifierPart => $byName[$name] ?? null, $names[1])));
+            $segment = array_values(array_filter(\array_map(static fn (string $name): ?IdentifierPart => $byName[$name] ?? null, $names[1])));
             if ([] !== $segment) {
                 $segments[] = $segment;
             }

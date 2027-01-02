@@ -37,7 +37,7 @@ final readonly class InvoiceProductPickProvider implements ProviderInterface
 
         $ids = $this->asked->of($operation);
 
-        return array_map(InvoiceProductPickResource::of(...), [] === $ids
+        return \array_map(InvoiceProductPickResource::of(...), [] === $ids
             ? $this->products->matching($company, Paging::text($operation) ?? '')
             : $this->products->byIds($company, $ids));
     }

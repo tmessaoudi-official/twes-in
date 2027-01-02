@@ -55,7 +55,7 @@ final readonly class AddDeliveryNotesToDraftProcessor implements ProcessorInterf
 
         try {
             $invoiceId = CompanyPath::identifier($uriVariables, 'invoiceId');
-            $this->invoicing->addToDraft($company, $invoiceId, array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), $data->quantities);
+            $this->invoicing->addToDraft($company, $invoiceId, \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), $data->quantities);
         } catch (InvoiceNotFound $absent) {
             throw new NotFoundHttpException('No such invoice.', $absent);
         } catch (InvalidDeliveryNote|InvalidInvoice $refused) {

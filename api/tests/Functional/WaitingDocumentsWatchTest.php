@@ -119,7 +119,7 @@ final class WaitingDocumentsWatchTest extends ApiTestCase
         self::assertSame([['delivery_note.to_validate', 2]], $this->subjects());
         self::assertSame(
             [[$older, $this->threshold() + 30], [$newer, $this->threshold() + 2]],
-            array_map(static fn (array $row): array => [$row[1], \is_array($row[2]) ? $row[2]['hours'] ?? null : null], $this->rows('delivery_note.to_validate')),
+            \array_map(static fn (array $row): array => [$row[1], \is_array($row[2]) ? $row[2]['hours'] ?? null : null], $this->rows('delivery_note.to_validate')),
         );
     }
 
@@ -314,7 +314,7 @@ final class WaitingDocumentsWatchTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $subjects = $this->json()['subjects'] ?? null;
         self::assertIsArray($subjects);
-        $all = array_values(array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
+        $all = array_values(\array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
 
         return array_values(array_filter($all, static fn (array $subject): bool => !\is_string($subject[0]) || !str_ends_with($subject[0], '.to_check')));
     }
@@ -325,7 +325,7 @@ final class WaitingDocumentsWatchTest extends ApiTestCase
         $this->getJson($this->watch().'/'.$kind);
         self::assertResponseIsSuccessful();
 
-        return array_map(static fn (array $row): array => [$row['kind'] ?? null, $row['subjectId'] ?? null, $row['params'] ?? null], $this->jsonList());
+        return \array_map(static fn (array $row): array => [$row['kind'] ?? null, $row['subjectId'] ?? null, $row['params'] ?? null], $this->jsonList());
     }
 
     private function watch(): string

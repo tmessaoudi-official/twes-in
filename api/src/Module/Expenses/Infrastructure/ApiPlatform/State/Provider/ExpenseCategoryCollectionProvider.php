@@ -29,6 +29,6 @@ final readonly class ExpenseCategoryCollectionProvider implements ProviderInterf
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ExpensePermission::READ);
 
-        return array_map(ExpenseCategoryResource::of(...), $this->manage->list($company));
+        return \array_map(ExpenseCategoryResource::of(...), $this->manage->list($company));
     }
 }

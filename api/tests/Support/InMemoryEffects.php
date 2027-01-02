@@ -26,6 +26,6 @@ final class InMemoryEffects implements Effects
     /** @return list<array{string, ?string, array<string, string|int|bool|null>}> */
     public function told(): array
     {
-        return array_map(static fn (Effect $effect): array => [$effect->kind, $effect->id?->toRfc4122(), $effect->params], $this->said);
+        return \array_map(static fn (Effect $effect): array => [$effect->kind, $effect->id?->toRfc4122(), $effect->params], $this->said);
     }
 }

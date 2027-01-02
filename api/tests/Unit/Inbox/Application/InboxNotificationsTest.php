@@ -98,9 +98,9 @@ final class InboxNotificationsTest extends TestCase
 
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'invitation.accepted', ['display_name' => 'Nour']));
 
-        $recipients = array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items);
+        $recipients = \array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items);
         self::assertSame([$amel, $sami], $recipients);
-        self::assertSame(array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$amel, $sami]), array_column($this->realtime->pushed, 'channel'), 'each member told, wherever they work');
+        self::assertSame(\array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$amel, $sami]), array_column($this->realtime->pushed, 'channel'), 'each member told, wherever they work');
         foreach ($this->inbox->items as $item) {
             self::assertSame($acme, $item->getCompany());
         }
@@ -115,7 +115,7 @@ final class InboxNotificationsTest extends TestCase
 
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
 
-        self::assertSame([$owner], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        self::assertSame([$owner], \array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
         // The company's channel would ring every member's bell for a row only the owners have.
         self::assertSame(['user:'.$owner->getId()->toRfc4122()], array_column($this->realtime->pushed, 'channel'));
     }
@@ -129,15 +129,15 @@ final class InboxNotificationsTest extends TestCase
         $this->settings->save(new Setting(SettingAddress::company($acme), NotificationReachSettings::PREFIX.'subscription.set', NotificationReach::OwnersAndAdmins->value, new \DateTimeImmutable()));
 
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
-        self::assertSame([$owner, $admin], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        self::assertSame([$owner, $admin], \array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
 
         $this->settings->save(new Setting(SettingAddress::company($acme), NotificationReachSettings::PREFIX.'subscription.set', NotificationReach::Everyone->value, new \DateTimeImmutable()));
         $this->inbox->items = [];
         $this->realtime->pushed = [];
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
-        self::assertSame([$owner, $admin, $clerk], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        self::assertSame([$owner, $admin, $clerk], \array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
         // A member working in another company hears no channel of this one, and their switcher counts it all the same.
-        self::assertSame(array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$owner, $admin, $clerk]), array_column($this->realtime->pushed, 'channel'));
+        self::assertSame(\array_map(static fn (User $member): string => 'user:'.$member->getId()->toRfc4122(), [$owner, $admin, $clerk]), array_column($this->realtime->pushed, 'channel'));
     }
 
     public function testTheCompanyNarrowsAKindToldToEveryone(): void
@@ -149,7 +149,7 @@ final class InboxNotificationsTest extends TestCase
 
         $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'invitation.accepted', ['display_name' => 'Nour']));
 
-        self::assertSame([$owner], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        self::assertSame([$owner], \array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
     }
 
     public function testAKindWithAReachIsNeverPublishedToItsMembersOneByOne(): void

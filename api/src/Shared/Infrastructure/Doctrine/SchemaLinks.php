@@ -62,7 +62,7 @@ final readonly class SchemaLinks
      */
     public function columnsOfType(string $type): array
     {
-        return array_map(static fn (array $column): array => ['table' => Rows::text($column['table']), 'column' => Rows::text($column['column'])], $this->connection->fetchAllAssociative(
+        return \array_map(static fn (array $column): array => ['table' => Rows::text($column['table']), 'column' => Rows::text($column['column'])], $this->connection->fetchAllAssociative(
             "SELECT table_name::text AS \"table\", column_name::text AS \"column\" FROM information_schema.columns WHERE table_schema = current_schema() AND data_type = ? AND column_name NOT IN ('id', 'company_id') ORDER BY 1, 2",
             [$type],
         ));

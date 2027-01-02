@@ -189,7 +189,7 @@ final class FirstStepsTest extends ApiTestCase
     /** @return list<string> */
     private function done(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (array $step): string => \is_string($step['key']) ? $step['key'] : '',
             array_filter($this->steps(), static fn (array $step): bool => true === $step['done']),
         ));

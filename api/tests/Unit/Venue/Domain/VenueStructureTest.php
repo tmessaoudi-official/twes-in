@@ -92,7 +92,7 @@ final class VenueStructureTest extends TestCase
         // stock palette poses in front of it — two things the plan calls "quai" and only one of them holds goods.
         self::assertSame(
             ['wall', 'door', 'post', 'dock'],
-            array_map(static fn (StructureKind $kind): string => $kind->value, StructureKind::cases()),
+            \array_map(static fn (StructureKind $kind): string => $kind->value, StructureKind::cases()),
         );
     }
 

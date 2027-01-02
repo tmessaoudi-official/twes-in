@@ -44,7 +44,7 @@ final readonly class MemberSessionsController
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), MemberPermission::READ);
 
-        return $this->answer(fn (): Response => new JsonResponse(array_map(static fn (MemberSession $session): array => [
+        return $this->answer(fn (): Response => new JsonResponse(\array_map(static fn (MemberSession $session): array => [
             'id' => $session->id->toRfc4122(),
             'device' => $session->device,
             'address' => $session->address,

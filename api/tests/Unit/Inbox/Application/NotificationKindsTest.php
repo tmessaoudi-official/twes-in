@@ -125,7 +125,7 @@ final class NotificationKindsTest extends TestCase
      */
     private static function types(array $kinds): array
     {
-        return array_map(static fn (NotificationKind $kind): string => $kind->type, $kinds);
+        return \array_map(static fn (NotificationKind $kind): string => $kind->type, $kinds);
     }
 
     /** @param list<NotificationKind> $kinds */

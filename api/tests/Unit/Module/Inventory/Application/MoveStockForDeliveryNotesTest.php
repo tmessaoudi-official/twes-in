@@ -131,7 +131,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
     {
         $note = Uuid::v7();
         $invoice = Uuid::v7();
-        $told = fn (): array => array_map(fn (LiveChange $change): array => [$change->kind, $change->action, $change->id?->toRfc4122(), $change->companyId?->equals($this->company->getId())], $this->live->staged);
+        $told = fn (): array => \array_map(fn (LiveChange $change): array => [$change->kind, $change->action, $change->id?->toRfc4122(), $change->companyId?->equals($this->company->getId())], $this->live->staged);
         [$laptop, $flour] = [$this->laptop->getId()->toRfc4122(), $this->flour->getId()->toRfc4122()];
 
         $this->move->validated($note, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece), $this->line($this->flour, '1.500', $this->kilogram), $this->line($this->laptop, '1.000', $this->piece), $this->line($this->support, '1.000', $this->piece)]);
@@ -171,7 +171,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertSame(1, $this->transactions->committed);
         $default = $this->movements->movements[0]->getLocation()->getId()->toRfc4122();
         $locks = array_values(array_filter($this->movements->calls, static fn (string $call): bool => str_starts_with($call, 'lock ')));
-        $expected = array_map(static fn (Product $p): string => 'lock '.$p->getId()->toRfc4122().' '.$default.' in transaction', [$this->laptop, $this->flour]);
+        $expected = \array_map(static fn (Product $p): string => 'lock '.$p->getId()->toRfc4122().' '.$default.' in transaction', [$this->laptop, $this->flour]);
         sort($expected);
         self::assertSame($expected, $locks, 'each product is locked once, in a fixed order, before its movement is written');
     }
@@ -473,7 +473,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
 
         $locks = array_values(array_filter(\array_slice($this->movements->calls, $already), static fn (string $call): bool => str_starts_with($call, 'lock ')));
         $default = $this->manage->defaultOf($this->depot)->getId()->toRfc4122();
-        $expected = array_map(fn (string $id): string => 'lock '.$this->laptop->getId()->toRfc4122().' '.$id.' in transaction', [$r1->getId()->toRfc4122(), $r2->getId()->toRfc4122(), $default]);
+        $expected = \array_map(fn (string $id): string => 'lock '.$this->laptop->getId()->toRfc4122().' '.$id.' in transaction', [$r1->getId()->toRfc4122(), $r2->getId()->toRfc4122(), $default]);
         sort($expected);
         self::assertSame($expected, $locks, 'the two homes and the default location, sorted, not in the order of the homes');
     }
@@ -492,14 +492,14 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $skipped = $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '5.000', $this->piece)]);
 
         self::assertSame([], $skipped);
-        $taken = array_map(static fn (StockMovement $m) => [$m->getLocation()->getCode(), (string) $m->getLot()?->getCode(), $m->getQuantity()], \array_slice($this->movements->movements, $before));
+        $taken = \array_map(static fn (StockMovement $m) => [$m->getLocation()->getCode(), (string) $m->getLot()?->getCode(), $m->getQuantity()], \array_slice($this->movements->movements, $before));
         self::assertSame([['R1', 'NOVEMBER', '-2.000'], ['R2', 'OCTOBER', '-2.000'], ['R2', 'NOVEMBER', '-1.000']], $taken, 'the main home first, then first-to-expire within the next one; the November lot of R2 is not reduced by what R1 gave');
     }
 
     /** @return list<array{string, string}> the lot and quantity of each movement written after the first $from */
     private function lotsWritten(int $from): array
     {
-        return array_map(static fn (StockMovement $m) => [(string) $m->getLot()?->getCode(), $m->getQuantity()], \array_slice($this->movements->movements, $from));
+        return \array_map(static fn (StockMovement $m) => [(string) $m->getLot()?->getCode(), $m->getQuantity()], \array_slice($this->movements->movements, $from));
     }
 
     public function testNothingMovesWhileTheCompanyHasInventoryOff(): void
@@ -528,7 +528,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
             ['ART-001', '001', 'in', '2.000'],
             ['ART-002', '001', 'in', '0.250'],
         ], $this->written(), 'what was taken out comes back even once tracking and the module are off');
-        self::assertSame(['0.000', '0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
+        self::assertSame(['0.000', '0.000'], \array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
     }
 
     /**
@@ -581,10 +581,10 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $this->laptop->track(ProductTracking::Serial, $this->clock->now());
         $depot = $this->manage->defaultOf($this->depot)->getId();
         $receive = fn (string $serial) => $this->keep->receive($this->company, $this->laptop->getId(), $depot, '1', null, new NamedLot($serial));
-        array_map($receive, ['SN-1', 'SN-2', 'SN-3']);
+        \array_map($receive, ['SN-1', 'SN-2', 'SN-3']);
         [$invoice, $creditNote] = [Uuid::v7(), Uuid::v7()];
         $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
-        array_map($receive, $byHand);
+        \array_map($receive, $byHand);
         $before = \count($this->movements->movements);
         $lines = [$this->line($this->laptop, $quantity, $this->piece)];
 
@@ -600,7 +600,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
 
         $again = \count($this->movements->movements);
         self::assertFalse($this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->settled, 'run again, it is no surer');
-        array_map($receive, explode(', ', $stillOut));
+        \array_map($receive, explode(', ', $stillOut));
         $received = \count($this->movements->movements);
         self::assertTrue($this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->settled, 'every piece of the sale is in stock');
         self::assertSame([$received, $received - $again], [\count($this->movements->movements), \count(explode(', ', $stillOut))], 'and neither run wrote anything');
@@ -785,7 +785,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertCount(1, $short);
         self::assertStringContainsString('1.000 of ART-001', $short[0]);
         $back = \array_slice($this->movements->movements, $sold);
-        self::assertSame([['4.000', '812.5000', $invoice->toRfc4122()], ['1.000', '812.5000', $invoice->toRfc4122()]], array_map(
+        self::assertSame([['4.000', '812.5000', $invoice->toRfc4122()], ['1.000', '812.5000', $invoice->toRfc4122()]], \array_map(
             static fn (StockMovement $movement): array => [$movement->getQuantity(), $movement->getUnitCost(), $movement->getReversesSourceId()?->toRfc4122()],
             $back,
         ), 'one return per place, at 2 × 700 and 3 × 887.5 over 5, the second given what the first left');
@@ -810,7 +810,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertCount(1, $early, 'what the note alone could not give back is said');
         self::assertSame([[], []], [$late, $again]);
         $returned = array_filter(\array_slice($this->movements->movements, $sold), static fn (StockMovement $movement): bool => StockMovement::SOURCE_CREDIT_NOTE === $movement->getSourceType());
-        self::assertSame(['1.000', '2.000'], array_values(array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $returned)), 'first what the note took out, then what the invoice took out itself once it was sold, nothing twice');
+        self::assertSame(['1.000', '2.000'], array_values(\array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $returned)), 'first what the note took out, then what the invoice took out itself once it was sold, nothing twice');
     }
 
     public function testWithoutItsDeliveryNotesAnInvoiceThatSoldNothingItselfReturnsNothing(): void
@@ -832,7 +832,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '2.000', $this->piece)])->leftOut;
 
         self::assertSame([], $skipped);
-        self::assertSame(['0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
+        self::assertSame(['0.000'], \array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
     }
 
     private function line(?Product $product, string $quantity, Unit $unit, ?string $lotCode = null): DeliveredQuantity
@@ -843,6 +843,6 @@ final class MoveStockForDeliveryNotesTest extends TestCase
     /** @return list<array{string, string, string, string}> */
     private function written(): array
     {
-        return array_map(static fn (StockMovement $m) => [$m->getProduct()->getReference(), $m->getLocation()->getCode(), $m->getKind()->value, $m->getQuantity()], $this->movements->movements);
+        return \array_map(static fn (StockMovement $m) => [$m->getProduct()->getReference(), $m->getLocation()->getCode(), $m->getKind()->value, $m->getQuantity()], $this->movements->movements);
     }
 }

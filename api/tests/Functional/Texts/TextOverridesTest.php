@@ -78,7 +78,7 @@ final class TextOverridesTest extends ApiTestCase
         $this->createUser('operator@twes.local', self::PASSWORD, operator: true);
         $this->login('operator@twes.local', self::PASSWORD);
         $this->stepUp(self::PASSWORD);
-        $everyone = static fn (): array => array_values(array_map(
+        $everyone = static fn (): array => array_values(\array_map(
             static fn (array $push): array => [$push['data']['kind'] ?? null, $push['data']['action'] ?? null, $push['data']['id'] ?? null],
             array_filter($publisher->pushed, static fn (array $push): bool => RealtimeTokens::INSTALLATION === $push['channel']),
         ));

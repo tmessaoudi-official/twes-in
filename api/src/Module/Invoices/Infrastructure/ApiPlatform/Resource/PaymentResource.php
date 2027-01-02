@@ -104,7 +104,7 @@ final class PaymentResource
     /** @return list<string> */
     public static function methods(): array
     {
-        return array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases());
+        return \array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases());
     }
 
     public static function of(Payment $payment): self

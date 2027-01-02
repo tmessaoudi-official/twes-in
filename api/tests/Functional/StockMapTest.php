@@ -123,13 +123,13 @@ final class StockMapTest extends ApiTestCase
         self::assertNotNull($company);
         $other = $this->createCompany('Voisin');
         [$picture, $theirs, $receipt] = [new StoredFile($company, 'plan.png', 'image/png', 'plan', null, self::heldNow()), new StoredFile($other, 'plan.png', 'image/png', 'plan', null, self::heldNow()), new StoredFile($company, 'recu.pdf', 'application/pdf', 'recu', null, self::heldNow())];
-        array_map($this->em()->persist(...), [$picture, $theirs, $receipt]);
+        \array_map($this->em()->persist(...), [$picture, $theirs, $receipt]);
         $this->em()->flush();
         $file = $picture->getId()->toRfc4122();
         foreach (['no file at all' => Uuid::v7(), 'another company\'s' => $theirs->getId(), 'no picture' => $receipt->getId()] as $what => $wrong) {
             $this->sendJson('PUT', $this->path('stock-floors', $ground), ['name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15', 'imageFileId' => $wrong->toRfc4122(), 'imageMetresWide' => '24', 'imageOpacity' => 40, 'version' => $read]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $what);
-            self::assertSame([['imageFileId', 'plan_not_a_picture']], array_map(static fn (array $one): array => [$one['propertyPath'], $one['reason']], $this->refusals()), $what);
+            self::assertSame([['imageFileId', 'plan_not_a_picture']], \array_map(static fn (array $one): array => [$one['propertyPath'], $one['reason']], $this->refusals()), $what);
         }
 
         $this->sendJson('PUT', $this->path('stock-floors', $ground), ['name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15', 'imageFileId' => $file, 'imageMetresWide' => '24', 'imageOpacity' => 40, 'version' => $read]);
@@ -333,7 +333,7 @@ final class StockMapTest extends ApiTestCase
         $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing($wall));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->getJson($this->path('stock-floors', $ground).'/drawings');
-        self::assertSame([['-2.900', '2.900', 90]], array_map(static fn (array $row): array => [$row['x'] ?? null, $row['y'] ?? null, $row['rotation'] ?? null], $this->jsonList()));
+        self::assertSame([['-2.900', '2.900', 90]], \array_map(static fn (array $row): array => [$row['x'] ?? null, $row['y'] ?? null, $row['rotation'] ?? null], $this->jsonList()));
 
         // The building's own walls follow the same edge: the 6,9 m wall laid across the top, turned, and flush with it.
         $this->postJson($this->path('stock-floors', $ground).'/structures', $this->piece(['x' => '4', 'y' => '-3.35', 'width' => '0.2', 'depth' => '6.9', 'rotation' => 270]));
@@ -426,7 +426,7 @@ final class StockMapTest extends ApiTestCase
         $made = $this->arrayAt($this->json(), 'drawings');
         self::assertCount(3, $made);
 
-        $this->postJson($this->path('stock-floors', $ground).'/drawing-changes', ['erasures' => array_map(
+        $this->postJson($this->path('stock-floors', $ground).'/drawing-changes', ['erasures' => \array_map(
             static fn (mixed $copy): array => \is_array($copy) ? ['drawingId' => $copy['id'] ?? null, 'version' => $copy['version'] ?? null] : [],
             $made,
         )]);
@@ -554,7 +554,7 @@ final class StockMapTest extends ApiTestCase
         self::assertCount(1, $this->jsonList());
 
         // A rectangle names a place one way: an existing one or a new one, never both and never neither.
-        $kinds = implode(', ', array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
+        $kinds = implode(', ', \array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
         foreach ([
             'locationId' => [$this->drawing([]), ['value_required', []]],
             'newLocationCode' => [$this->drawing(['locationId' => $made, ...$this->newPlace('rack', 'R10', 'Rayonnage 10')]), ['invalid_value', []]],
@@ -735,7 +735,7 @@ final class StockMapTest extends ApiTestCase
         $this->sendJson('PUT', $this->path('stock-structures', $wall), $this->piece(['kind' => 'door']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->getJson($this->path('stock-floors', $ground).'/structures');
-        self::assertSame([['wall', 'Mur nord', 2]], array_map(static fn (array $piece): array => [$piece['kind'], $piece['name'], $piece['version']], $this->jsonList()));
+        self::assertSame([['wall', 'Mur nord', 2]], \array_map(static fn (array $piece): array => [$piece['kind'], $piece['name'], $piece['version']], $this->jsonList()));
     }
 
     public function testAPieceOfStructureIsRefusedWithItsFieldAndNeedsTheWritePermission(): void
@@ -818,7 +818,7 @@ final class StockMapTest extends ApiTestCase
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         $this->getJson($drawings);
-        $now = array_map(
+        $now = \array_map(
             static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y'], $one['width'], $one['rotation']],
             $this->jsonList(),
         );
@@ -878,7 +878,7 @@ final class StockMapTest extends ApiTestCase
 
         // Nothing of any of them reached the floor.
         $this->getJson($drawings);
-        $now = array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y']], $this->jsonList());
+        $now = \array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y']], $this->jsonList());
         sort($now);
         self::assertSame([['R1', '2.500', '4.000'], ['R2', '2.500', '6.000']], $now);
 
@@ -923,7 +923,7 @@ final class StockMapTest extends ApiTestCase
             self::assertSame('/problems/record-changed', $this->json()['type']);
         }
         $this->getJson($drawings);
-        $now = array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y']], $this->jsonList());
+        $now = \array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y']], $this->jsonList());
         sort($now);
         self::assertSame([['R1', '2.500', '4.000'], ['R2', '2.500', '9.000']], $now, 'R1 untouched, R2 as the other person left it');
 
@@ -962,7 +962,7 @@ final class StockMapTest extends ApiTestCase
         self::assertStringContainsString('version', (string) $this->client->getResponse()->getContent());
 
         $this->getJson($drawings);
-        self::assertSame([['R1', $relabelled]], array_map(static fn (array $one): array => [$one['locationCode'], $one['version']], $this->jsonList()));
+        self::assertSame([['R1', $relabelled]], \array_map(static fn (array $one): array => [$one['locationCode'], $one['version']], $this->jsonList()));
     }
 
     /**

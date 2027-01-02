@@ -78,7 +78,7 @@ final class ReportDocumentsResource
     {
         $resource = new self();
         $resource->more = \count($documents) > $shown;
-        $resource->documents = array_map(static fn (ReportDocument $document): array => [
+        $resource->documents = \array_map(static fn (ReportDocument $document): array => [
             'kind' => $document->kind,
             'id' => $document->id,
             'number' => $document->number,

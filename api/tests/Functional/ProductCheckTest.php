@@ -105,7 +105,7 @@ final class ProductCheckTest extends ApiTestCase
 
         $leftOut = static::getContainer()->getParameter('app.watch.product_check_left_out');
         $scope = static::getContainer()->get(ProductCheckScopes::class)->of($this->company(), false)
-            ->without(...array_map(ProductCheckReason::from(...), $leftOut));
+            ->without(...\array_map(ProductCheckReason::from(...), $leftOut));
         $expected = [];
         foreach (static::getContainer()->get(ProductRepository::class)->search($this->company->getId(), new ProductSearch(active: true), new PageRequest(1, 100))->items as $product) {
             if ($product->getCheckMark()->marked || [] !== $product->checkReasons($scope)) {
@@ -306,7 +306,7 @@ final class ProductCheckTest extends ApiTestCase
      */
     private static function references(array $products): array
     {
-        $references = array_map(static fn (Product $product): string => $product->getReference(), $products);
+        $references = \array_map(static fn (Product $product): string => $product->getReference(), $products);
         sort($references);
 
         return $references;

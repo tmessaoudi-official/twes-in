@@ -82,7 +82,7 @@ final readonly class ExpenseWatch implements DeclaresWatch
             ['company' => $company->getId()->toRfc4122(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::AMOUNT_TO_CHECK, self::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::AMOUNT_TO_CHECK, self::text($row['id']), [
             'description' => self::text($row['description']),
             'payee' => Rows::textOrNull($row['payee']) ?? '',
             'amount' => self::text($row['amount_gross']),

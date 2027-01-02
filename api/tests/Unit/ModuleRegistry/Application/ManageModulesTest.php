@@ -98,7 +98,7 @@ final class ManageModulesTest extends TestCase
         $view = $this->manage->switch($this->company, 'invoices', true, null);
         self::assertTrue($view->enabled);
         self::assertTrue($this->states->isEnabled($this->company->getId(), 'invoices'));
-        self::assertSame([ManageModules::DISABLED, ManageModules::ENABLED], array_map(static fn ($entry) => $entry->action, $this->audit->entries));
+        self::assertSame([ManageModules::DISABLED, ManageModules::ENABLED], \array_map(static fn ($entry) => $entry->action, $this->audit->entries));
         self::assertCount(1, $this->rows->rows, 'one row per module of a company');
     }
 
@@ -167,6 +167,6 @@ final class ManageModulesTest extends TestCase
      */
     private static function summary(array $views): array
     {
-        return array_map(static fn (ModuleView $view) => [$view->manifest->key, $view->enabled], $views);
+        return \array_map(static fn (ModuleView $view) => [$view->manifest->key, $view->enabled], $views);
     }
 }

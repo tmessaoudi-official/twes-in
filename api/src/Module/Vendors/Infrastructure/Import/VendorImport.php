@@ -360,7 +360,7 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
      */
     private function categoryNames(Company $company): array
     {
-        return array_map(static fn (array $category): string => $category['name'], $this->expenseCategories->categoriesInCompany($company->getId()));
+        return \array_map(static fn (array $category): string => $category['name'], $this->expenseCategories->categoriesInCompany($company->getId()));
     }
 
     private function expenseCategoryId(Company $company, ImportRecord $record, ?VendorProfile $held): ?Uuid

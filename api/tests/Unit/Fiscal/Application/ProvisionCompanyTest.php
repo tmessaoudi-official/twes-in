@@ -49,9 +49,9 @@ final class ProvisionCompanyTest extends TestCase
         $copied = $this->provision->handle($company);
 
         self::assertSame(['tax components of Acme', 'units of Acme', 'establishments of Acme', 'numbering series of Acme'], $copied);
-        $codes = array_map(static fn (TaxComponent $c) => $c->getCode(), $this->components->ofCompany($company->getId()));
+        $codes = \array_map(static fn (TaxComponent $c) => $c->getCode(), $this->components->ofCompany($company->getId()));
         self::assertSame(['TVA19', 'TVA13', 'TVA7', 'FODEC', 'TIMBRE', 'RS1'], $codes);
-        self::assertSame(['C62', 'H87', 'HUR', 'DAY', 'KGM', 'MTR', 'MTK', 'LTR'], array_map(static fn (Unit $u) => $u->getCode(), $this->units->ofCompany($company->getId())));
+        self::assertSame(['C62', 'H87', 'HUR', 'DAY', 'KGM', 'MTR', 'MTK', 'LTR'], \array_map(static fn (Unit $u) => $u->getCode(), $this->units->ofCompany($company->getId())));
     }
 
     public function testTheCopiedValuesAreThePresetsWithTheirKindsAndFlags(): void
@@ -205,7 +205,7 @@ final class ProvisionCompanyTest extends TestCase
         $series = $this->series->ofCompany($company->getId());
         self::assertSame(
             ['credit_note' => 'AV-{YYYY}-{MM}-{SEQ:5}', 'delivery_note' => 'BL-{YYYY}-{MM}-{SEQ:5}', 'invoice' => 'FAC-{YYYY}-{MM}-{SEQ:5}', 'purchase_order' => 'BCF-{YYYY}-{MM}-{SEQ:5}', 'quote' => 'DEV-{YYYY}-{MM}-{SEQ:5}'],
-            array_combine(array_map(static fn (NumberingSeries $s) => $s->getDocumentType(), $series), array_map(static fn (NumberingSeries $s) => $s->getFormat(), $series)),
+            array_combine(\array_map(static fn (NumberingSeries $s) => $s->getDocumentType(), $series), \array_map(static fn (NumberingSeries $s) => $s->getFormat(), $series)),
         );
         foreach ($series as $each) {
             self::assertTrue($each->isDefault());
@@ -236,7 +236,7 @@ final class ProvisionCompanyTest extends TestCase
 
         self::assertSame(['numbering series of Acme'], $this->provision->handle($company));
 
-        $types = array_map(static fn (NumberingSeries $s): string => $s->getDocumentType(), $this->series->ofCompany($company->getId()));
+        $types = \array_map(static fn (NumberingSeries $s): string => $s->getDocumentType(), $this->series->ofCompany($company->getId()));
         sort($types);
         self::assertSame(['credit_note', 'delivery_note', 'invoice', 'purchase_order', 'quote'], $types);
         self::assertSame($invoice, array_find($this->series->series, static fn (NumberingSeries $s): bool => 'invoice' === $s->getDocumentType()));

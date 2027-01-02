@@ -108,7 +108,7 @@ final class R32EquivalenceTest extends KernelTestCase
     {
         $presets = glob(__DIR__.'/../../config/fiscal/*.yaml');
         self::assertNotFalse($presets);
-        $countries = array_map(static fn (string $preset): string => basename($preset, '.yaml'), $presets);
+        $countries = \array_map(static fn (string $preset): string => basename($preset, '.yaml'), $presets);
         sort($countries);
         $held = array_keys(self::RELEASE_BY_COUNTRY);
         sort($held);

@@ -53,7 +53,7 @@ final class ProductInFile
             'pack_quantity' === $column => (string) (self::held($product, BarcodeRole::Pack, $pack)?->getQuantity() ?? ''),
             'supplier_number' === $column => self::supplierNumber($product, $supplierCode, $supplierNumber),
             'supplier_code' === $column => self::held($product, BarcodeRole::Supplier, $supplierCode)?->getCode() ?? '',
-            'default_tax_codes' === $column => implode(',', array_map(static fn (string $id): string => $taxCodes[$id] ?? '', $product->getDefaultTaxComponentIds())),
+            'default_tax_codes' === $column => implode(',', \array_map(static fn (string $id): string => $taxCodes[$id] ?? '', $product->getDefaultTaxComponentIds())),
             'active' === $column => $product->isActive() ? 'yes' : 'no',
             'to_check' === $column => ImportCells::ofCheckMark($product->getCheckMark()),
             str_starts_with($column, ProductImport::CUSTOM_PREFIX) => ImportCells::ofCustomValue($product->getCustomFields()[substr($column, \strlen(ProductImport::CUSTOM_PREFIX))] ?? null),

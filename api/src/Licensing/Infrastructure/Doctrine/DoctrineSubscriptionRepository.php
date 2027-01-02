@@ -52,7 +52,7 @@ final readonly class DoctrineSubscriptionRepository implements SubscriptionRepos
         $subscriptions = $this->entityManager->createQueryBuilder()
             ->select('s', 'c')->from(Subscription::class, 's')->join('s.company', 'c')
             ->where('s.company IN (:companies)')
-            ->setParameter('companies', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
+            ->setParameter('companies', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
             ->getQuery()->getResult();
 
         $byCompany = [];

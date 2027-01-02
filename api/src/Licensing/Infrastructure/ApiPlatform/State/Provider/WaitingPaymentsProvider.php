@@ -30,7 +30,7 @@ final readonly class WaitingPaymentsProvider implements ProviderInterface
     /** @return list<PaymentDeclarationResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        return array_map(
+        return \array_map(
             static fn (PaymentDeclaration $declaration): PaymentDeclarationResource => PaymentDeclarationResource::of($declaration),
             $this->declarations->waiting(),
         );

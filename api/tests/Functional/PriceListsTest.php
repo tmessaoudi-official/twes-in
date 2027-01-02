@@ -67,7 +67,7 @@ final class PriceListsTest extends ApiTestCase
             $this->em()->persist($entity);
         }
         $this->em()->flush();
-        [$this->screw, $this->nut, $this->theirProduct, $this->group, $this->customer, $this->otherCustomer] = array_map(
+        [$this->screw, $this->nut, $this->theirProduct, $this->group, $this->customer, $this->otherCustomer] = \array_map(
             static fn (object $entity): string => $entity->getId()->toRfc4122(),
             [$screw, $nut, $theirs, $group, $customer, $other],
         );
@@ -207,7 +207,7 @@ final class PriceListsTest extends ApiTestCase
     {
         $this->signedIn(['product.read', 'product.write']);
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::PRICE_LIST_ITEMS];
-        $prices = fn (int $count): array => array_map(fn (int $from): array => ['productId' => $this->screw, 'minQuantity' => (string) $from, 'unitPriceNet' => '12'], range(1, $count));
+        $prices = fn (int $count): array => \array_map(fn (int $from): array => ['productId' => $this->screw, 'minQuantity' => (string) $from, 'unitPriceNet' => '12'], range(1, $count));
 
         $this->postJson($this->lists(), ['name' => 'Trop longue', 'items' => $prices($most + 1)]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -438,7 +438,7 @@ final class PriceListsTest extends ApiTestCase
         }
         $lists = static::getContainer()->get(PriceListRepository::class);
         $company = $this->company->getId();
-        $names = static fn (?string $customer, ?string $group): array => array_map(
+        $names = static fn (?string $customer, ?string $group): array => \array_map(
             static fn (PriceList $list): string => $list->getName(),
             $lists->applicable($company, new \DateTimeImmutable('2026-10-15'), null === $customer ? null : Uuid::fromString($customer), null === $group ? null : Uuid::fromString($group)),
         );

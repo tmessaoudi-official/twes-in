@@ -529,7 +529,7 @@ final class DataErasureRecordsTest extends ApiTestCase
     /** @return list<array{string, bool}> each record left, by its number, and whether it is switched on */
     private function numbersOf(string $table, string $number): array
     {
-        return array_map(static fn (array $row): array => [\is_string($row['number']) ? $row['number'] : self::fail('a number is a text'), true === $row['is_active']], $this->em()->getConnection()->fetchAllAssociative("SELECT $number AS number, is_active FROM $table WHERE company_id = ? ORDER BY $number", [$this->companyId()]));
+        return \array_map(static fn (array $row): array => [\is_string($row['number']) ? $row['number'] : self::fail('a number is a text'), true === $row['is_active']], $this->em()->getConnection()->fetchAllAssociative("SELECT $number AS number, is_active FROM $table WHERE company_id = ? ORDER BY $number", [$this->companyId()]));
     }
 
     /**
@@ -541,7 +541,7 @@ final class DataErasureRecordsTest extends ApiTestCase
      */
     private function switchedOffAndOn(array $rows, string $table, string $number): array
     {
-        $rows[$table] = array_map(function (array $row) use ($number): array {
+        $rows[$table] = \array_map(function (array $row) use ($number): array {
             if ($row['id'] === $this->ids[$number]) {
                 self::assertIsInt($row['version']);
                 $row['version'] += 2;
@@ -558,7 +558,7 @@ final class DataErasureRecordsTest extends ApiTestCase
     {
         $rows = [];
         foreach (self::TABLES as $table) {
-            $rows[$table] = array_map(static function (string $row): array {
+            $rows[$table] = \array_map(static function (string $row): array {
                 /** @var array<string, mixed> $columns */
                 $columns = json_decode($row, true, flags: \JSON_THROW_ON_ERROR);
 
@@ -590,6 +590,6 @@ final class DataErasureRecordsTest extends ApiTestCase
     /** @return list<string> */
     private function texts(string $sql): array
     {
-        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : self::fail('a text was expected'), $this->em()->getConnection()->fetchFirstColumn($sql));
+        return \array_map(static fn (mixed $value): string => \is_string($value) ? $value : self::fail('a text was expected'), $this->em()->getConnection()->fetchFirstColumn($sql));
     }
 }

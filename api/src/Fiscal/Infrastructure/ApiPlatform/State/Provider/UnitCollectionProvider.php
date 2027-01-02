@@ -30,6 +30,6 @@ final readonly class UnitCollectionProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), FiscalPermission::READ);
 
-        return array_map(static fn (Unit $unit) => UnitResource::of($unit), $this->manage->list($company));
+        return \array_map(static fn (Unit $unit) => UnitResource::of($unit), $this->manage->list($company));
     }
 }

@@ -101,6 +101,6 @@ final class ChooseReceiptReceiverTest extends TestCase
         $me = $this->members->join($this->acme, 'Sami');
         $this->members->join($this->acme, 'Karim');
 
-        self::assertSame(['Sami', 'Amel', 'Karim'], array_map(static fn (ReceivingMember $member): string => $member->name, $this->choose->offered($this->acme, $me)));
+        self::assertSame(['Sami', 'Amel', 'Karim'], \array_map(static fn (ReceivingMember $member): string => $member->name, $this->choose->offered($this->acme, $me)));
     }
 }

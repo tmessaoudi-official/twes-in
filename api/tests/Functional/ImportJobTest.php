@@ -95,7 +95,7 @@ final class ImportJobTest extends ApiTestCase
         $ended = array_values(array_filter($this->publisher->pushed, static fn (array $push): bool => 'import_job' === ($push['data']['kind'] ?? null)));
         self::assertSame(
             [['user:'.$this->buyer->getId()->toRfc4122(), $done, 'import_job.ended'], ['user:'.$this->buyer->getId()->toRfc4122(), $refused, 'import_job.ended']],
-            array_map(static fn (array $push): array => [$push['channel'], $push['data']['id'] ?? null, $push['data']['action'] ?? null], $ended),
+            \array_map(static fn (array $push): array => [$push['channel'], $push['data']['id'] ?? null, $push['data']['action'] ?? null], $ended),
         );
     }
 
@@ -128,7 +128,7 @@ final class ImportJobTest extends ApiTestCase
 
         $rejected = $this->arrayAt($this->job($job), 'report')['rejected'] ?? null;
         self::assertIsArray($rejected);
-        self::assertSame([[2, 'parent', 'unknown_category']], array_map(
+        self::assertSame([[2, 'parent', 'unknown_category']], \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [],
             $rejected,
         ));
@@ -292,7 +292,7 @@ final class ImportJobTest extends ApiTestCase
 
         $row = $this->stored($job);
         self::assertSame(['failed', 'failed'], [$row['status'], $row['reason']]);
-        self::assertSame([$job], array_values(array_map(
+        self::assertSame([$job], array_values(\array_map(
             static fn (array $push): mixed => $push['data']['id'] ?? null,
             array_filter($this->publisher->pushed, static fn (array $push): bool => 'import_job' === ($push['data']['kind'] ?? null)),
         )));

@@ -75,7 +75,7 @@ final class PermissionGrantMigrationsTest extends ApiTestCase
         self::assertIsArray($permissions);
         self::assertTrue(array_is_list($permissions));
 
-        return array_map(static fn (mixed $permission): string => \is_string($permission) ? $permission : self::fail('a permission is a string'), $permissions);
+        return \array_map(static fn (mixed $permission): string => \is_string($permission) ? $permission : self::fail('a permission is a string'), $permissions);
     }
 
     /** @param class-string<AbstractMigration> $class */

@@ -129,6 +129,6 @@ final readonly class DoctrineInboxRepository implements InboxRepository
      */
     private static function leavingOut(Query $query, array $outside): Query
     {
-        return [] === $outside ? $query : $query->setParameter('outside', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outside));
+        return [] === $outside ? $query : $query->setParameter('outside', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outside));
     }
 }

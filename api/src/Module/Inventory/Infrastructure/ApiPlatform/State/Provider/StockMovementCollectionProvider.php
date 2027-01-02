@@ -52,7 +52,7 @@ final readonly class StockMovementCollectionProvider implements ProviderInterfac
         // Which sales of the page left their place short, read once for the page as well.
         $short = array_flip($this->stock->soldWithoutStock($company, $page->items));
         // And which were taken back, so a row taken back offers no second « Annuler ce mouvement ».
-        $reversedBy = $this->movements->reversalsOf(array_map(static fn (StockMovement $movement) => $movement->getId(), $page->items), $company->getId());
+        $reversedBy = $this->movements->reversalsOf(\array_map(static fn (StockMovement $movement) => $movement->getId(), $page->items), $company->getId());
 
         $recorded = $this->vendorNames->asRecorded($company);
 

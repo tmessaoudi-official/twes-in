@@ -129,7 +129,7 @@ final class NumbersAlreadyGivenTest extends TestCase
             {
                 $numbers = array_filter($this->carried, static fn (string $number): bool => str_starts_with($number, $printed->before));
 
-                return [] === $numbers ? null : max(array_map(static fn (string $number): int => (int) substr($number, \strlen($printed->before)), $numbers));
+                return [] === $numbers ? null : max(\array_map(static fn (string $number): int => (int) substr($number, \strlen($printed->before)), $numbers));
             }
         };
 

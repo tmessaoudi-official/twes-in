@@ -35,7 +35,7 @@ final class ExportRaceTest extends ApiTestCase
 
         $outcomes = Race::run(ExportWhileRecording::class, 2, ['company' => $company->getId()->toRfc4122(), 'actor' => $owner->getId()->toRfc4122(), 'recordingMs' => 5000]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => Outcome::OK === $outcome->kind ? 'ok' : $outcome->describe(), $outcomes));
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => Outcome::OK === $outcome->kind ? 'ok' : $outcome->describe(), $outcomes));
         self::assertSame([Outcome::OK, Outcome::OK], [$outcomes[0]->kind, $outcomes[1]->kind], $said);
         self::assertGreaterThan(0, $outcomes[1]->value, 'entries were recorded meanwhile');
         $lines = \array_slice(explode("\n", trim(Rows::text($outcomes[0]->value))), 1);

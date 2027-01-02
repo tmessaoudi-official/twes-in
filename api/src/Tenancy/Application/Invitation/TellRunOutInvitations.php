@@ -58,7 +58,7 @@ final readonly class TellRunOutInvitations implements DeclaresAuditActions
         $told = 0;
         OldestFirst::upTo(
             self::BATCH,
-            fn (int $limit, int $past): array => array_map(static fn (Invitation $invitation): Uuid => $invitation->getId(), $this->invitations->runOutUntold($now, $limit, $past)),
+            fn (int $limit, int $past): array => \array_map(static fn (Invitation $invitation): Uuid => $invitation->getId(), $this->invitations->runOutUntold($now, $limit, $past)),
             function (Uuid $id) use ($now, &$told): bool {
                 try {
                     $told += $this->transactions->run(fn (): bool => $this->tell($id, $now)) ? 1 : 0;

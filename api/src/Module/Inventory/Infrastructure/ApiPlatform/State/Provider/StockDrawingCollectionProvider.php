@@ -38,6 +38,6 @@ final readonly class StockDrawingCollectionProvider implements ProviderInterface
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return array_map(static fn (StockLocation $location): StockDrawingResource => StockDrawingResource::ofDrawn($location), $drawn);
+        return \array_map(static fn (StockLocation $location): StockDrawingResource => StockDrawingResource::ofDrawn($location), $drawn);
     }
 }

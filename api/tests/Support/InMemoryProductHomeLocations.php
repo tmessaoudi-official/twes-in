@@ -55,7 +55,7 @@ final class InMemoryProductHomeLocations implements ProductHomeLocationRepositor
 
     public function ofProducts(array $productIds, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds);
         $byProduct = [];
         foreach ($this->homes as $home) {
             $productId = $home->getProduct()->getId()->toRfc4122();
@@ -69,7 +69,7 @@ final class InMemoryProductHomeLocations implements ProductHomeLocationRepositor
 
     public function atLocations(array $locationIds, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $locationIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $locationIds);
         $found = array_values(array_filter(
             $this->homes,
             static fn (ProductHomeLocation $h): bool => \in_array($h->getLocation()->getId()->toRfc4122(), $wanted, true)

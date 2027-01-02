@@ -35,7 +35,7 @@ final readonly class SessionsController
     {
         $user = $this->account();
 
-        return new JsonResponse(array_map(static fn ($entry): array => [
+        return new JsonResponse(\array_map(static fn ($entry): array => [
             'id' => $entry->session->getId()->toRfc4122(),
             'device' => $entry->session->getDevice(),
             'address' => $entry->session->getAddress(),

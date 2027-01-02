@@ -91,11 +91,11 @@ final readonly class PurchaseOrderWatch implements DeclaresWatch
         );
 
         // Each order named by the vendor the orders list shows for it.
-        $vendors = array_values(array_unique(array_map(static fn (array $row): string => Rows::text($row['vendor_id']), $rows)));
-        $shown = $this->vendorNames->of($company, array_map(static fn (string $id): Uuid => Uuid::fromString($id), $vendors));
+        $vendors = array_values(array_unique(\array_map(static fn (array $row): string => Rows::text($row['vendor_id']), $rows)));
+        $shown = $this->vendorNames->of($company, \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $vendors));
         $shown = null === $shown ? [] : $shown;
 
-        return new Page(array_map(static function (array $row) use ($today, $shown): WatchItem {
+        return new Page(\array_map(static function (array $row) use ($today, $shown): WatchItem {
             $expected = Rows::text($row['expected_on']);
 
             return new WatchItem(self::TO_RECEIVE, Rows::text($row['id']), [

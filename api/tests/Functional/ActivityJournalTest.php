@@ -107,7 +107,7 @@ final class ActivityJournalTest extends ApiTestCase
             self::assertResponseIsSuccessful();
             self::assertNotEmpty($this->jsonList());
 
-            $addresses = array_map(static fn (mixed $ip): ?string => \is_string($ip) ? $ip : null, array_column($this->jsonList(), 'ip'));
+            $addresses = \array_map(static fn (mixed $ip): ?string => \is_string($ip) ? $ip : null, array_column($this->jsonList(), 'ip'));
 
             return array_values(array_unique($addresses, \SORT_REGULAR));
         };

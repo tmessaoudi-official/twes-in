@@ -43,7 +43,7 @@ final readonly class InventoryProductHomes implements ProductHomes
 
     public function locationsCoded(Company $company, string $code): array
     {
-        return array_map(
+        return \array_map(
             static fn (StockLocation $location): Uuid => $location->getId(),
             $this->locations->ofCodeInCompany($code, $company->getId()),
         );

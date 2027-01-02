@@ -266,7 +266,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
         $preset = $this->presets->get($company->getFiscalPreset());
 
         $code = TypedText::trimmed($input->taxRegimeCode);
-        $offered = \in_array($code, array_map(static fn ($regime): string => $regime->code, $preset->customerTaxRegimes), true);
+        $offered = \in_array($code, \array_map(static fn ($regime): string => $regime->code, $preset->customerTaxRegimes), true);
         // A regime the preset stopped listing stays with the customers who already have it.
         $kept = null !== $current && $current->getTaxRegime()->getCode() === $code;
         $regime = $offered || $kept ? $this->regimes->ofPresetAndCode($company->getFiscalPreset(), $code) : null;
@@ -308,7 +308,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
     /** @return array<string, string|int|float|bool> */
     private function customFieldValues(Company $company, CustomerInput $input, ?Customer $current): array
     {
-        $rules = array_map(static fn (CustomFieldDefinition $field) => $field->rule(), $this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Customer));
+        $rules = \array_map(static fn (CustomFieldDefinition $field) => $field->rule(), $this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Customer));
         try {
             return CustomFieldValues::checked($rules, $input->customFields, $current?->getCustomFields() ?? []);
         } catch (InvalidCustomFieldValue $refused) {

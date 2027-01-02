@@ -32,7 +32,7 @@ final readonly class TwigInvoiceTemplate implements InvoiceTemplate
         $company = $page->invoice->getCompany();
         // Each section by the line it opens on and the line it closes on, so the table prints its title above the one
         // and its subtotal below the other.
-        $sections = SectionSubtotals::of(array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $page->invoice->getLines(), $page->figures->lines));
+        $sections = SectionSubtotals::of(\array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $page->invoice->getLines(), $page->figures->lines));
 
         // In the wording its printed labels kept, else the company's, else the installation's.
         return $this->texts->for($company->getId(), fn (): string => $this->twig->render('pdf/invoice.html.twig', [
@@ -47,8 +47,8 @@ final readonly class TwigInvoiceTemplate implements InvoiceTemplate
             'locale' => $page->language,
             'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
-            'sectionStarts' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->firstLine, 'section' => $section], $sections), 'section', 'at'),
-            'sectionEnds' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->lastLine(), 'section' => $section], $sections), 'section', 'at'),
+            'sectionStarts' => array_column(\array_map(static fn (SectionSubtotal $section): array => ['at' => $section->firstLine, 'section' => $section], $sections), 'section', 'at'),
+            'sectionEnds' => array_column(\array_map(static fn (SectionSubtotal $section): array => ['at' => $section->lastLine(), 'section' => $section], $sections), 'section', 'at'),
         ]), $page->design->wording);
     }
 }

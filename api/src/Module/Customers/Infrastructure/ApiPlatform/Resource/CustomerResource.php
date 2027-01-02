@@ -298,7 +298,7 @@ final class CustomerResource
         $mark = $customer->getCheckMark();
         $resource->toCheck = $mark->marked;
         $resource->checkNote = $mark->note;
-        $resource->checkReasons = array_map(static fn (CustomerCheckReason $reason): string => $reason->value, $customer->checkReasons($scope));
+        $resource->checkReasons = \array_map(static fn (CustomerCheckReason $reason): string => $reason->value, $customer->checkReasons($scope));
         $resource->missingIdentifiers = $customer->missingIdentifiers($scope);
         $kept = $customer->getMergedInto();
         $resource->mergedInto = null === $kept ? null : ['id' => $kept->getId()->toRfc4122(), 'number' => $kept->getNumber(), 'name' => $kept->getProfile()->name];
@@ -329,7 +329,7 @@ final class CustomerResource
             ),
             null === $this->customerGroupId ? null : Uuid::fromString($this->customerGroupId),
             $this->taxRegime,
-            array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->defaultTaxComponentIds),
+            \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->defaultTaxComponentIds),
             $this->isActive,
             $this->customFields,
             mark: new CheckMark($this->toCheck, $this->checkNote),

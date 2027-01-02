@@ -49,7 +49,7 @@ final class StockTotalsTest extends ApiTestCase
         }
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->flush();
-        [$this->laptopId, $this->mouseId, $this->idleId] = array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), $products);
+        [$this->laptopId, $this->mouseId, $this->idleId] = \array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), $products);
         $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['stock.read', 'stock.write'], 'keeper');
         $this->createUser('nobody@twes.local', 'password-1234', $this->company, ['customer.read'], 'nobody');
     }
@@ -115,7 +115,7 @@ final class StockTotalsTest extends ApiTestCase
     public function testOneQuestionNamesAsManyProductsAsAnyLookupMay(): void
     {
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
-        $ids = static fn (int $count): string => implode('&', array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
+        $ids = static fn (int $count): string => implode('&', \array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
         $this->login('keeper@twes.local', 'password-1234');
 
         $this->getJson($this->path('stock-totals').'?'.$ids($most));

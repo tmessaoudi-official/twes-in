@@ -71,9 +71,9 @@ final class EndNamedGrantsTest extends ApiTestCase
         self::assertCount($journalled + 3, $rows);
         $written = array_values(array_filter($rows, static fn (array $row): bool => ManageSupportAccess::ENDED === $row['action'] && null === $row['actor_user_id']));
         self::assertCount(3, $written);
-        $ids = array_map(static fn (SupportGrant $grant): string => $grant->getId()->toRfc4122(), [$live, $coming, $forgotten]);
+        $ids = \array_map(static fn (SupportGrant $grant): string => $grant->getId()->toRfc4122(), [$live, $coming, $forgotten]);
         sort($ids);
-        self::assertSame($ids, array_map(static fn (array $row): mixed => $row['entity_id'], $written));
+        self::assertSame($ids, \array_map(static fn (array $row): mixed => $row['entity_id'], $written));
         foreach ($written as $row) {
             self::assertSame($company->getId()->toRfc4122(), $row['company_id']);
             self::assertSame(ManageSupportAccess::ENTITY_TYPE, $row['entity_type']);

@@ -54,7 +54,7 @@ final class InMemoryProductCostChanges implements ProductCostChangeRepository
                 && $change->getProduct()->getCompany()->getId()->equals($companyId),
         ));
         // The newest day first, those of no known day last, the latest written first among equals.
-        $written = array_flip(array_map(static fn (ProductCostChange $change): int => spl_object_id($change), $purchases));
+        $written = array_flip(\array_map(static fn (ProductCostChange $change): int => spl_object_id($change), $purchases));
         usort($purchases, static fn (ProductCostChange $a, ProductCostChange $b): int => [null === $a->getPurchasedOn(), $b->getPurchasedOn(), $written[spl_object_id($b)]]
             <=> [null === $b->getPurchasedOn(), $a->getPurchasedOn(), $written[spl_object_id($a)]]);
 

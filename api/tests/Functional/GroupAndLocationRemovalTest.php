@@ -282,7 +282,7 @@ final class GroupAndLocationRemovalTest extends ApiTestCase
         $this->getJson($this->path("products/$product/home-locations"));
         self::assertResponseIsSuccessful();
 
-        return array_map(static fn (array $home): array => [$home['locationCode'] ?? null, $home['position'] ?? null, $home['main'] ?? null], $this->jsonList());
+        return \array_map(static fn (array $home): array => [$home['locationCode'] ?? null, $home['position'] ?? null, $home['main'] ?? null], $this->jsonList());
     }
 
     private function removed(string $subject, string $id): string

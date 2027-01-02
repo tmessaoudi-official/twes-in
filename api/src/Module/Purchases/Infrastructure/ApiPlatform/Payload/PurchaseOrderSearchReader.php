@@ -35,7 +35,7 @@ final class PurchaseOrderSearchReader
 
         return new PurchaseOrderSearch(
             $text,
-            array_map(PurchaseOrderStatus::from(...), array_values(array_diff($statuses, [self::LATE]))),
+            \array_map(PurchaseOrderStatus::from(...), array_values(array_diff($statuses, [self::LATE]))),
             $filters->uuids('vendorId'),
             $order,
             $issueDate->isOpen() ? null : $issueDate,

@@ -47,7 +47,9 @@ final readonly class RemoveMember implements DeclaresAuditActions
      * What the actor's role refuses, said before the proof of who is at the screen is asked: nobody proves themselves
      * only to be told no.
      *
-     * @throws NotAMember|OwnMembership|RoleNotManageable
+     * @throws NotAMember
+     * @throws OwnMembership
+     * @throws RoleNotManageable
      */
     public function assertMayRemove(Uuid $companyId, Uuid $userId, ?Uuid $actorUserId): void
     {
@@ -88,7 +90,9 @@ final readonly class RemoveMember implements DeclaresAuditActions
     /**
      * The membership to remove, once the actor is someone else whose role may take that one away.
      *
-     * @throws NotAMember|OwnMembership|RoleNotManageable
+     * @throws NotAMember
+     * @throws OwnMembership
+     * @throws RoleNotManageable
      */
     private function bounded(Uuid $companyId, Uuid $userId, ?Uuid $actorUserId): Membership
     {

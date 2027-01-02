@@ -76,7 +76,7 @@ final class MentionExtension extends AbstractExtension
     /** @param array<string, string> $values */
     private static function filled(string $wording, array $values): string
     {
-        return strtr(self::escaped($wording), array_map(static fn (string $value): string => '<bdi>'.self::escaped($value).'</bdi>', $values));
+        return strtr(self::escaped($wording), \array_map(static fn (string $value): string => '<bdi>'.self::escaped($value).'</bdi>', $values));
     }
 
     private static function escaped(string $text): string

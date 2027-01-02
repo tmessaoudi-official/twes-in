@@ -46,7 +46,7 @@ final class CustomerScreenAvailabilityTest extends ApiTestCase
         }
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->flush();
-        [$this->inStock, $this->outOfStock, $this->service] = array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$in, $out, $service]);
+        [$this->inStock, $this->outOfStock, $this->service] = \array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$in, $out, $service]);
         $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['stock.read', 'stock.write', 'product.read'], 'keeper');
         $this->createUser('clerk@twes.local', 'password-1234', $this->company, ['product.read'], 'clerk');
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['company.read'], 'reader');
@@ -182,7 +182,7 @@ final class CustomerScreenAvailabilityTest extends ApiTestCase
     /** @param list<string> $ids */
     private function availability(array $ids): string
     {
-        return $this->path('customer-screen/availability').'?'.implode('&', array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
+        return $this->path('customer-screen/availability').'?'.implode('&', \array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
     }
 
     private function path(string $resource): string

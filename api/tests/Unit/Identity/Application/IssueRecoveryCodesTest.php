@@ -68,8 +68,8 @@ final class IssueRecoveryCodesTest extends TestCase
         self::assertCount($perSet, $raw);
         self::assertCount($perSet, $stored);
         self::assertSame(
-            array_map(static fn (string $code): string => RecoveryCode::hashOf($code), $raw),
-            array_map(static fn (RecoveryCodeEntry $entry): string => $entry->getCodeHash(), $stored->getArrayCopy()),
+            \array_map(static fn (string $code): string => RecoveryCode::hashOf($code), $raw),
+            \array_map(static fn (RecoveryCodeEntry $entry): string => $entry->getCodeHash(), $stored->getArrayCopy()),
         );
     }
 }

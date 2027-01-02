@@ -51,7 +51,7 @@ final readonly class DeliveryNoteCredit
         $customer = $note->getCustomer();
         $limit = $this->credit->limit($company, $customer);
         $owed = $this->credit->owed($company, $customer);
-        $lineIds = array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines());
+        $lineIds = \array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines());
         $taken = $this->invoiced->taken($company->getId(), $lineIds, true);
         try {
             // A note handing over an issued invoice's goods adds nothing: that invoice is already on the account.

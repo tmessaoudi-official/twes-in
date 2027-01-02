@@ -58,7 +58,7 @@ final readonly class DeliverInvoices
             if (null !== $refused && null !== $reason) {
                 throw new DeliveryNoteTransitionRefused($refused, ...$reason);
             }
-            $taken = $this->notes->invoiceLineQuantities($company->getId(), array_map(static fn (InvoiceLineToDeliver $line): Uuid => $line->id, $invoice->lines));
+            $taken = $this->notes->invoiceLineQuantities($company->getId(), \array_map(static fn (InvoiceLineToDeliver $line): Uuid => $line->id, $invoice->lines));
             $left = [];
             $units = [];
             foreach ($invoice->lines as $line) {

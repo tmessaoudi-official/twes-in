@@ -154,7 +154,7 @@ final readonly class CustomerSettingCells
     public function shown(Company $company, array $customerIds): array
     {
         $columnOf = array_flip(self::SETTING_OF);
-        $addresses = array_map(static fn (Uuid $id): SettingAddress => SettingAddress::customer($company, $id), $customerIds);
+        $addresses = \array_map(static fn (Uuid $id): SettingAddress => SettingAddress::customer($company, $id), $customerIds);
         $shown = [];
         foreach ($this->stored->at($addresses) as $setting) {
             $column = $columnOf[$setting->getKey()] ?? null;

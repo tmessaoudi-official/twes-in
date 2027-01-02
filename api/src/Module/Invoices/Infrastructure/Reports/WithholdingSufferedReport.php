@@ -91,7 +91,7 @@ final readonly class WithholdingSufferedReport implements DeclaresReport
             $params,
         );
 
-        return array_map(static fn (array $row): ReportRow => new ReportRow(
+        return \array_map(static fn (array $row): ReportRow => new ReportRow(
             self::text($row['customer_id']),
             [
                 'customer' => self::text($row['name']),
@@ -120,7 +120,7 @@ final readonly class WithholdingSufferedReport implements DeclaresReport
             ['limit' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['id']),
             null === $row['number'] ? null : self::text($row['number']),

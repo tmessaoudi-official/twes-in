@@ -348,7 +348,7 @@ class Customer implements CompanyOwned
      */
     private static function ids(array $ids): array
     {
-        return array_values(array_unique(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)));
+        return array_values(array_unique(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)));
     }
 
     public function getId(): Uuid

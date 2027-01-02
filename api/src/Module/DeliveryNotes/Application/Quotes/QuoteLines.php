@@ -124,9 +124,9 @@ final readonly class QuoteLines
         if (null !== $line->unitPriceNet && 0 !== Decimal::written(TypedText::trimmed($line->unitPriceNet))?->compare(Decimal::of($source->unitPriceNet))) {
             throw new InvalidDeliveryNote('unitPriceNet', \sprintf('A line delivered from a quote keeps the price the customer accepted, %s.', Decimal::format(Decimal::of($source->unitPriceNet), 4)), 'source_price', ['price' => Decimal::format(Decimal::of($source->unitPriceNet), 4)]);
         }
-        $taxIds = array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $source->taxes);
+        $taxIds = \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $source->taxes);
         if (null !== $line->taxComponentIds) {
-            $sent = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $line->taxComponentIds);
+            $sent = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $line->taxComponentIds);
             if ([] !== array_diff($sent, $taxIds) || [] !== array_diff($taxIds, $sent)) {
                 throw new InvalidDeliveryNote('taxComponentIds', 'A line delivered from a quote carries the taxes the quote charged.', 'source_taxes');
             }
@@ -141,7 +141,7 @@ final readonly class QuoteLines
             $line->quantity,
             $source->unit->getId(),
             $source->unitPriceNet,
-            array_map(static fn (TaxComponent $tax): Uuid => $tax->getId(), $source->taxes),
+            \array_map(static fn (TaxComponent $tax): Uuid => $tax->getId(), $source->taxes),
             $line->lotCode,
             $source->id,
         );

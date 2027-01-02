@@ -71,7 +71,7 @@ final class JsonCurrencyWords implements CurrencyWordsCatalogue
             $nouns = [];
             $missing = [];
             // Each language it can count in, then any other the entry names, which may only say why it has no words.
-            foreach (array_unique([...array_keys(AmountInWords::FORMS), ...array_map(strval(...), array_keys($languages))]) as $language) {
+            foreach (array_unique([...array_keys(AmountInWords::FORMS), ...\array_map(\strval(...), array_keys($languages))]) as $language) {
                 $forms = AmountInWords::FORMS[$language] ?? null;
                 $entry = $languages[$language] ?? null;
                 if (\is_array($entry) && \is_string($entry['missing'] ?? null) && '' !== trim($entry['missing'])) { // trim: the application's own data file, never what a person typed

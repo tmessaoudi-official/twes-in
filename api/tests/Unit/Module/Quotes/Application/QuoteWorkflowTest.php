@@ -177,7 +177,7 @@ final class QuoteWorkflowTest extends TestCase
 
         $this->workflow->correctReceiver($this->company, $quote->getId(), new ReceiverChoice(name: 'Sami Trabelsi'), $this->actor);
         self::assertEquals(Receiver::named('Sami Trabelsi'), $quote->getReceivedBy());
-        self::assertSame([['Sami Trabelsy', $this->actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $quote->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
+        self::assertSame([['Sami Trabelsy', $this->actor->toRfc4122()]], \array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $quote->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $this->workflow->correctReceiver($this->company, $quote->getId(), new ReceiverChoice(name: 'Sami Trabelsi'), $this->actor);
         $corrections = array_values(array_filter($this->audit->entries, static fn ($entry): bool => QuoteWorkflow::RECEIVER_CORRECTED === $entry->action));
         self::assertCount(1, $corrections, 'sent again unchanged, nothing is recorded');

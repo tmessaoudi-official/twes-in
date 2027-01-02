@@ -84,6 +84,6 @@ final class ProductBarcodesResource
     /** @return list<BarcodeInput> */
     public function input(): array
     {
-        return array_map(static fn (ProductBarcodeRow $row): BarcodeInput => $row->input(), $this->barcodes);
+        return \array_map(static fn (ProductBarcodeRow $row): BarcodeInput => $row->input(), $this->barcodes);
     }
 }

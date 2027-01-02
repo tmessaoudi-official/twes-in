@@ -120,7 +120,7 @@ final readonly class DoctrineInvoiceChainStore implements InvoiceChainStore
             ->from(Invoice::class, 'i')
             ->leftJoin('i.lines', 'l')
             ->where('i.id IN (:ids)')
-            ->setParameter('ids', array_map(static fn (array $row): string => $row['id']->toRfc4122(), $ids))
+            ->setParameter('ids', \array_map(static fn (array $row): string => $row['id']->toRfc4122(), $ids))
             ->orderBy('i.chainPosition')
             ->getQuery()->getResult();
 

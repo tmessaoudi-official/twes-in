@@ -85,7 +85,7 @@ final class ModuleInterestsTest extends TestCase
 
         self::assertSame([], $interests->keysOf($this->acme->getId()));
         self::assertSame([], $this->rows->rows);
-        self::assertSame([ModuleInterests::RECORDED, ModuleInterests::WITHDRAWN], array_map(static fn ($e) => $e->action, $this->audit->entries));
+        self::assertSame([ModuleInterests::RECORDED, ModuleInterests::WITHDRAWN], \array_map(static fn ($e) => $e->action, $this->audit->entries));
     }
 
     public function testAModuleThatShipsCannotBeAskedForAndAnUnknownOneIsAbsent(): void
@@ -109,7 +109,7 @@ final class ModuleInterestsTest extends TestCase
         $interests->set($this->globex, 'quotes', true, null);
         $interests->set($this->globex, 'recurring', true, null);
 
-        $demand = array_map(static fn ($row) => [$row->manifest->key, $row->companies], $interests->demand());
+        $demand = \array_map(static fn ($row) => [$row->manifest->key, $row->companies], $interests->demand());
 
         self::assertSame([['quotes', 2], ['recurring', 1], ['works', 0]], $demand);
     }
@@ -134,7 +134,7 @@ final class ModuleInterestsTest extends TestCase
         self::assertSame([
             ['user:'.$owner->toRfc4122(), ModuleInterests::ARRIVED],
             ['user:'.$admin->toRfc4122(), ModuleInterests::ARRIVED],
-        ], array_map(static fn ($n) => [$n->channel, $n->type], $this->notifications->published));
+        ], \array_map(static fn ($n) => [$n->channel, $n->type], $this->notifications->published));
         self::assertSame(['module' => 'quotes', 'label_key' => 'modules.quotes', 'company' => 'Acme'], $this->notifications->published[0]->payload);
         self::assertSame([], $shipped->keysOf($this->acme->getId()), 'an arrived module is no longer asked for');
         self::assertSame(['recurring'], $shipped->keysOf($this->globex->getId()));

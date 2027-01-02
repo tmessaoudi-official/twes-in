@@ -80,10 +80,10 @@ final readonly class PurchaseOrderView
         }
         $shown = $this->vendorNames->of($company, array_values($vendors)) ?? [];
 
-        $drafts = array_values(array_map(static fn (PurchaseOrder $order) => $order->getId(), array_filter($orders, static fn (PurchaseOrder $order): bool => PurchaseOrderStatus::Draft === $order->getStatus())));
+        $drafts = array_values(\array_map(static fn (PurchaseOrder $order) => $order->getId(), array_filter($orders, static fn (PurchaseOrder $order): bool => PurchaseOrderStatus::Draft === $order->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'purchase_order', $drafts);
 
-        return array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $tolerance, $shown, $deleteAlone, $lateBefore): PurchaseOrderResource {
+        return \array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $tolerance, $shown, $deleteAlone, $lateBefore): PurchaseOrderResource {
             $resource = PurchaseOrderResource::of($order, $seesCost, $scale, $tracking, $tolerance);
             $resource->offersCancel = !isset($deleteAlone[$order->getId()->toRfc4122()]);
             $resource->printable = $printable;

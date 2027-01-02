@@ -251,7 +251,7 @@ final readonly class MoveStockForDeliveryNotes
                 throw new LinesRefused($refused);
             }
             if ([] !== $leaving) {
-                $written = array_values(array_map(static fn (array $out): StockMovement => self::leaving($sourceType, $out[0], $out[1], $out[2]->value, $sourceId, $now, $out[3]), $leaving));
+                $written = array_values(\array_map(static fn (array $out): StockMovement => self::leaving($sourceType, $out[0], $out[1], $out[2]->value, $sourceId, $now, $out[3]), $leaving));
                 $this->movements->save(...$written);
                 $this->told('stock.sold', $companyId, ...$written);
                 $this->alerts?->raise($written);
@@ -387,7 +387,7 @@ final readonly class MoveStockForDeliveryNotes
         $company = new SettingContext($establishment->getCompany());
         $defaultFirst = StockPlaceSettings::DEFAULT_FIRST === $this->settings->value($company, StockPlaceSettings::EXIT_ORDER);
         $shortOnDefault = StockPlaceSettings::DEFAULT === $this->settings->value($company, StockPlaceSettings::SHORTAGE_PLACE);
-        $homes = $this->homes->ofProducts(array_values(array_map(static fn (Product $product): Uuid => $product->getId(), $products)), $companyId);
+        $homes = $this->homes->ofProducts(array_values(\array_map(static fn (Product $product): Uuid => $product->getId(), $products)), $companyId);
         $places = [];
         $shortAt = [];
         foreach (array_keys($products) as $productId) {
@@ -395,7 +395,7 @@ final readonly class MoveStockForDeliveryNotes
             $own = array_values(array_filter($homes[$productId] ?? [], static fn (ProductHomeLocation $home): bool => $home->getEstablishment()->getId()->equals($establishmentId)
                 && StockLocationKind::Quarantine !== $home->getLocation()->getKind()));
             usort($own, static fn (ProductHomeLocation $a, ProductHomeLocation $b): int => $a->getPosition() <=> $b->getPosition());
-            $list = array_map(static fn (ProductHomeLocation $home): StockLocation => $home->getLocation(), $own);
+            $list = \array_map(static fn (ProductHomeLocation $home): StockLocation => $home->getLocation(), $own);
             $shortAt[$productId] = $shortOnDefault ? $default : ($list[0] ?? $default);
             $others = array_values(array_filter($list, static fn (StockLocation $place): bool => !$place->getId()->equals($default->getId())));
             $places[$productId] = $defaultFirst ? [$default, ...$others] : (\count($others) === \count($list) ? [...$list, $default] : ($list ?: [$default]));
@@ -439,7 +439,7 @@ final readonly class MoveStockForDeliveryNotes
         }
         ksort($by);
 
-        return array_map(static fn (int $at, Number $leaves): array => [$places[$at], $leaves], array_keys($by), $by);
+        return \array_map(static fn (int $at, Number $leaves): array => [$places[$at], $leaves], array_keys($by), $by);
     }
 
     /** @throws InvalidStockMovement */
@@ -460,7 +460,7 @@ final readonly class MoveStockForDeliveryNotes
      */
     private static function less(array $onHand, array $taking, StockLocation $place): array
     {
-        return array_map(static function (LotOnHand $each) use ($taking, $place): LotOnHand {
+        return \array_map(static function (LotOnHand $each) use ($taking, $place): LotOnHand {
             $taken = $taking[$each->lot->getId()->toRfc4122().' '.$place->getId()->toRfc4122()] ?? null;
 
             return null === $taken ? $each : new LotOnHand($each->lot, new Number('0.000')->add(new Number($each->quantity)->sub($taken))->value);
@@ -552,7 +552,7 @@ final readonly class MoveStockForDeliveryNotes
             if ([] === $asked) {
                 return new GoodsReturned([], $settled);
             }
-            $parts = array_count_values(array_map(self::stockKey(...), $given));
+            $parts = array_count_values(\array_map(self::stockKey(...), $given));
 
             // One product at one place and lot may have left through the invoice and several of its notes: one return
             // brings back what they all took there, so what is left to return is counted over all of them.
@@ -563,7 +563,7 @@ final readonly class MoveStockForDeliveryNotes
                 $soldAt[$key][] = $sale;
                 $left[$key] = ($left[$key] ?? new Number(0))->add(new Number($sale->getQuantity())->mul(-1));
             }
-            foreach (array_merge(...array_map(fn (Uuid $id): array => $this->movements->ofReversing($id, $companyId), [$invoiceId, ...$otherInvoiceIds])) as $back) {
+            foreach (array_merge(...\array_map(fn (Uuid $id): array => $this->movements->ofReversing($id, $companyId), [$invoiceId, ...$otherInvoiceIds])) as $back) {
                 $key = self::stockKey($back);
                 if (isset($left[$key])) {
                     $left[$key] = $left[$key]->sub($back->getQuantity());
@@ -617,7 +617,7 @@ final readonly class MoveStockForDeliveryNotes
             }
 
             if ([] !== $give) {
-                $returns = array_map(
+                $returns = \array_map(
                     fn (string $key): StockMovement => StockMovement::returnOfSales($soldAt[$key], new Number('0.000')->add($give[$key])->value, $creditNoteId, $invoiceId, $now, $this->lotKept($soldAt[$key][0]), $parts[$key] ?? 0),
                     array_keys($give),
                 );

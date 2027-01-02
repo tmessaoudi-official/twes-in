@@ -108,7 +108,7 @@ final class ProductionRestartTest extends TestCase
         $root = \dirname(__DIR__, 3);
         $base = self::services($root.'/compose.yaml');
         $production = self::services($root.'/compose.prod.yaml');
-        $layers = array_map(static fn (string $file): array => self::services($root.'/'.$file), $beneath);
+        $layers = \array_map(static fn (string $file): array => self::services($root.'/'.$file), $beneath);
 
         $staysDown = [];
         foreach ($overlay as $name => $definition) {

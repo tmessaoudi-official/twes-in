@@ -65,7 +65,7 @@ final readonly class EffectsAnswer
         if ([] === $said) {
             return [];
         }
-        $whole = array_map(static fn (Effect $effect): array => ['kind' => $effect->kind, 'id' => $effect->id?->toRfc4122(), 'params' => (object) $effect->params], $said);
+        $whole = \array_map(static fn (Effect $effect): array => ['kind' => $effect->kind, 'id' => $effect->id?->toRfc4122(), 'params' => (object) $effect->params], $said);
         if (\strlen(self::encode($whole)) <= self::MOST_BYTES) {
             return $whole;
         }

@@ -185,7 +185,7 @@ final readonly class RunImport implements DeclaresAuditActions
         $records = [];
         $blank = 0;
         foreach ($rows as $line => $cells) {
-            $cells = array_map(TypedText::trimmed(...), $cells);
+            $cells = \array_map(TypedText::trimmed(...), $cells);
             if ('' === implode('', $cells)) {
                 // Skipped, not free: a file of nothing but blank lines, or a workbook whose one cell sits on its millionth
                 // row, would otherwise be read to the end.

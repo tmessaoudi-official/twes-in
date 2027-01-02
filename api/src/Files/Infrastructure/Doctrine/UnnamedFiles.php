@@ -63,13 +63,13 @@ final readonly class UnnamedFiles
      */
     public function columnsOf(string $table): array
     {
-        return array_values(array_map(static fn (array $namer): string => $namer['column'], array_filter($this->keyedNamers(), static fn (array $namer): bool => $table === $namer['table'])));
+        return array_values(\array_map(static fn (array $namer): string => $namer['column'], array_filter($this->keyedNamers(), static fn (array $namer): bool => $table === $namer['table'])));
     }
 
     /** @return list<array{table: string, column: string}> */
     private function keyedNamers(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (array $key): array => ['table' => $key['table'], 'column' => $key['column']],
             array_filter((new SchemaLinks($this->connection))->foreignKeys(), static fn (array $key): bool => 'file' === $key['target']),
         ));

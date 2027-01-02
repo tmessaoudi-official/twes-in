@@ -1023,7 +1023,7 @@ abstract class ApiTestCase extends WebTestCase
     protected function customerSwitchedOff(string $customerId): void
     {
         $customer = $this->em()->find(Customer::class, Uuid::fromString($customerId)) ?? throw new \LogicException('no customer '.$customerId);
-        $customer->revise($customer->getNumber(), $customer->getProfile(), $customer->getGroup(), $customer->getTaxRegime(), array_map(Uuid::fromString(...), $customer->getDefaultTaxComponentIds()), false, self::heldNow());
+        $customer->revise($customer->getNumber(), $customer->getProfile(), $customer->getGroup(), $customer->getTaxRegime(), \array_map(Uuid::fromString(...), $customer->getDefaultTaxComponentIds()), false, self::heldNow());
         $this->em()->flush();
     }
 
@@ -1079,7 +1079,7 @@ abstract class ApiTestCase extends WebTestCase
         // get() hands over one message unless asked for more: each queue is read whole.
         $queued = [];
         foreach (self::queues() as $queue) {
-            $queued = [...$queued, ...array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), array_values([...$queue->get(\PHP_INT_MAX)]))];
+            $queued = [...$queued, ...\array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), array_values([...$queue->get(\PHP_INT_MAX)]))];
         }
 
         return $queued;
@@ -1093,7 +1093,7 @@ abstract class ApiTestCase extends WebTestCase
      */
     protected function securityNotices(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (SecurityNoticeToMail $notice): string => $notice->change,
             array_filter($this->queued(), static fn (object $message): bool => $message instanceof SecurityNoticeToMail),
         ));

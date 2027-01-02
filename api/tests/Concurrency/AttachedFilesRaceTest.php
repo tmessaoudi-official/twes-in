@@ -64,7 +64,7 @@ final class AttachedFilesRaceTest extends ApiTestCase
 
         $outcomes = Race::run(ChangeAnExpensesFiles::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'expense' => $expense->toRfc4122(), 'attachment' => $attachment->toRfc4122(), 'act' => $act]);
 
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
         self::assertStringContainsString('ExpenseTransitionRefused', $outcomes[1]->message, self::said($outcomes));
         self::assertSame('detach' === $act ? 1 : 0, $this->standing($expense->toRfc4122()), 'the files it was recorded with');
     }
@@ -89,7 +89,7 @@ final class AttachedFilesRaceTest extends ApiTestCase
 
         $outcomes = Race::run(ChangeTheLogo::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'acts' => [$first, $second], 'logo' => $before]);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
         $this->em()->clear();
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertNotNull($company);
@@ -105,6 +105,6 @@ final class AttachedFilesRaceTest extends ApiTestCase
     /** @param list<Outcome> $outcomes */
     private static function said(array $outcomes): string
     {
-        return implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        return implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
     }
 }

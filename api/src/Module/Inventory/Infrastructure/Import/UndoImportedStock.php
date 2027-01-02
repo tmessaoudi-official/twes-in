@@ -68,7 +68,7 @@ final readonly class UndoImportedStock implements ImportedStock
         $this->savedWithTheirCosts($reversals);
         $this->told($company, array_column($reversals, 1), $actorUserId, 'stock.import_undone');
 
-        return ['takenBack' => $takenBack, 'kept' => $kept, 'costsKept' => array_map(strval(...), array_keys($costs))];
+        return ['takenBack' => $takenBack, 'kept' => $kept, 'costsKept' => \array_map(\strval(...), array_keys($costs))];
     }
 
     public function putBack(Company $company, Uuid $runId, Uuid $undoId, ?Uuid $actorUserId): void

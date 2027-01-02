@@ -89,7 +89,7 @@ class CustomerTaxRegime
      */
     private static function values(array $families): array
     {
-        return array_map(static fn (TaxFamily $family) => $family->value, $families);
+        return \array_map(static fn (TaxFamily $family) => $family->value, $families);
     }
 
     public function getId(): Uuid
@@ -115,7 +115,7 @@ class CustomerTaxRegime
     /** @return list<TaxFamily> */
     public function getExcludedFamilies(): array
     {
-        return array_values(array_filter(array_map(static fn (string $family) => TaxFamily::tryFrom($family), $this->excludedFamilies)));
+        return array_values(array_filter(\array_map(static fn (string $family) => TaxFamily::tryFrom($family), $this->excludedFamilies)));
     }
 
     public function getMentionKey(): ?string

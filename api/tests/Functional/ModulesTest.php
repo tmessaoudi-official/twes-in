@@ -95,7 +95,7 @@ final class ModulesTest extends ApiTestCase
             ['whatsapp', 'v1', ['invoices']],
             ['works', 'v1', ['invoices', 'quotes']],
             ['zakat', 'later', []],
-        ], array_map(static fn (array $row) => [$row['key'], $row['planned'], $row['dependencies']], $planned));
+        ], \array_map(static fn (array $row) => [$row['key'], $row['planned'], $row['dependencies']], $planned));
         foreach ($planned as $row) {
             $key = $this->stringAt($row, 'key');
             self::assertSame(['modules.'.$key, [], false], [$row['labelKey'], $row['permissions'], $row['enabled']], $key);

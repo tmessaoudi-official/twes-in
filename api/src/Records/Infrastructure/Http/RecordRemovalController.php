@@ -112,9 +112,9 @@ final readonly class RecordRemovalController
     public function list(string $companyId): Response
     {
         $company = $this->company($companyId);
-        $subjects = array_values(array_map(fn (RecordSubject $subject): RecordSubject => $this->narrowed($company, $subject), array_filter($this->catalogue->subjects(), fn (RecordSubject $subject): bool => $this->mayWrite($company, $subject))));
+        $subjects = array_values(\array_map(fn (RecordSubject $subject): RecordSubject => $this->narrowed($company, $subject), array_filter($this->catalogue->subjects(), fn (RecordSubject $subject): bool => $this->mayWrite($company, $subject))));
 
-        return new JsonResponse(array_map(RemovalAnswers::described(...), $this->read->pending($company, $subjects)));
+        return new JsonResponse(\array_map(RemovalAnswers::described(...), $this->read->pending($company, $subjects)));
     }
 
     #[Route('/api/companies/{companyId}/record-removals/{removalId}/restore', name: 'api_record_removal_restore', methods: ['POST'])]
@@ -122,7 +122,7 @@ final readonly class RecordRemovalController
     {
         // Whoever may delete takes it back as they deleted it, reading the company or not: the company is reached under
         // any write permission the bin could need, and this removal's own is asked once it is read.
-        $writes = array_values(array_unique(array_map(static fn (RecordSubject $subject): string => $subject->writePermission, array_values($this->catalogue->subjects()))));
+        $writes = array_values(array_unique(\array_map(static fn (RecordSubject $subject): string => $subject->writePermission, array_values($this->catalogue->subjects()))));
         $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $writes);
         $id = CompanyPath::identifier(['removalId' => $removalId], 'removalId');
 

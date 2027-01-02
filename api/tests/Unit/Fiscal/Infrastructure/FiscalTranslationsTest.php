@@ -95,7 +95,7 @@ final class FiscalTranslationsTest extends TestCase
             if (!str_starts_with($key, 'fiscal.mention.')) {
                 continue;
             }
-            $placeholders = array_map(fn (string $locale): array => $this->placeholders($this->messages($locale)[$key]), ShippedLanguages::catalogue()->documents());
+            $placeholders = \array_map(fn (string $locale): array => $this->placeholders($this->messages($locale)[$key]), ShippedLanguages::catalogue()->documents());
             foreach ($placeholders as $inOne) {
                 self::assertSame($placeholders[0], $inOne, "$key waits for the same in every language");
             }

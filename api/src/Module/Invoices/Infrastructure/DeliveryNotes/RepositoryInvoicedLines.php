@@ -62,8 +62,8 @@ final readonly class RepositoryInvoicedLines implements InvoicedLines
      */
     private function takenBy(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        $asked = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds));
+        $asked = array_flip(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds));
 
-        return array_map(static fn (Invoice $invoice): array => [$invoice, array_intersect_key($invoice->takenOfDeliveryNotes(), $asked)], $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds));
+        return \array_map(static fn (Invoice $invoice): array => [$invoice, array_intersect_key($invoice->takenOfDeliveryNotes(), $asked)], $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds));
     }
 }

@@ -56,14 +56,14 @@ final readonly class StockLevelCollectionProvider implements ProviderInterface
         $search = StockLevelSearchReader::read(Paging::parameters($context), Paging::text($operation), Paging::order($operation, StockLevelSearch::SORTS), $company, $this->clock->now());
         $page = $this->stock->searchLevels($company, $search, $this->paging->request($operation, $context));
 
-        $productIds = array_map(static fn (StockLevel $level): Uuid => $level->productId, $page->items);
+        $productIds = \array_map(static fn (StockLevel $level): Uuid => $level->productId, $page->items);
         $products = [];
         foreach ($this->products->ofIdsInCompany($productIds, $company->getId()) as $product) {
             $products[$product->getId()->toRfc4122()] = $product;
         }
         $photos = $this->photos->mainPhotoIdsOf($company->getId(), $productIds);
         $locations = [];
-        foreach ($this->locations->ofIdsInCompany(array_map(static fn (StockLevel $level): Uuid => $level->locationId, $page->items), $company->getId()) as $location) {
+        foreach ($this->locations->ofIdsInCompany(\array_map(static fn (StockLevel $level): Uuid => $level->locationId, $page->items), $company->getId()) as $location) {
             $locations[$location->getId()->toRfc4122()] = $location;
         }
 

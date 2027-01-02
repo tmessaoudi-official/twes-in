@@ -81,7 +81,7 @@ final readonly class Barcode
      */
     private static function checkDigitHolds(string $code): bool
     {
-        $digits = array_map(intval(...), str_split($code));
+        $digits = \array_map(\intval(...), str_split($code));
         $check = array_pop($digits);
         $sum = 0;
         // Right-aligned: the weight depends on the distance from the check digit, never on the code's length.

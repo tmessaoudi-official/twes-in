@@ -176,7 +176,7 @@ final class ProductVendorImportTest extends ApiTestCase
         $this->import(self::HEADER."P-1,F-002,\n", choices: ['mode' => 'replace']);
 
         $this->assertImportStopped();
-        self::assertSame([[2, 'vendor_number', 'replace_needs_upsert']], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'], $row['column'], $row['code']] : [], $this->arrayAt($this->json(), 'rejected')));
+        self::assertSame([[2, 'vendor_number', 'replace_needs_upsert']], \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'], $row['column'], $row['code']] : [], $this->arrayAt($this->json(), 'rejected')));
     }
 
     /** Dropping a vendor drops its codes, which are read with costs: replace is offered to whoever may read them. */
@@ -244,7 +244,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->client->request('GET', $this->companyPath().'/imports/product-vendors', server: ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
-        self::assertSame(['product_reference', 'vendor_number'], array_map(static fn (mixed $column): mixed => \is_array($column) ? $column['key'] ?? null : null, $this->arrayAt($this->json(), 'columns')));
+        self::assertSame(['product_reference', 'vendor_number'], \array_map(static fn (mixed $column): mixed => \is_array($column) ? $column['key'] ?? null : null, $this->arrayAt($this->json(), 'columns')));
 
         $this->import("product_reference,vendor_number\nP-1,F-001\n");
         self::assertSame([2], $this->json()['created'] ?? null, json_encode($this->json()) ?: '');
@@ -275,7 +275,7 @@ final class ProductVendorImportTest extends ApiTestCase
         $this->client->request('GET', $this->companyPath().'/imports/product-vendors', server: ['HTTP_ACCEPT' => 'application/json']);
 
         self::assertResponseIsSuccessful();
-        $columns = array_map(static fn (mixed $column): array => \is_array($column) ? [$column['key'] ?? null, $column['required'] ?? null] : [], $this->arrayAt($this->json(), 'columns'));
+        $columns = \array_map(static fn (mixed $column): array => \is_array($column) ? [$column['key'] ?? null, $column['required'] ?? null] : [], $this->arrayAt($this->json(), 'columns'));
         self::assertSame([['product_reference', true], ['vendor_number', true], ['vendor_code', false]], $columns);
         self::assertSame(['product_reference', 'vendor_number'], $this->json()['identity'] ?? null);
     }
@@ -308,7 +308,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,SF-1\nP-1,F-001,SF-1\nP-2,F-001,\nP-2,F-001,\n", dryRun: true);
 
-        $rejected = array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['code'] ?? null] : [], $this->arrayAt($this->json(), 'rejected'));
+        $rejected = \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['code'] ?? null] : [], $this->arrayAt($this->json(), 'rejected'));
         self::assertSame([[3, 'duplicate_in_file'], [5, 'duplicate_in_file']], $rejected);
     }
 
@@ -341,7 +341,7 @@ final class ProductVendorImportTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $file = ltrim($this->client->getInternalResponse()->getContent(), "\xEF\xBB\xBF");
 
-        return array_values(array_filter(array_map(trim(...), explode("\n", $file)), static fn (string $line): bool => '' !== $line));
+        return array_values(array_filter(\array_map(trim(...), explode("\n", $file)), static fn (string $line): bool => '' !== $line));
     }
 
     private function held(string $reference, string $number, string $code): void
@@ -369,19 +369,19 @@ final class ProductVendorImportTest extends ApiTestCase
     {
         $notes = array_values(array_filter($this->arrayAt($this->json(), 'notes'), static fn (mixed $note): bool => \is_array($note) && 'vendor_dropped' === ($note['code'] ?? null)));
 
-        return array_map(static fn (array $note): array => [$note['line'] ?? null, $note['code'], $note['params'] ?? null], $notes);
+        return \array_map(static fn (array $note): array => [$note['line'] ?? null, $note['code'], $note['params'] ?? null], $notes);
     }
 
     /** @return list<string> */
     private function vendorsOf(string $reference): array
     {
-        return array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $this->product($reference)->getVendors());
+        return \array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $this->product($reference)->getVendors());
     }
 
     /** @return list<array{string, string, int, string|null}> by code */
     private function codesOf(string $reference): array
     {
-        $codes = array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $this->product($reference)->getBarcodes());
+        $codes = \array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $this->product($reference)->getBarcodes());
         usort($codes, static fn (array $a, array $b): int => $a[1] <=> $b[1]);
 
         return $codes;

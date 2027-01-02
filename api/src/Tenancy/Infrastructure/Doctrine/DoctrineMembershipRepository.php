@@ -98,7 +98,7 @@ final readonly class DoctrineMembershipRepository implements MembershipRepositor
         $ids = $this->entityManager->createQuery('SELECT IDENTITY(m.company) FROM '.Membership::class.' m WHERE m.user = :user ORDER BY m.id ASC')
             ->setParameter('user', $userId, 'uuid')->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     public function ownersOfCompanies(array $companyIds): array
@@ -159,7 +159,7 @@ final readonly class DoctrineMembershipRepository implements MembershipRepositor
             ->getArrayResult();
 
         // The column carries a custom `email` type, so it hydrates as the value object rather than as a string.
-        return array_map(static fn (array $row): string => (string) $row['email'], $rows);
+        return \array_map(static fn (array $row): string => (string) $row['email'], $rows);
     }
 
     public function save(Membership $membership): void

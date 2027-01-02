@@ -115,7 +115,7 @@ final class ImportCellsTest extends TestCase
 
     public function testADecimalOfMoreThanFourteenDigitsIsWrittenWhole(): void
     {
-        self::assertSame(['123456789012.345', '0.1', '12', 'yes', 'no', ''], array_map(ImportCells::ofCustomValue(...), [123456789012.345, 0.1, 12, true, false, null]));
+        self::assertSame(['123456789012.345', '0.1', '12', 'yes', 'no', ''], \array_map(ImportCells::ofCustomValue(...), [123456789012.345, 0.1, 12, true, false, null]));
     }
 
     /** @return iterable<string, array{CheckMark, string}> */

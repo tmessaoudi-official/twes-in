@@ -41,7 +41,7 @@ final readonly class ModuleStates
             $switched[$state->getKey()] = $state;
         }
 
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (ModuleManifest $manifest) => $manifest->key,
             // A planned module is never on: with no row stored it would otherwise read as on, and light its navigation up.
             array_filter($this->catalog->all(), static fn (ModuleManifest $manifest) => null === $manifest->planned && (($switched[$manifest->key] ?? null)?->isEnabled() ?? true)),

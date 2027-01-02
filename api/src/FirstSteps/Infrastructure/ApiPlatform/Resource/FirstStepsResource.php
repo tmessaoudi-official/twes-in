@@ -57,7 +57,7 @@ final class FirstStepsResource
     public static function of(array $steps): self
     {
         $resource = new self();
-        $resource->steps = array_map(static fn (FirstStep $step): array => ['key' => $step->key, 'done' => $step->done], $steps);
+        $resource->steps = \array_map(static fn (FirstStep $step): array => ['key' => $step->key, 'done' => $step->done], $steps);
         $resource->remaining = \count(array_filter($steps, static fn (FirstStep $step): bool => !$step->done));
 
         return $resource;

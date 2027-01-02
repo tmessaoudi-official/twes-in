@@ -27,7 +27,7 @@ final class ProductCheckSettingsTest extends TestCase
         self::assertCount(1, $definitions);
         [$leftOut] = $definitions;
         self::assertSame([ProductCheckSettings::LEFT_OUT, SettingType::Choices, []], [$leftOut->key, $leftOut->type, $leftOut->default]);
-        $offered = array_map(static fn (ProductCheckReason $reason): string => $reason->value, array_values(array_filter(ProductCheckReason::cases(), static fn (ProductCheckReason $reason): bool => $reason->mayBeLeftOut())));
+        $offered = \array_map(static fn (ProductCheckReason $reason): string => $reason->value, array_values(array_filter(ProductCheckReason::cases(), static fn (ProductCheckReason $reason): bool => $reason->mayBeLeftOut())));
         self::assertSame($offered, $leftOut->choices);
         self::assertSame(['price_missing', 'vendor_missing', 'vat_missing', 'cost_missing', 'barcode_missing', 'category_missing'], $offered, 'what an import doubts is always said');
     }

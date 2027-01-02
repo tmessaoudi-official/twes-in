@@ -43,7 +43,7 @@ final readonly class BeginPasskeyRegistration
             $user->getId()->toRfc4122(),
             $user->getEmail()->value,
             $user->getDisplayName(),
-            array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->ofUser($user)),
+            \array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->ofUser($user)),
         );
     }
 }

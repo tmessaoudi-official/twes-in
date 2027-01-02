@@ -231,7 +231,7 @@ class Quote implements CompanyOwned
             $changed[] = 'customerId';
         }
         $changed = [...$changed, ...$header->differencesFrom($this->getHeader())];
-        $linesChanged = array_map(static fn (QuoteLineDetails $line): array => $line->values(), $lines) !== array_map(static fn (QuoteLine $line): array => $line->values(), $this->getLines());
+        $linesChanged = \array_map(static fn (QuoteLineDetails $line): array => $line->values(), $lines) !== \array_map(static fn (QuoteLine $line): array => $line->values(), $this->getLines());
         if ($linesChanged) {
             $changed[] = 'lines';
         }
@@ -693,7 +693,7 @@ class Quote implements CompanyOwned
     /** @return list<Uuid> every invoice it was given, the first one first */
     public function getInvoiceIds(): array
     {
-        return [...array_map(Uuid::fromString(...), $this->earlierInvoiceIds), ...(null === $this->invoiceId ? [] : [$this->invoiceId])];
+        return [...\array_map(Uuid::fromString(...), $this->earlierInvoiceIds), ...(null === $this->invoiceId ? [] : [$this->invoiceId])];
     }
 
     public function getCreatedAt(): \DateTimeImmutable

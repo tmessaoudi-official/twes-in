@@ -34,7 +34,7 @@ final readonly class CaptureDemoMailListener
         if ($event->isQueued()) {
             return;
         }
-        $recipients = array_values(array_map(static fn (Address $address): string => $address->getAddress(), $event->getEnvelope()->getRecipients()));
+        $recipients = array_values(\array_map(static fn (Address $address): string => $address->getAddress(), $event->getEnvelope()->getRecipients()));
         $message = $event->getMessage();
         $subject = $message instanceof Email ? ($message->getSubject() ?? '') : '';
         if ($this->capture->handle($recipients, $subject, $message instanceof Email ? self::html($message) : '')) {

@@ -192,7 +192,7 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function reversalsOf(array $movementIds, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds);
         $reversals = [];
         foreach ($this->movements as $m) {
             $reversed = $m->getReverses()?->getId()->toRfc4122();
@@ -336,7 +336,7 @@ final class InMemoryStockMovements implements StockMovementRepository
             }
         }
 
-        return array_map(static fn (string $key): LotOnHand => new LotOnHand($lots[$key], $sums[$key]->value), array_keys($sums));
+        return \array_map(static fn (string $key): LotOnHand => new LotOnHand($lots[$key], $sums[$key]->value), array_keys($sums));
     }
 
     public function valuation(Uuid $companyId): array
@@ -383,7 +383,7 @@ final class InMemoryStockMovements implements StockMovementRepository
             }
         }
 
-        return array_map(static fn (Number $total): string => $total->value, $totals);
+        return \array_map(static fn (Number $total): string => $total->value, $totals);
     }
 
     public function productsHeld(Uuid $companyId): array
@@ -422,7 +422,7 @@ final class InMemoryStockMovements implements StockMovementRepository
             $sums[$key] = ($sums[$key] ?? new Number('0.000'))->add($movement->getQuantity());
         }
 
-        return array_map(static function (string $key, Number $quantity) use ($lots): StockLevel {
+        return \array_map(static function (string $key, Number $quantity) use ($lots): StockLevel {
             [$product, $location] = explode('|', $key);
             $lot = $lots[$key];
 
@@ -458,8 +458,8 @@ final class InMemoryStockMovements implements StockMovementRepository
         $matching = array_values(array_filter(
             $this->movements,
             fn (StockMovement $m) => $m->getCompany()->getId()->equals($companyId)
-                && ([] === $search->products || \in_array($m->getProduct()->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->products), true))
-                && ([] === $search->locations || \in_array($m->getLocation()->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->locations), true))
+                && ([] === $search->products || \in_array($m->getProduct()->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->products), true))
+                && ([] === $search->locations || \in_array($m->getLocation()->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->locations), true))
                 && ([] === $search->kinds || \in_array($m->getKind(), $search->kinds, true))
                 && ([] === $search->sourceTypes || \in_array($m->getSourceType(), $search->sourceTypes, true))
                 && ([] === $search->reasons || \in_array($m->getReason(), $search->reasons, true))
@@ -479,7 +479,7 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function soldWithoutStockAmong(Uuid $companyId, array $movements): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (StockMovement $m): string => $m->getId()->toRfc4122(),
             array_filter($movements, fn (StockMovement $m): bool => $m->getCompany()->getId()->equals($companyId) && $this->soldWithoutStock($m)),
         ));

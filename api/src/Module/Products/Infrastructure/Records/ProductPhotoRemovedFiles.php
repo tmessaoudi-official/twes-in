@@ -48,7 +48,7 @@ final readonly class ProductPhotoRemovedFiles implements DeclaresRemovedFiles
 
     public function stillUndoable(Company $company, \DateTimeImmutable $now, \DateInterval $window): array
     {
-        return array_values(array_filter(array_map(function (ProductPhoto $photo) use ($company, $window): ?RemovedFile {
+        return array_values(array_filter(\array_map(function (ProductPhoto $photo) use ($company, $window): ?RemovedFile {
             $removedAt = $photo->getRemovedAt();
             $undoableUntil = $photo->getUndoableUntil($window);
             if (null === $removedAt || null === $undoableUntil) {

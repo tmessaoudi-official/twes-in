@@ -63,7 +63,7 @@ final readonly class ImportTemplateController
         try {
             // A code's column is formatted as Text, so that what a person types there is kept as typed.
             $codes = array_keys(array_filter($columns, static fn (ImportColumn $column): bool => $column->code));
-            $this->writer->write($path, $spreadsheet, [array_map(static fn (ImportColumn $column): string => $column->key, $columns)], $codes);
+            $this->writer->write($path, $spreadsheet, [\array_map(static fn (ImportColumn $column): string => $column->key, $columns)], $codes);
             $contents = file_get_contents($path);
         } catch (UnwritableSpreadsheet $failure) {
             throw $this->scratch->unprepared($failure);

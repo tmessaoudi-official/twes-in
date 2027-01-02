@@ -207,8 +207,8 @@ final class NamedRecordsHeldTest extends ApiTestCase
         $kept = array_filter(static::getContainer()->get(RecordCatalogue::class)->references(), static fn (RecordReference $reference): bool => 'setting' === $reference->table && RecordUse::Ignored !== $reference->onDelete);
 
         self::assertEqualsCanonicalizing(
-            array_map(static fn (RecordReference $reference): ?string => $reference->subject, array_values($kept)),
-            array_map(static fn (array $level): string => $level[0]->value, array_values([...self::levelsOfARecord()])),
+            \array_map(static fn (RecordReference $reference): ?string => $reference->subject, array_values($kept)),
+            \array_map(static fn (array $level): string => $level[0]->value, array_values([...self::levelsOfARecord()])),
         );
     }
 

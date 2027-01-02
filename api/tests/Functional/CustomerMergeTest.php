@@ -203,13 +203,13 @@ final class CustomerMergeTest extends ApiTestCase
 
         $this->getJson($this->path('record-merges/preview?subject=customer&ids[]='.$kept.'&ids[]='.$merged.'&ids[]='.$other));
         self::assertResponseIsSuccessful();
-        self::assertSame([[], [], []], array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()), 'the main contact of the customer kept stays: nothing refuses it');
+        self::assertSame([[], [], []], \array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()), 'the main contact of the customer kept stays: nothing refuses it');
 
         $this->aCompanySetting('customer.merge_main_contact', 'refuse_while_both_have_one');
         $this->getJson($this->path('record-merges/preview?subject=customer&ids[]='.$kept.'&ids[]='.$merged.'&ids[]='.$other));
         self::assertResponseIsSuccessful();
         $refused = [['kind' => 'main_contacts', 'params' => []]];
-        self::assertSame([$refused, $refused, []], array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()));
+        self::assertSame([$refused, $refused, []], \array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()));
 
         $this->postJson($this->path('record-merges'), ['subject' => 'customer', 'keptId' => $other, 'ids' => [$kept, $merged]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
@@ -338,7 +338,7 @@ final class CustomerMergeTest extends ApiTestCase
         foreach ($merges as $merge) {
             $this->postJson($this->path("record-removals/$merge/restore"), null);
             self::assertResponseIsSuccessful();
-            $settings[] = array_map($this->settingsOf(...), [$kept, $first, $second]);
+            $settings[] = \array_map($this->settingsOf(...), [$kept, $first, $second]);
         }
 
         self::assertSame([
@@ -549,7 +549,7 @@ final class CustomerMergeTest extends ApiTestCase
 
         $this->getJson($this->path('watch/invoices.late_customer'));
         self::assertResponseIsSuccessful();
-        $late = array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? [$row['params']['customer'] ?? null, $row['params']['invoices'] ?? null] : null], $this->jsonList());
+        $late = \array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? [$row['params']['customer'] ?? null, $row['params']['invoices'] ?? null] : null], $this->jsonList());
         // Due the same day, the two customers late read by name.
         self::assertSame([[$other, ['Carthage', 1]], [$kept, ['Carthage Conseil', 2]]], $late);
         $this->getJson($this->path('watch'));
@@ -566,13 +566,13 @@ final class CustomerMergeTest extends ApiTestCase
         );
         $this->getJson($this->path('watch/invoices.instruments_due'));
         self::assertResponseIsSuccessful();
-        self::assertSame([[$issued[1], 'Carthage Conseil']], array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? $row['params']['customer'] ?? null : null], $this->jsonList()));
+        self::assertSame([[$issued[1], 'Carthage Conseil']], \array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? $row['params']['customer'] ?? null : null], $this->jsonList()));
 
         // What was paid beyond an invoice of the customer merged away is taken from the customer kept.
         $this->em()->getConnection()->executeStatement('UPDATE customer_credit_entry SET invoice_id = ? WHERE id = ?', [$issued[1], $this->aCreditEntry($merged)]);
         $this->getJson($this->path("reports/takings/documents?from=$today&to=$today&row=d0"));
         self::assertResponseIsSuccessful();
-        self::assertSame([[$issued[1], 'Carthage Conseil']], array_map(static fn (mixed $document): array => \is_array($document) ? [$document['id'] ?? null, $document['party'] ?? null] : [], $this->arrayAt($this->json(), 'documents')));
+        self::assertSame([[$issued[1], 'Carthage Conseil']], \array_map(static fn (mixed $document): array => \is_array($document) ? [$document['id'] ?? null, $document['party'] ?? null] : [], $this->arrayAt($this->json(), 'documents')));
     }
 
     /** @return iterable<string, array{string, string, string}> a list, its status chips, and the act that gives one of its drafts its number */
@@ -640,7 +640,7 @@ final class CustomerMergeTest extends ApiTestCase
     {
         $this->getJson($this->path($list.'?q='.rawurlencode($words)));
         self::assertResponseIsSuccessful();
-        $ids = array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
+        $ids = \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
         sort($ids);
 
         return $ids;
@@ -677,15 +677,15 @@ final class CustomerMergeTest extends ApiTestCase
         $this->merged($kept, [$merged]);
 
         $this->getJson($this->path('invoices?customerId='.$kept.'&order[number]=asc'));
-        $rows = array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList());
+        $rows = \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList());
         $expected = [[$invoices[0], $kept, 'Carthage Conseil'], [$invoices[1], $merged, 'Carthage Conseil']];
         usort($rows, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
         usort($expected, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
         self::assertSame($expected, $rows, 'invoices');
         $this->getJson($this->path('quotes?customerId='.$kept));
-        self::assertSame([[$quote, $merged, 'Carthage Conseil']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList()), 'quotes');
+        self::assertSame([[$quote, $merged, 'Carthage Conseil']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList()), 'quotes');
         $this->getJson($this->path('delivery-notes?customerId='.$kept));
-        self::assertSame([[$note, $merged, 'Carthage Conseil']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList()), 'delivery notes');
+        self::assertSame([[$note, $merged, 'Carthage Conseil']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['customerId'] ?? null, $row['customerName'] ?? null], $this->jsonList()), 'delivery notes');
         $this->getJson($this->path('instruments?customerId='.$kept));
         self::assertSame(['Carthage Conseil'], array_column($this->jsonList(), 'customerName'), 'instruments');
 
@@ -785,7 +785,7 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
         self::assertSame(
             [['included', null, 'Carthage Conseil'], ['included', null, 'Carthage Conseil']],
-            array_map(static fn (mixed $row): array => \is_array($row) ? [$row['outcome'] ?? null, $row['reason'] ?? null, $row['customerName'] ?? null] : [], $this->arrayAt($this->json(), 'rows')),
+            \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['outcome'] ?? null, $row['reason'] ?? null, $row['customerName'] ?? null] : [], $this->arrayAt($this->json(), 'rows')),
             'the preview',
         );
         $this->postJson($this->path('invoices/from-delivery-notes'), ['deliveryNoteIds' => [$noteOfMerged, $noteOfKept]]);
@@ -795,7 +795,7 @@ final class CustomerMergeTest extends ApiTestCase
 
         $this->postJson($this->path('invoices/from-delivery-notes/check'), ['deliveryNoteIds' => [$laterNoteOfMerged], 'invoiceId' => $draft]);
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
-        self::assertSame([['included', null]], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['outcome'] ?? null, $row['reason'] ?? null] : [], $this->arrayAt($this->json(), 'rows')), 'the preview of adding to the draft');
+        self::assertSame([['included', null]], \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['outcome'] ?? null, $row['reason'] ?? null] : [], $this->arrayAt($this->json(), 'rows')), 'the preview of adding to the draft');
         $this->postJson($this->path("invoices/$draft/delivery-notes"), ['deliveryNoteIds' => [$laterNoteOfMerged]]);
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
 
@@ -872,7 +872,7 @@ final class CustomerMergeTest extends ApiTestCase
 
         $this->getJson($this->path("invoices/$final"));
         $read = $this->json();
-        $lines = array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])) : [], $this->arrayAt($read, 'lines'));
+        $lines = \array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])) : [], $this->arrayAt($read, 'lines'));
         $body = ['version' => $read['version'], 'customerId' => $kept, 'establishmentId' => $read['establishmentId'], 'notesPrinted' => 'Merci', 'documentTaxComponentIds' => $read['documentTaxComponentIds'], 'lines' => $lines];
         $this->sendJson('PUT', $this->path("invoices/$final"), $body);
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
@@ -1087,7 +1087,7 @@ final class CustomerMergeTest extends ApiTestCase
     /** @return list<array{0: string, 1: string}> key and value of each setting kept at the customer's level */
     private function settingsOf(string $customer): array
     {
-        return array_map(
+        return \array_map(
             static fn (array $row): array => [\is_string($row['key']) ? $row['key'] : '', trim(\is_string($row['value']) ? $row['value'] : '', '"')],
             $this->em()->getConnection()->fetchAllAssociative("SELECT key, value::text AS value FROM setting WHERE level = 'customer' AND level_id = ? ORDER BY key", [$this->companyId().'/'.$customer]),
         );
@@ -1315,13 +1315,13 @@ final class CustomerMergeTest extends ApiTestCase
         $this->aContact($merged[1], 'Nour', primary: false);
         $this->aContact($merged[1], 'Olfa', primary: true);
         $this->aContact($merged[2], 'Rym', primary: true);
-        $merges = array_map(fn (string $id): string => $this->stringAt($this->merged($kept, [$id]), 'id'), $merged);
+        $merges = \array_map(fn (string $id): string => $this->stringAt($this->merged($kept, [$id]), 'id'), $merged);
         self::assertSame(['Karim'], $this->mainContactsOf($kept));
 
         $mains = [];
         foreach ($merges as $merge) {
             $this->restored($merge);
-            $mains[] = array_map($this->mainContactsOf(...), [$kept, ...$merged]);
+            $mains[] = \array_map($this->mainContactsOf(...), [$kept, ...$merged]);
         }
 
         self::assertSame([
@@ -1528,7 +1528,7 @@ final class CustomerMergeTest extends ApiTestCase
     {
         $found = static::getContainer()->get(RunDataChecks::class)->findings();
 
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (DataFinding $finding): string => $finding->detail,
             array_filter($found, fn (DataFinding $finding): bool => InvoiceDataChecks::CREDIT_BALANCE === $finding->check && $finding->companyId?->toRfc4122() === $this->companyId()),
         ));

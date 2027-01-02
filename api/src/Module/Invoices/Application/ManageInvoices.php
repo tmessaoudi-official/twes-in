@@ -260,7 +260,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         if (InvoiceStatus::Cancelled !== $original->getStatus() && !($original->getStatus()->isIssued() && $original->isCreditedWhole())) {
             return [];
         }
-        $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $original->getLines())));
+        $sources = array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $original->getLines())));
 
         return $this->noteRoom->left($company->getId(), null, $sources, true)[1];
     }
@@ -364,9 +364,9 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             : $current->previewOf($establishment, $customer, $header, $lines, $documentTaxes, $this->clock->now());
 
         $kept = null === $current ? array_keys($lines) : $current->linesSentFrom($lines);
-        $sentFrom = array_map(static fn (?int $index): ?int => null === $index ? null : $sentAt[$index], $kept);
+        $sentFrom = \array_map(static fn (?int $index): ?int => null === $index ? null : $sentAt[$index], $kept);
 
-        return new SectionedTotals($this->totals->checked($draft), array_map(static fn (InvoiceLine $line): ?string => $line->getSection(), $draft->getLines()), $this->totals->chargesLeftOut($draft), $sentFrom);
+        return new SectionedTotals($this->totals->checked($draft), \array_map(static fn (InvoiceLine $line): ?string => $line->getSection(), $draft->getLines()), $this->totals->chargesLeftOut($draft), $sentFrom);
     }
 
     /**
@@ -503,8 +503,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
 
         // A credit note's line gives back its share of the discount of the invoice line it names, whatever was typed.
         if (null !== $current && InvoiceType::CreditNote === $current->getType()) {
-            $amounts = $this->totals->lineDiscountsGivenBack($current, array_map(static fn (InvoiceLineDetails $line): array => [$line->creditedLineId, $line->quantity, $line->unitPriceNet], $lines));
-            $lines = array_map(static fn (int $position, InvoiceLineDetails $line): InvoiceLineDetails => isset($amounts[$position]) ? $line->givingBack($amounts[$position]) : $line, array_keys($lines), $lines);
+            $amounts = $this->totals->lineDiscountsGivenBack($current, \array_map(static fn (InvoiceLineDetails $line): array => [$line->creditedLineId, $line->quantity, $line->unitPriceNet], $lines));
+            $lines = \array_map(static fn (int $position, InvoiceLineDetails $line): InvoiceLineDetails => isset($amounts[$position]) ? $line->givingBack($amounts[$position]) : $line, array_keys($lines), $lines);
         }
 
         return [$establishment, $customer, $lines, $this->documentTaxes($company, $customer, $input->documentTaxComponentIds, $kept['documentTaxes'], $kept['chargedBefore']), $sentFrom];
@@ -529,10 +529,10 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             return $sent;
         }
         if ([] !== $held) {
-            return array_map(static fn (int $position): array => [$first, $held[$position]->section ?? null], array_keys($deposit));
+            return \array_map(static fn (int $position): array => [$first, $held[$position]->section ?? null], array_keys($deposit));
         }
 
-        return array_map(static fn (int $position): array => [$first, 0 === $position ? $sent[0][1] : null], array_keys($deposit));
+        return \array_map(static fn (int $position): array => [$first, 0 === $position ? $sent[0][1] : null], array_keys($deposit));
     }
 
     /**
@@ -563,7 +563,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      */
     private function withinTheirNotes(Company $company, Invoice $current, array $lines, bool $held): void
     {
-        $this->noteRoom->assertWithin($company->getId(), $current, array_map(static fn (InvoiceLineInput $line): array => ['source' => $line->sourceDeliveryNoteLineId, 'product' => $line->productId, 'quantity' => $line->quantity], $lines), $held);
+        $this->noteRoom->assertWithin($company->getId(), $current, \array_map(static fn (InvoiceLineInput $line): array => ['source' => $line->sourceDeliveryNoteLineId, 'product' => $line->productId, 'quantity' => $line->quantity], $lines), $held);
     }
 
     /**
@@ -578,7 +578,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             return [];
         }
 
-        return $this->noteRoom->left($company->getId(), $invoice, array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()))))[1];
+        return $this->noteRoom->left($company->getId(), $invoice, array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()))))[1];
     }
 
     /** @param array{products: list<string>, units: list<string>, taxes: list<string>, documentTaxes: list<string>, sources: list<string>, chargedBefore: list<string>, leftWith: array<string, string>} $kept */
@@ -648,7 +648,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      */
     private function defaultLineTaxIds(Company $company): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(),
             array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax): bool => $tax->isLineDefault()),
         ));
@@ -670,7 +670,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
             return $this->stated($company, $customer, $stated, $kept, $chargedBefore, 'documentTaxComponentIds');
         }
 
-        $companyDefaults = array_map(
+        $companyDefaults = \array_map(
             static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(),
             array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax): bool => $tax->isDefault()),
         );
@@ -694,7 +694,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     private function chargeable(Company $company, Customer $customer, array $ids, ?TaxKind $kind): array
     {
         $excluded = $this->excluded->of($company, $customer->getTaxRegime());
-        $taxes = array_map(fn (string $id): ?TaxComponent => $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()), $ids);
+        $taxes = \array_map(fn (string $id): ?TaxComponent => $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()), $ids);
 
         return array_values(array_filter($taxes, static fn (?TaxComponent $tax): bool => null !== $tax
             && $tax->isActive()

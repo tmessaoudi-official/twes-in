@@ -346,7 +346,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
             }
             [$vendor] = $this->vendorsNamed($company, [$vendorId]);
             $now = $this->clock->now();
-            $before = array_map(static fn (Vendor $held): string => $held->getId()->toRfc4122(), $product->getVendors());
+            $before = \array_map(static fn (Vendor $held): string => $held->getId()->toRfc4122(), $product->getVendors());
             $changed = [];
             if (null !== $code && $product->replaceBarcodes($this->barcodeLines($company, self::withSupplierCode($product, $vendorId, $code), $product), $now)) {
                 $changed[] = 'barcodes';
@@ -382,7 +382,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $linkIds, $barcodeIds, $actorUserId): array {
             $product = $this->locked($company, $id);
-            $wanted = array_map(static fn (Uuid $link): string => $link->toRfc4122(), $linkIds);
+            $wanted = \array_map(static fn (Uuid $link): string => $link->toRfc4122(), $linkIds);
             $links = [];
             foreach ($product->getVendors() as $vendor) {
                 $link = $product->vendorLinkOf($vendor->getId());
@@ -391,10 +391,10 @@ final readonly class ManageProducts implements DeclaresAuditActions
                 }
             }
             if ($product->isMergedAway()) {
-                return array_map(static fn (ProductVendor $link): array => ['label' => $product->getReference().' '.$link->getVendor()->getNumber(), 'reason' => 'product_merged'], $links);
+                return \array_map(static fn (ProductVendor $link): array => ['label' => $product->getReference().' '.$link->getVendor()->getNumber(), 'reason' => 'product_merged'], $links);
             }
             $now = $this->clock->now();
-            $taken = array_map(static fn (Uuid $barcode): string => $barcode->toRfc4122(), $barcodeIds);
+            $taken = \array_map(static fn (Uuid $barcode): string => $barcode->toRfc4122(), $barcodeIds);
             $rows = [];
             foreach ($product->getBarcodes() as $held) {
                 if (!\in_array($held->getId()->toRfc4122(), $taken, true)) {
@@ -445,7 +445,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $vendorIds, $actorUserId): array {
             $product = $this->locked($company, $id);
             self::notMergedAway($product);
-            $going = array_map(static fn (Uuid $vendor): string => $vendor->toRfc4122(), $vendorIds);
+            $going = \array_map(static fn (Uuid $vendor): string => $vendor->toRfc4122(), $vendorIds);
             $dropped = [];
             foreach ($product->getVendors() as $vendor) {
                 $link = $product->vendorLinkOf($vendor->getId());
@@ -517,7 +517,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
             $product = $this->locked($company, $id);
             $now = $this->clock->now();
             $kept = [];
-            $rows = array_map(static fn (ProductBarcode $held): BarcodeInput => new BarcodeInput($held->getRole()->value, $held->getCode(), $held->getQuantity(), $held->getSupplier()?->getId()), $product->getBarcodes());
+            $rows = \array_map(static fn (ProductBarcode $held): BarcodeInput => new BarcodeInput($held->getRole()->value, $held->getCode(), $held->getQuantity(), $held->getSupplier()?->getId()), $product->getBarcodes());
             foreach ($codes as $code) {
                 $held = $this->products->barcodeOfKeyInCompany(Barcode::keyOf($code['code']), $company->getId());
                 if (null !== $held) {
@@ -789,7 +789,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
     /** @return array<string, string|int|float|bool> */
     private function customFieldValues(Company $company, ProductInput $input, ?Product $current): array
     {
-        $rules = array_map(static fn (CustomFieldDefinition $field) => $field->rule(), $this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Product));
+        $rules = \array_map(static fn (CustomFieldDefinition $field) => $field->rule(), $this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Product));
         try {
             return CustomFieldValues::checked($rules, $input->customFields, $current?->getCustomFields() ?? []);
         } catch (InvalidCustomFieldValue $refused) {

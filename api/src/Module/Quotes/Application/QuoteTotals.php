@@ -106,11 +106,11 @@ final readonly class QuoteTotals
     private function calculate(Quote $quote, ?string $documentDiscount): DocumentTotals
     {
         $company = $quote->getCompany();
-        $lines = array_map(static fn (QuoteLine $line): LineInput => new LineInput(
+        $lines = \array_map(static fn (QuoteLine $line): LineInput => new LineInput(
             $line->getQuantity(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
-            array_map(static fn (QuoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
+            \array_map(static fn (QuoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
             discountAmount: $line->getDiscountAmount(),
         ), $quote->getLines());
 

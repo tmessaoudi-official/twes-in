@@ -64,7 +64,7 @@ final class StockExportTest extends ApiTestCase
         $header = $this->header($lines);
         self::assertSame(['product_reference', 'product', 'unit_code', 'location_code', 'location', 'lot_code', 'lot_expires_on', 'quantity'], $header);
         self::assertCount(3, $lines, 'the header and the two stocks');
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'product_reference');
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'product_reference');
         self::assertSame(['Portable', 'C62', '10.000'], [$rows['ART-001']['product'], $rows['ART-001']['unit_code'], $rows['ART-001']['quantity']]);
         self::assertSame('7.000', $rows['ART-002']['quantity']);
         self::assertNotSame('', (string) $rows['ART-001']['location_code']);
@@ -105,7 +105,7 @@ final class StockExportTest extends ApiTestCase
         $header = $this->header($lines);
         self::assertSame(['date', 'product_reference', 'product', 'location_code', 'location', 'kind', 'quantity', 'unit_code', 'source', 'lot_code', 'lot_expires_on', 'reason', 'note', 'cost_to_complete', 'without_stock'], $header);
         self::assertCount(3, $lines, 'the header and the two receipts');
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'product_reference');
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'product_reference');
         self::assertSame(['Portable', 'in', '10.000'], [$rows['ART-001']['product'], $rows['ART-001']['kind'], $rows['ART-001']['quantity']]);
         // A moment on the company's own clock, its zone named, as every file writes one.
         self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} CET$/', (string) $rows['ART-001']['date']);
@@ -247,7 +247,7 @@ final class StockExportTest extends ApiTestCase
      */
     private function header(array $lines): array
     {
-        return array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        return \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
     }
 
     /** What every part of an .xlsx archive says, joined, so a figure is found whichever part holds it. */

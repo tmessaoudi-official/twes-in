@@ -122,7 +122,7 @@ final class ManageSessionsTest extends TestCase
         self::assertEquals($lastSeen, $this->sessions->all[0]->getLastSeenAt());
         self::assertTrue($this->manage()->recorded('session-a')?->isRevoked());
         self::assertNull($this->manage()->recorded('never-seen'));
-        self::assertSame(['auth.session_ended'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['auth.session_ended'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
         // Audit 2026-10-06, D-3: an audit row is read by people and names what changed, never the values; the device and
         // the address stay on the session itself, which the entry names by its id.
         self::assertSame(['session' => $id->toRfc4122()], $this->audit->entries[0]->changes);
@@ -151,9 +151,9 @@ final class ManageSessionsTest extends TestCase
         self::assertSame(2, $ended);
         self::assertSame(
             ['session-a' => true, 'session-b' => false, 'session-c' => true],
-            array_map(fn (string $id): ?bool => $this->sessions->ofSessionId($id)?->isRevoked(), ['session-a' => 'session-a', 'session-b' => 'session-b', 'session-c' => 'session-c']),
+            \array_map(fn (string $id): ?bool => $this->sessions->ofSessionId($id)?->isRevoked(), ['session-a' => 'session-a', 'session-b' => 'session-b', 'session-c' => 'session-c']),
         );
-        self::assertSame(['auth.sessions_ended'], array_values(array_unique(array_map(static fn ($entry): string => $entry->action, $this->audit->entries))));
+        self::assertSame(['auth.sessions_ended'], array_values(array_unique(\array_map(static fn ($entry): string => $entry->action, $this->audit->entries))));
     }
 
     public function testTheListShowsLiveSessionsOnlyAndMarksTheCurrentOne(): void

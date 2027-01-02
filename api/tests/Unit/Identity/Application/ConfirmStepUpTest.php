@@ -215,7 +215,7 @@ final class ConfirmStepUpTest extends TestCase
 
             public function all(): array
             {
-                return array_map(Uuid::fromString(...), $this->demo);
+                return \array_map(Uuid::fromString(...), $this->demo);
             }
         };
 

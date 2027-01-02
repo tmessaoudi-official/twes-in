@@ -44,7 +44,7 @@ final readonly class ExpenseVendorPickProvider implements ProviderInterface
 
         $ids = $this->asked->of($operation);
 
-        return array_map(ExpenseVendorPickResource::of(...), [] === $ids
+        return \array_map(ExpenseVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')
             : $this->vendors->byIds($company, $ids));
     }

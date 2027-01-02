@@ -293,7 +293,7 @@ final class OpeningStockImportTest extends ApiTestCase
             [2, 'stock_count', 'stock_add_and_count'],
             [3, 'reference', 'unknown_product'],
             [3, 'stock_add', 'percent_sign'],
-        ], array_map(static fn (array $row): array => \array_slice($row, 0, 3), $this->rejected()));
+        ], \array_map(static fn (array $row): array => \array_slice($row, 0, 3), $this->rejected()));
     }
 
     /** A quantity is refused saying what its unit counts in, and what a count or a receipt takes. */
@@ -471,7 +471,7 @@ final class OpeningStockImportTest extends ApiTestCase
         self::assertNotSame([], $fell);
         self::assertSame(self::movementIds($fell), self::movementIds($movements->ofImportRunWhereAProductFell($counted, $company)), 'every movement of what fell, in order, and nothing of what was counted up');
         self::assertSame(['counted' => 2, 'differences' => 2], $movements->countsOfImportRun($counted, $company));
-        $told = array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'reference' FROM inbox_item WHERE type = 'stock.low'"));
+        $told = \array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'reference' FROM inbox_item WHERE type = 'stock.low'"));
         self::assertNotSame([], $told);
         self::assertSame(['VIS-6X40'], array_values(array_unique($told)), '120 counted down to 30 crosses the point of 50; 7.5 counted up to 9 does not');
     }
@@ -483,13 +483,13 @@ final class OpeningStockImportTest extends ApiTestCase
      */
     private static function movementIds(array $moved): array
     {
-        return array_map(static fn (StockMovement $movement): string => $movement->getId()->toRfc4122(), $moved);
+        return \array_map(static fn (StockMovement $movement): string => $movement->getId()->toRfc4122(), $moved);
     }
 
     /** @return list<Uuid> the company's import runs, the first first */
     private function runIds(): array
     {
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM import_run WHERE company_id = ? ORDER BY id', [$this->company->getId()->toRfc4122()]));
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM import_run WHERE company_id = ? ORDER BY id', [$this->company->getId()->toRfc4122()]));
     }
 
     public function testSomebodyWhoCannotWriteStockIsAnsweredAsAStranger(): void

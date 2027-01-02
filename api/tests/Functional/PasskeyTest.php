@@ -65,7 +65,7 @@ final class PasskeyTest extends ApiTestCase
 
         $request = $this->requestOptions();
         self::assertSame('required', $this->stringAt($request, 'userVerification'));
-        self::assertSame([$authenticator->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($request, 'allowCredentials')));
+        self::assertSame([$authenticator->id()], \array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($request, 'allowCredentials')));
 
         $before = $this->sessionId();
         $this->postJson('/api/auth/mfa/passkey-login', ['credential' => $authenticator->assert($request)]);
@@ -130,7 +130,7 @@ final class PasskeyTest extends ApiTestCase
         $this->withPasskey('someone@twes.local', $first);
 
         $options = $this->creationOptions();
-        self::assertSame([$first->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($options, 'excludeCredentials')));
+        self::assertSame([$first->id()], \array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($options, 'excludeCredentials')));
         $this->postJson('/api/auth/mfa/passkeys', ['name' => 'Phone', 'credential' => (new FakeAuthenticator())->register($options)]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertSame([], $this->arrayAt($this->json(), 'recoveryCodes'));
@@ -140,7 +140,7 @@ final class PasskeyTest extends ApiTestCase
         self::assertSame('invalid_passkey', $this->stringAt($this->json(), 'error'));
 
         $this->getJson('/api/auth/mfa/passkeys');
-        self::assertSame(['Laptop', 'Phone'], array_map(static fn (mixed $p): mixed => \is_array($p) ? $p['name'] ?? null : null, $this->arrayAt($this->json(), 'passkeys')));
+        self::assertSame(['Laptop', 'Phone'], \array_map(static fn (mixed $p): mixed => \is_array($p) ? $p['name'] ?? null : null, $this->arrayAt($this->json(), 'passkeys')));
     }
 
     /**
@@ -484,7 +484,7 @@ final class PasskeyTest extends ApiTestCase
         $first = $this->withPasskey('someone@twes.local', $authenticator);
 
         $request = $this->recoveryOptions();
-        self::assertSame([$authenticator->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($request, 'allowCredentials')));
+        self::assertSame([$authenticator->id()], \array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($request, 'allowCredentials')));
         $this->postJson(self::RECOVERY, ['credential' => $authenticator->assert($request)]);
 
         self::assertResponseIsSuccessful();
@@ -627,7 +627,7 @@ final class PasskeyTest extends ApiTestCase
         $this->getJson('/api/auth/mfa/passkeys');
         self::assertResponseIsSuccessful();
 
-        return array_values(array_map(static fn (mixed $p): string => \is_array($p) && \is_string($p['id'] ?? null) ? $p['id'] : '', $this->arrayAt($this->json(), 'passkeys')));
+        return array_values(\array_map(static fn (mixed $p): string => \is_array($p) && \is_string($p['id'] ?? null) ? $p['id'] : '', $this->arrayAt($this->json(), 'passkeys')));
     }
 
     private function audited(string $action): int

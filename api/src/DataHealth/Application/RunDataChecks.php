@@ -64,7 +64,7 @@ final readonly class RunDataChecks
      */
     public function findings(): array
     {
-        return array_merge([], ...array_map(static fn (CheckRun $run): array => $run->findings, $this->run()));
+        return array_merge([], ...\array_map(static fn (CheckRun $run): array => $run->findings, $this->run()));
     }
 
     /**
@@ -85,7 +85,7 @@ final readonly class RunDataChecks
     public function handle(): array
     {
         $runs = $this->run();
-        $this->tellOperators(array_merge([], ...array_map(static fn (CheckRun $run): array => $run->findings, $runs)));
+        $this->tellOperators(array_merge([], ...\array_map(static fn (CheckRun $run): array => $run->findings, $runs)));
 
         return $runs;
     }
@@ -138,7 +138,7 @@ final readonly class RunDataChecks
      */
     private function run(array $leftOut = []): array
     {
-        $demos = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->demos->all()));
+        $demos = array_flip(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->demos->all()));
         $runs = [];
         foreach ($this->declarations as $declaration) {
             foreach (array_diff($declaration->dataChecks(), $leftOut) as $check) {

@@ -27,6 +27,6 @@ final class ProductPhotoOrder
     /** @return list<Uuid> */
     public function ids(): array
     {
-        return array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->photoIds);
+        return \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->photoIds);
     }
 }

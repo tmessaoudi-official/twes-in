@@ -131,7 +131,7 @@ final class StockLossAttachmentsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(
             [['id' => $photo, 'kind' => 'stock_loss_attachment', 'name' => 'casse.jpg', 'parentId' => $loss, 'parentLabel' => null, 'restorePath' => $this->path($loss).'/'.$photo.'/restore']],
-            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->jsonList()),
+            \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->jsonList()),
             'a loss has no number, so the bin names it by its kind alone',
         );
         $this->postJson($this->stringAt($this->jsonList()[0], 'restorePath'), null);
@@ -238,7 +238,7 @@ final class StockLossAttachmentsTest extends ApiTestCase
         $attachments = self::getContainer()->get(Attachments::class);
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('The company is gone.');
         $kept = $attachments->of($company, 'stock_movement', Uuid::fromString($loss));
-        self::assertSame([$second], array_map(static fn ($attachment) => $attachment->getId()->toRfc4122(), $kept));
+        self::assertSame([$second], \array_map(static fn ($attachment) => $attachment->getId()->toRfc4122(), $kept));
         self::assertSame([$loss => $kept[0]->getFile()->getId()->toRfc4122()], $attachments->fileIdsOf('stock_movement', [Uuid::fromString($loss)]), 'the oldest file still attached, not the one taken off');
         self::assertSame(2, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM attachment WHERE entity_id = ?', [$loss]), 'the one taken off is kept for its undo');
         $this->client->request('GET', $this->path($loss).'/'.$first.'/content');
@@ -289,7 +289,7 @@ final class StockLossAttachmentsTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchAllAssociative("SELECT action, entity_id, changes FROM audit_log WHERE entity_type = 'stock_movement' ORDER BY at, action");
 
-        return array_map(static function (array $row): array {
+        return \array_map(static function (array $row): array {
             self::assertIsString($row['action']);
             self::assertIsString($row['entity_id']);
             self::assertIsString($row['changes']);

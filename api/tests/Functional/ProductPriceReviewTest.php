@@ -411,7 +411,7 @@ final class ProductPriceReviewTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchFirstColumn("SELECT changes FROM audit_log WHERE entity_id = ? AND action = 'product.revised'", [$this->productId]);
 
-        return array_map(static function (mixed $changes): mixed {
+        return \array_map(static function (mixed $changes): mixed {
             $decoded = \is_string($changes) ? json_decode($changes, true, flags: \JSON_THROW_ON_ERROR) : null;
 
             return \is_array($decoded) ? ($decoded['fields'] ?? null) : null;

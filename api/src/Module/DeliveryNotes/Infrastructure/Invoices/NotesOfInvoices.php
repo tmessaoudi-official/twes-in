@@ -35,7 +35,7 @@ final readonly class NotesOfInvoices implements DeliveryNotesOfInvoices
         if ([] === $invoiceOfLine) {
             return [];
         }
-        $lineIds = array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($invoiceOfLine));
+        $lineIds = \array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($invoiceOfLine));
         $notesOf = [];
         foreach ($this->notes->deliveringInvoiceLines($company->getId(), $lineIds) as $note) {
             foreach (self::invoicesOf($note, $invoiceOfLine) as $invoiceId) {
@@ -55,7 +55,7 @@ final readonly class NotesOfInvoices implements DeliveryNotesOfInvoices
             if (!isset($notesOf[$key])) {
                 continue;
             }
-            $own = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids));
+            $own = array_flip(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids));
             $deliveries[$key] = new InvoiceDeliveries($notesOf[$key], array_intersect_key($onNotes, $own), array_intersect_key($delivered, $own));
         }
 

@@ -104,7 +104,7 @@ final readonly class VatByRateReport implements DeclaresReport
             $params,
         );
 
-        return array_map(static fn (array $row): ReportRow => new ReportRow(
+        return \array_map(static fn (array $row): ReportRow => new ReportRow(
             self::text($row['code']).'@'.self::text($row['rate']),
             [
                 'tax' => null === $row['name'] ? self::text($row['code']) : self::text($row['name']),
@@ -135,7 +135,7 @@ final readonly class VatByRateReport implements DeclaresReport
             ['limit' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['document']),
             null === $row['number'] ? null : self::text($row['number']),

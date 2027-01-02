@@ -31,7 +31,7 @@ final readonly class ValueStock
     {
         $values = $this->stock->valuation($company);
         $products = [];
-        foreach ($this->products->ofIdsInCompany(array_map(static fn (StockValue $value): Uuid => $value->productId, $values), $company->getId()) as $product) {
+        foreach ($this->products->ofIdsInCompany(\array_map(static fn (StockValue $value): Uuid => $value->productId, $values), $company->getId()) as $product) {
             $products[$product->getId()->toRfc4122()] = $product;
         }
 

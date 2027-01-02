@@ -39,7 +39,7 @@ final readonly class DoctrineStoredFileRepository implements StoredFileRepositor
             ->where('f.company = :company')
             ->andWhere('f.id IN (:ids)')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids))
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids))
             ->getQuery()
             ->getResult();
 

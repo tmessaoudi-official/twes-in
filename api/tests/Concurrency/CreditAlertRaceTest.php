@@ -84,8 +84,8 @@ final class CreditAlertRaceTest extends SaleRaceTestCase
             ? Race::run(IssueInvoiceAndLinger::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'documents' => $documents, 'actor' => $this->sellerId, 'lingerMs' => 400])
             : Race::run(SellDocument::class, 2, ['kinds' => ['invoice', 'invoice'], 'company' => $this->company->getId()->toRfc4122(), 'documents' => $documents, 'actor' => $this->sellerId]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         foreach ($this->amountsDue($documents) as $due) {
             self::assertTrue(Decimal::of($due)->compare(200) > 0 && Decimal::of($due)->compare(400) < 0, "an invoice worth $due, not between 200 and 400, proves nothing here");
         }
@@ -129,7 +129,7 @@ final class CreditAlertRaceTest extends SaleRaceTestCase
      */
     private function amountsDue(array $invoices): array
     {
-        return array_map(fn (string $id): string => Rows::text($this->em()->getConnection()->fetchOne('SELECT total_gross - withholding_amount FROM invoice WHERE id = ?', [$id])), $invoices);
+        return \array_map(fn (string $id): string => Rows::text($this->em()->getConnection()->fetchOne('SELECT total_gross - withholding_amount FROM invoice WHERE id = ?', [$id])), $invoices);
     }
 
     private function told(): int

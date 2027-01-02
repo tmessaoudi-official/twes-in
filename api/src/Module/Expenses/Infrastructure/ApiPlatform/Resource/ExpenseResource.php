@@ -433,15 +433,15 @@ final class ExpenseResource
         $resource->payee = $expense->getPayee();
         $resource->categoryId = $expense->getCategory()?->getId()->toRfc4122();
         $resource->categoryName = $expense->getCategory()?->getName();
-        $resource->lines = array_map(static fn (ExpenseLine $line): array => [
+        $resource->lines = \array_map(static fn (ExpenseLine $line): array => [
             'amountNet' => $amount($line->getAmountNet()),
-            'taxComponentIds' => array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
+            'taxComponentIds' => \array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
             'taxCodes' => $line->getTaxCodes(),
         ], $expense->getLines());
         $taxes = $expense->getTaxes();
-        $resource->documentTaxComponentIds = array_values(array_map(static fn (ExpenseTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind())));
-        $resource->printedTaxes = array_values(array_map(static fn (ExpenseTax $tax): array => ['code' => $tax->getCode(), 'amount' => $amount($tax->getAmount())], array_filter($taxes, static fn (ExpenseTax $tax): bool => $tax->isPrinted())));
-        $resource->taxes = array_map(static fn (ExpenseTax $tax): array => [
+        $resource->documentTaxComponentIds = array_values(\array_map(static fn (ExpenseTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind())));
+        $resource->printedTaxes = array_values(\array_map(static fn (ExpenseTax $tax): array => ['code' => $tax->getCode(), 'amount' => $amount($tax->getAmount())], array_filter($taxes, static fn (ExpenseTax $tax): bool => $tax->isPrinted())));
+        $resource->taxes = \array_map(static fn (ExpenseTax $tax): array => [
             'code' => $tax->getCode(),
             'kind' => $tax->getKind()->value,
             'rate' => $tax->getRate(),
@@ -475,7 +475,7 @@ final class ExpenseResource
     {
         $uuid = static fn (?string $id): ?Uuid => null === $id ? null : Uuid::fromString($id);
 
-        $uuids = static fn (mixed $ids): array => \is_array($ids) ? array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $ids)) : [];
+        $uuids = static fn (mixed $ids): array => \is_array($ids) ? array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $ids)) : [];
         $printed = [];
         foreach ($this->printedTaxes as $tax) {
             $printed[\is_string($tax['code'] ?? null) ? $tax['code'] : ''] = \is_string($tax['amount'] ?? null) ? $tax['amount'] : '';
@@ -483,7 +483,7 @@ final class ExpenseResource
 
         return new ExpenseInput(
             new ExpenseDetails(new \DateTimeImmutable($this->date, new \DateTimeZone('UTC')), $this->description, $this->reference, $this->notes, $this->payee),
-            array_map(static fn (array $line): array => [
+            \array_map(static fn (array $line): array => [
                 'amountNet' => \is_string($line['amountNet'] ?? null) ? $line['amountNet'] : '',
                 'taxComponentIds' => $uuids($line['taxComponentIds'] ?? []),
             ], $this->lines),
@@ -497,12 +497,12 @@ final class ExpenseResource
     /** @return list<string> */
     public static function methods(): array
     {
-        return array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases());
+        return \array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases());
     }
 
     /** @return list<string> */
     public static function operationCodes(): array
     {
-        return array_map(static fn (TejOperationCode $code): string => $code->value, TejOperationCode::cases());
+        return \array_map(static fn (TejOperationCode $code): string => $code->value, TejOperationCode::cases());
     }
 }

@@ -39,7 +39,7 @@ final readonly class OwnerPlatformContents implements PlatformContents
             [self::MIGRATIONS],
         ));
         if ([] !== $tables) {
-            $this->owner->executeStatement('TRUNCATE '.implode(', ', array_map($this->owner->quoteSingleIdentifier(...), $tables)).' RESTART IDENTITY');
+            $this->owner->executeStatement('TRUNCATE '.implode(', ', \array_map($this->owner->quoteSingleIdentifier(...), $tables)).' RESTART IDENTITY');
         }
 
         // Listed whole first: a listing read while its files go may skip some.

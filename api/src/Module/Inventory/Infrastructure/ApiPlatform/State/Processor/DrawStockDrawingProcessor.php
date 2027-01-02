@@ -88,7 +88,7 @@ final readonly class DrawStockDrawingProcessor implements ProcessorInterface
     /** A new place's kind outside those there are, refused on its field with the kinds it may name. */
     private static function kindNotOneOf(): ValidationException
     {
-        $kinds = implode(', ', array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
+        $kinds = implode(', ', \array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
 
         return DomainRule::refused('newLocationKind', \sprintf('One of %s.', $kinds), 'not_one_of', ['choices' => $kinds]);
     }

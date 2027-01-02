@@ -141,7 +141,7 @@ final readonly class DeclareTejWithholdings
 
         // One operation a VAT rate, each withheld on its own amount taxes included, as the payment was, and in all what the
         // payment kept: the stamp is in none of them, so what the supplier was handed exceeds the declared net paid by it.
-        $operations = array_map(static function (WithholdingOperation $operation, string $withheld) use ($code, $expense, $rate): TejOperation {
+        $operations = \array_map(static function (WithholdingOperation $operation, string $withheld) use ($code, $expense, $rate): TejOperation {
             return new TejOperation(
                 $code,
                 (int) $expense->getDate()->format('Y'),

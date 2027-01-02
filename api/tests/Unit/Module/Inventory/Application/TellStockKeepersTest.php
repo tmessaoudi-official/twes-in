@@ -45,7 +45,7 @@ final class TellStockKeepersTest extends TestCase
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::LINES_LEFT_OUT, 'BL-2026-00007'],
             ['user:'.$owner->toRfc4122(), TellStockKeepers::MOVED_NO_STOCK, 'BL-2026-00008'],
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::MOVED_NO_STOCK, 'BL-2026-00008'],
-        ], array_map(static fn ($n) => [$n->channel, $n->type, $n->payload['number']], $notifications->published));
+        ], \array_map(static fn ($n) => [$n->channel, $n->type, $n->payload['number']], $notifications->published));
         self::assertSame(['delivery_note_id' => $noteId->toRfc4122(), 'number' => 'BL-2026-00008', 'company' => 'Acme'], $notifications->published[3]->payload);
     }
 
@@ -76,7 +76,7 @@ final class TellStockKeepersTest extends TestCase
             ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_MOVED_NO_STOCK, 'FAC-2026-00003'],
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::LINES_LEFT_OUT, 'BL-2026-00009'],
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::CREDIT_LINES_NOT_RETURNED, 'AV-2026-00001'],
-        ], array_map(static fn ($n) => [$n->channel, $n->type, $n->payload['number']], $notifications->published));
+        ], \array_map(static fn ($n) => [$n->channel, $n->type, $n->payload['number']], $notifications->published));
         self::assertSame(['document' => 'invoice', 'document_id' => $invoiceId->toRfc4122(), 'number' => 'FAC-2026-00003', 'company' => 'Acme'], $notifications->published[1]->payload);
         self::assertSame($acme->getId()->toRfc4122(), $notifications->published[1]->companyId);
         self::assertCount(3, $effects->told(), 'said in the answer too, where a request is there to answer it');
@@ -106,11 +106,11 @@ final class TellStockKeepersTest extends TestCase
             ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_LINES_LEFT_OUT],
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::CREDIT_LINES_RETURNED],
             ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_LINES_RETURNED],
-        ], array_map(static fn ($n) => [$n->channel, $n->type], $notifications->published));
+        ], \array_map(static fn ($n) => [$n->channel, $n->type], $notifications->published));
         self::assertSame([
             ['invoice_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'],
             ['document' => 'credit_note', 'document_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'],
-        ], array_map(static fn ($n) => $n->payload, \array_slice($notifications->published, 2)));
+        ], \array_map(static fn ($n) => $n->payload, \array_slice($notifications->published, 2)));
     }
 
     /** @param list<string> $permissions */

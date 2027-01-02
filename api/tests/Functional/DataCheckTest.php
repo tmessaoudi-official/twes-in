@@ -95,7 +95,7 @@ final class DataCheckTest extends ApiTestCase
 
         // The mail names each check by its label in the operator's language, never by its code.
         self::assertGreaterThan(0, $this->deliverQueued());
-        $bodies = implode("\n", array_map(static fn (RawMessage $mail): string => $mail instanceof Email ? (string) $mail->getHtmlBody() : '', self::getMailerMessages()));
+        $bodies = implode("\n", \array_map(static fn (RawMessage $mail): string => $mail instanceof Email ? (string) $mail->getHtmlBody() : '', self::getMailerMessages()));
         self::assertStringContainsString('Chaîne des factures', $bodies);
         self::assertStringNotContainsString('data_checks.', $bodies);
         self::assertStringNotContainsString('invoices.chain', $bodies);
@@ -157,7 +157,7 @@ final class DataCheckTest extends ApiTestCase
         if (null !== $format) {
             $this->numberedAs($format);
         }
-        $ids = array_map(fn (): string => $this->draft('100'), $days);
+        $ids = \array_map(fn (): string => $this->draft('100'), $days);
         foreach ($ids as $id) {
             $this->issue($id);
         }
@@ -188,7 +188,7 @@ final class DataCheckTest extends ApiTestCase
     public function testANumberIsReadByItsSeriesFormat(string $format, array $days, bool $gap): void
     {
         $this->numberedAs($format);
-        $ids = array_map(fn (): string => $this->draft('100'), $days);
+        $ids = \array_map(fn (): string => $this->draft('100'), $days);
         foreach ($ids as $id) {
             $this->issue($id);
         }
@@ -252,7 +252,7 @@ final class DataCheckTest extends ApiTestCase
             }
         }
         ksort($by);
-        $by = array_map(static function (array $fields): array {
+        $by = \array_map(static function (array $fields): array {
             sort($fields);
 
             return $fields;
@@ -355,7 +355,7 @@ final class DataCheckTest extends ApiTestCase
     /** @return list<string> */
     private function checksFound(): array
     {
-        return array_values(array_unique(array_map(static fn (DataFinding $finding): string => $finding->check, $this->findings())));
+        return array_values(array_unique(\array_map(static fn (DataFinding $finding): string => $finding->check, $this->findings())));
     }
 
     private function check(): ApplicationTester

@@ -274,7 +274,7 @@ final class RecordRemovalTest extends ApiTestCase
         $this->signedIn(['vendor.read', 'vendor.write', 'vendor.remove']);
         $removal = $this->removed('F-001');
         $this->getJson($this->path('record-removals'));
-        self::assertSame([[$removal, ['F-001 Sotumag']]], array_map(fn (array $row): array => [$row['id'], array_column($this->arrayAt($row, 'items'), 'label')], $this->jsonList()));
+        self::assertSame([[$removal, ['F-001 Sotumag']]], \array_map(fn (array $row): array => [$row['id'], array_column($this->arrayAt($row, 'items'), 'label')], $this->jsonList()));
 
         $this->moveClock('+24 hours +1 minute');
         try {

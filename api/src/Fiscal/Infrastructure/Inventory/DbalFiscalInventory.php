@@ -81,7 +81,7 @@ final readonly class DbalFiscalInventory
     /** @return list<Line> the members the platform holds, which belong to no company */
     public function platform(): array
     {
-        return array_map(function (FiscalRecords $records): array {
+        return \array_map(function (FiscalRecords $records): array {
             $line = self::none($records);
             $line['count'] = Rows::int($this->connection->fetchOne(\sprintf('SELECT COUNT(*) FROM %s WHERE (%s)', $records->table, $records->where)));
 

@@ -138,7 +138,7 @@ final class OutboxDomainEventsTest extends KernelTestCase
         self::assertSame([
             [$acme->toRfc4122(), '2 runs of '.$listener],
             [null, '1 runs of '.$listener],
-        ], array_map(static fn (DataFinding $finding): array => [$finding->companyId?->toRfc4122(), strstr($finding->detail, ' set aside', true)], $findings));
+        ], \array_map(static fn (DataFinding $finding): array => [$finding->companyId?->toRfc4122(), strstr($finding->detail, ' set aside', true)], $findings));
     }
 
     /** @return array{OutboxDomainEvents, RecordingListener, RecordingListener} */

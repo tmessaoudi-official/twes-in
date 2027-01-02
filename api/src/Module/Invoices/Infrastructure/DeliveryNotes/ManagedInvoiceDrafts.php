@@ -65,7 +65,7 @@ final readonly class ManagedInvoiceDrafts implements InvoiceDrafts
      */
     private static function lines(array $lines): array
     {
-        return array_map(static fn (InvoiceLineOfNote $line): InvoiceLineDetails => new InvoiceLineDetails(
+        return \array_map(static fn (InvoiceLineOfNote $line): InvoiceLineDetails => new InvoiceLineDetails(
             $line->product,
             $line->description,
             $line->quantity,

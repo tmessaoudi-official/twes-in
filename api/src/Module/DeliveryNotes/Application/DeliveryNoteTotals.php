@@ -70,7 +70,7 @@ final readonly class DeliveryNoteTotals
     {
         $company = $note->getCompany();
         $scale = $this->scales->of($company->getCurrency());
-        $lines = array_map(static function (DeliveryNoteLine $line) use ($taken, $discounts, $scale): LineInput {
+        $lines = \array_map(static function (DeliveryNoteLine $line) use ($taken, $discounts, $scale): LineInput {
             $left = self::left($line, $taken);
             [$rate, $amount] = $discounts[$line->getId()->toRfc4122()] ?? [null, null];
             if (null !== $amount && 0 !== Decimal::of($left)->compare(Decimal::of($line->getQuantity()))) {
@@ -81,7 +81,7 @@ final readonly class DeliveryNoteTotals
                 $left,
                 $line->getUnitPriceNet(),
                 $rate,
-                array_map(static fn (DeliveryNoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
+                \array_map(static fn (DeliveryNoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
                 discountAmount: $amount,
             );
         }, $note->getLines());

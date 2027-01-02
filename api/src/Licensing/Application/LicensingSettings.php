@@ -36,7 +36,7 @@ final readonly class LicensingSettings implements DeclaresSettings
         $platform = [SettingLevel::Platform];
 
         yield new SettingDefinition(self::GRACE_DAYS, SettingType::Int, 7, $chain, $platform, 'settings.platform.licensing_grace_days', self::MODULE, min: 0, max: SubscriptionTerms::MAX_GRACE_DAYS);
-        yield new SettingDefinition(self::UNPAID_MODE, SettingType::Enum, UnpaidMode::ReadOnly->value, $chain, $platform, 'settings.platform.licensing_unpaid_mode', self::MODULE, choices: array_map(static fn (UnpaidMode $mode): string => $mode->value, UnpaidMode::cases()));
+        yield new SettingDefinition(self::UNPAID_MODE, SettingType::Enum, UnpaidMode::ReadOnly->value, $chain, $platform, 'settings.platform.licensing_unpaid_mode', self::MODULE, choices: \array_map(static fn (UnpaidMode $mode): string => $mode->value, UnpaidMode::cases()));
         yield new SettingDefinition(self::HOLD_DAYS, SettingType::Int, LicensingDefaults::DEFAULT_HOLD_DAYS, $chain, $platform, 'settings.platform.licensing_hold_days', self::MODULE, min: 0, max: SubscriptionTerms::MAX_GRACE_DAYS);
     }
 }

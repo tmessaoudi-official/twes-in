@@ -54,7 +54,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         $page = $this->manage->search($company, $search, $this->paging->request($operation, $context));
         // The page's main photos in one read rather than one per row.
-        $photos = $this->photos->mainPhotoIdsOf($company, array_map(static fn (Product $product): Uuid => $product->getId(), $page->items));
+        $photos = $this->photos->mainPhotoIdsOf($company, \array_map(static fn (Product $product): Uuid => $product->getId(), $page->items));
 
         return $this->paging->paginator(
             $page,

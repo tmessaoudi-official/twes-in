@@ -81,7 +81,7 @@ final readonly class ReceiptCostWatch implements DeclaresWatch
             ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::COST_TO_COMPLETE, self::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::COST_TO_COMPLETE, self::text($row['id']), [
             'productId' => self::text($row['product_id']),
             'product' => self::text($row['name']),
             'reference' => self::text($row['reference']),

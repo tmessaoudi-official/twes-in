@@ -48,7 +48,9 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
      * What the actor's role refuses, said before anything else is asked of them: the processor runs it before the
      * proof of who is at the screen, so nobody proves themselves only to be told no.
      *
-     * @throws NotAMember|UnknownRole|RoleNotManageable
+     * @throws NotAMember
+     * @throws UnknownRole
+     * @throws RoleNotManageable
      */
     public function assertMayChange(Uuid $companyId, Uuid $userId, string $roleName, ?Uuid $actorUserId): void
     {
@@ -102,7 +104,9 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
      *
      * @return array{Membership, Role, Role}|null
      *
-     * @throws NotAMember|UnknownRole|RoleNotManageable
+     * @throws NotAMember
+     * @throws UnknownRole
+     * @throws RoleNotManageable
      */
     private function bounded(Uuid $companyId, Uuid $userId, string $roleName, ?Uuid $actorUserId): ?array
     {

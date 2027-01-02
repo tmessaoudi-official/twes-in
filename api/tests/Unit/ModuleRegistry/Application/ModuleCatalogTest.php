@@ -146,7 +146,7 @@ final class ModuleCatalogTest extends TestCase
     /** @return list<DeclaresModule> */
     public static function declared(ModuleManifest ...$manifests): array
     {
-        return array_map(static fn (ModuleManifest $manifest) => new class($manifest) implements DeclaresModule {
+        return \array_map(static fn (ModuleManifest $manifest) => new class($manifest) implements DeclaresModule {
             public function __construct(private readonly ModuleManifest $declared)
             {
             }

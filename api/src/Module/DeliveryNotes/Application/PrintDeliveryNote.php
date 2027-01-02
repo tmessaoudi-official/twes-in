@@ -180,7 +180,7 @@ final readonly class PrintDeliveryNote
         $receiver = DeliveryNotePage::DRAFT === $watermark || DeliveryNotePage::COPY === $watermark ? $note->getHeader()->receivedBy?->name : $note->getPrintedReceiverName();
         $printing = $note->getPrintSettings() ?? DeliveryNotePrinting::today($this->settings, $note);
         // A note has no copy: what it prints once numbered is its original, which names things as it was validated with.
-        $names = $note->getPrintedNames() ?? $this->names->now($note->getCompany(), $printing->language, array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines()));
+        $names = $note->getPrintedNames() ?? $this->names->now($note->getCompany(), $printing->language, \array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines()));
         $quote = $this->quoteOf($note);
         $invoice = $this->invoiceOf($note);
 
@@ -201,7 +201,7 @@ final readonly class PrintDeliveryNote
             // What it prints once numbered is its original, as validated; a stamped or delivered copy takes the look the
             // company reprints in.
             null === $watermark || null === $note->getPrintSettings() ? $printing->print->design : DocumentFormats::reprintDesign($this->settings, $note->getCompany(), $printing->print->design),
-            QuantityTotals::ofUnits(array_map(static fn (DeliveryNoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $note->getLines()), $names),
+            QuantityTotals::ofUnits(\array_map(static fn (DeliveryNoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $note->getLines()), $names),
             $printing->print->exemptionReference,
             $names,
             $quote?->number,
@@ -215,7 +215,7 @@ final readonly class PrintDeliveryNote
     /** The issued invoice whose goods the note hands over; its number is printed as its reference: an issued invoice keeps its number. */
     private function invoiceOf(DeliveryNote $note): ?InvoiceToDeliver
     {
-        $sources = array_values(array_filter(array_map(static fn (DeliveryNoteLine $line): ?Uuid => $line->getSourceInvoiceLineId(), $note->getLines())));
+        $sources = array_values(array_filter(\array_map(static fn (DeliveryNoteLine $line): ?Uuid => $line->getSourceInvoiceLineId(), $note->getLines())));
 
         return [] === $sources ? null : ($this->invoices->ofLines($note->getCompany(), $sources, false)[0] ?? null);
     }
@@ -223,7 +223,7 @@ final readonly class PrintDeliveryNote
     /** The accepted quote the note delivers; its number is printed as its reference: a sent quote keeps its number. */
     private function quoteOf(DeliveryNote $note): ?QuoteToDeliver
     {
-        $sources = array_values(array_filter(array_map(static fn (DeliveryNoteLine $line): ?Uuid => $line->getSourceQuoteLineId(), $note->getLines())));
+        $sources = array_values(array_filter(\array_map(static fn (DeliveryNoteLine $line): ?Uuid => $line->getSourceQuoteLineId(), $note->getLines())));
 
         return [] === $sources ? null : ($this->quotes->ofLines($note->getCompany(), $sources, false)[0] ?? null);
     }

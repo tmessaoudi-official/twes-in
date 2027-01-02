@@ -67,7 +67,7 @@ final class CustomerStatementTest extends ApiTestCase
         self::assertCount(4, $lines);
         self::assertSame(
             [['invoice', '100.000', '0.000', '100.000'], ['invoice', '50.000', '0.000', '150.000'], ['credit_note', '0.000', '10.000', '140.000'], ['payment', '0.000', '40.000', '100.000']],
-            array_map(fn (mixed $line): array => [$this->stringAt($this->rowAt($line), 'kind'), $this->stringAt($this->rowAt($line), 'debit'), $this->stringAt($this->rowAt($line), 'credit'), $this->stringAt($this->rowAt($line), 'balance')], $lines),
+            \array_map(fn (mixed $line): array => [$this->stringAt($this->rowAt($line), 'kind'), $this->stringAt($this->rowAt($line), 'debit'), $this->stringAt($this->rowAt($line), 'credit'), $this->stringAt($this->rowAt($line), 'balance')], $lines),
         );
         self::assertSame($second, $this->stringAt($this->rowAt($lines[1]), 'documentId'));
         self::assertSame(

@@ -28,7 +28,7 @@ final readonly class DbalAccountNames implements AccountNames
         }
         $rows = $this->connection->fetchAllKeyValue(
             'SELECT id, display_name FROM "user" WHERE id IN (:ids)',
-            ['ids' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds)],
+            ['ids' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds)],
             ['ids' => ArrayParameterType::STRING],
         );
         $names = [];

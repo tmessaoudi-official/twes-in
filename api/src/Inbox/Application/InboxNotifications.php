@@ -87,7 +87,7 @@ final readonly class InboxNotifications implements Notifications
                 static fn (Membership $membership): bool => $membership->getUser()->getId()->toRfc4122() !== $notification->actorId
                     && (null === $reach || $reach->reaches($membership->getRole()->getName())),
             );
-            $items = array_map(
+            $items = \array_map(
                 static fn (Membership $membership) => new InboxItem($membership->getUser(), $company, $notification->type, $notification->payload, $now),
                 array_values($told),
             );

@@ -57,7 +57,7 @@ final readonly class MoveStockOnInvoices
         if ([] === $event->directLines) {
             return;
         }
-        $lines = array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $event->directLines);
+        $lines = \array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $event->directLines);
         try {
             $reasons = $this->move->invoiced($event->invoiceId, $event->companyId, $event->establishmentId, $lines);
         } catch (\Throwable $failure) {
@@ -112,8 +112,8 @@ final readonly class MoveStockOnInvoices
         try {
             // Goods the corrected invoice found out already left with an earlier one: they come back against that sale.
             $others = $this->invoices->sharingGoods($event->companyId, $event->correctsInvoiceId);
-            $delivered = array_merge($event->correctedSourceLineIds, ...array_map(static fn (InvoiceIssued $other): array => $other->sourceDeliveryNoteLineIds, $others));
-            $back = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($delivered, $event->companyId), array_map(static fn (InvoiceIssued $other): Uuid => $other->invoiceId, $others));
+            $delivered = array_merge($event->correctedSourceLineIds, ...\array_map(static fn (InvoiceIssued $other): array => $other->sourceDeliveryNoteLineIds, $others));
+            $back = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($delivered, $event->companyId), \array_map(static fn (InvoiceIssued $other): Uuid => $other->invoiceId, $others));
         } catch (\Throwable $failure) {
             $this->logger->error('Credit note {number} was issued, but its goods could not be returned to stock: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
             $this->failures->record($event->companyId, FailedMove::CreditNote, $event->invoiceId, $event->number);
@@ -139,7 +139,7 @@ final readonly class MoveStockOnInvoices
     /** @return list<DeliveredQuantity> */
     private static function linesBack(InvoiceIssued $credit): array
     {
-        return array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $credit->returnedLines);
+        return \array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $credit->returnedLines);
     }
 
     /** Telling is best effort: the failure is recorded already, and « À surveiller » shows it. */

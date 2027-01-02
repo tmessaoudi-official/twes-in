@@ -20,6 +20,6 @@ final class InvalidSettingValue extends \RuntimeException
     /** @param non-empty-array<string, Refusal> $refusals by setting key, in the order the save named them */
     public function __construct(public readonly array $refusals)
     {
-        parent::__construct(implode(' ', array_map(static fn (string $key, Refusal $refusal): string => \sprintf('%s: %s.', $key, $refusal->message), array_keys($refusals), $refusals)));
+        parent::__construct(implode(' ', \array_map(static fn (string $key, Refusal $refusal): string => \sprintf('%s: %s.', $key, $refusal->message), array_keys($refusals), $refusals)));
     }
 }

@@ -47,7 +47,7 @@ final readonly class ManageModules implements DeclaresAuditActions
     {
         $enabled = $this->states->enabledKeys($company->getId());
 
-        return array_map(static fn (ModuleManifest $manifest) => new ModuleView($manifest, \in_array($manifest->key, $enabled, true)), $this->catalog->all());
+        return \array_map(static fn (ModuleManifest $manifest) => new ModuleView($manifest, \in_array($manifest->key, $enabled, true)), $this->catalog->all());
     }
 
     /**

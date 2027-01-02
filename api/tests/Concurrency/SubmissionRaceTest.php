@@ -98,9 +98,9 @@ final class SubmissionRaceTest extends SaleRaceTestCase
         $draft = $this->draft('invoices', $this->customer());
         $outcomes = Race::run(SellDocument::class, 2, ['kinds' => ['invoice', 'invoice'], 'company' => $this->company->getId()->toRfc4122(), 'documents' => [$draft, $draft], 'actor' => $this->sellerId]);
 
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
-        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         foreach ($outcomes as $outcome) {
             if (Outcome::ERROR === $outcome->kind) {
                 self::assertStringContainsString('InvoiceNotDraft', $outcome->message, 'refused for being issued already');
@@ -118,9 +118,9 @@ final class SubmissionRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(PayInvoice::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'invoice' => $invoice, 'amount' => $due, 'day' => self::dayOf($this->company)]);
 
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
-        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         foreach ($outcomes as $outcome) {
             if (Outcome::ERROR === $outcome->kind) {
                 self::assertStringContainsString('at most what is still due', $outcome->message);

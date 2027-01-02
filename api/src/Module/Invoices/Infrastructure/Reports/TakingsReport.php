@@ -93,7 +93,7 @@ final readonly class TakingsReport implements DeclaresReport
     {
         return [
             new ReportColumn('day', ReportColumnKind::Day),
-            ...array_map(static fn (string $means): ReportColumn => new ReportColumn($means, ReportColumnKind::Amount), self::means()),
+            ...\array_map(static fn (string $means): ReportColumn => new ReportColumn($means, ReportColumnKind::Amount), self::means()),
             new ReportColumn('total', ReportColumnKind::Amount),
         ];
     }
@@ -131,7 +131,7 @@ final readonly class TakingsReport implements DeclaresReport
         $day = $period->from->modify(\sprintf('+%d days', (int) $place[1]));
         [$sql, $params] = $this->money($context, new ReportPeriod($day, $day));
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['document']),
             null === $row['number'] ? null : self::text($row['number']),
@@ -150,7 +150,7 @@ final readonly class TakingsReport implements DeclaresReport
     /** @return list<string> the columns of money, the means a payment records, then what the company did not record apart */
     private static function means(): array
     {
-        return [...array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases()), 'overpaid', 'refunded'];
+        return [...\array_map(static fn (PaymentMethod $method): string => $method->value, PaymentMethod::cases()), 'overpaid', 'refunded'];
     }
 
     /** @return array{string, array<string, string>} */

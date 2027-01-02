@@ -40,11 +40,11 @@ final class ExpenseSearchReader
 
         return new ExpenseSearch(
             $text,
-            array_map(ExpenseStatus::from(...), array_values(array_diff($statuses, [self::LATE]))),
+            \array_map(ExpenseStatus::from(...), array_values(array_diff($statuses, [self::LATE]))),
             $filters->uuids('vendorId'),
             $filters->uuids('categoryId'),
             $order,
-            array_map(PaymentMethod::from(...), $filters->choices('paymentMethod', array_column(PaymentMethod::cases(), 'value'))),
+            \array_map(PaymentMethod::from(...), $filters->choices('paymentMethod', array_column(PaymentMethod::cases(), 'value'))),
             [] === $withheld ? null : 'yes' === $withheld[0],
             $date->isOpen() ? null : $date,
             $amountGross->isOpen() ? null : $amountGross,

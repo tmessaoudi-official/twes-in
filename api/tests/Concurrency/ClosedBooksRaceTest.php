@@ -71,7 +71,7 @@ final class ClosedBooksRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(WriteWhileTheBooksClose::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'day' => $day, 'write' => $write, 'midnight' => $midnight, ...$written]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertSame($before, $this->books(), 'the closed books hold what they held: '.$said);
         // A receipt's cost and an erasure's undo say it in their own words, no day being chosen there.

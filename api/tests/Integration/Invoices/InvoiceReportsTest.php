@@ -196,7 +196,7 @@ final class InvoiceReportsTest extends KernelTestCase
             ['Pharmacie Ennasr', null, '850.050', null, null, null, '850.050', 1],
             ['Garage Ben Arous', null, null, '300.000', null, null, '300.000', 1],
             ['Sousse Print', '300.000', null, null, null, null, '300.000', 1],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame(['3531.050', $this->summary()->outstanding], [$result->totals['total'], '3531.050']);
         // The invoices list's own address, which lists what makes up the customer's total.
         $nabeul = $this->customers['Nabeul Bois']->getId()->toRfc4122();
@@ -232,7 +232,7 @@ final class InvoiceReportsTest extends KernelTestCase
             'Client 0' => 'not_due', 'Client 1' => 'late_1', 'Client 2' => 'late_2', 'Client 3' => 'late_2',
             'Client 4' => 'late_3', 'Client 5' => 'late_3', 'Client 6' => 'late_last',
         ], $brackets);
-        self::assertSame([[], ['from' => 1, 'to' => 30], ['from' => 31, 'to' => 60], ['from' => 61, 'to' => 90], ['after' => 90]], array_map(static fn ($column): array => $column->params, \array_slice($result->columns, 1, 5)));
+        self::assertSame([[], ['from' => 1, 'to' => 30], ['from' => 31, 'to' => 60], ['from' => 61, 'to' => 90], ['after' => 90]], \array_map(static fn ($column): array => $column->params, \array_slice($result->columns, 1, 5)));
     }
 
     public function testTheBracketsAreTheCompanysOwnDaysReadInOrderAndTwoEqualBoundsMakeOne(): void
@@ -251,8 +251,8 @@ final class InvoiceReportsTest extends KernelTestCase
 
         $result = $this->report(AgedBalanceReport::class);
 
-        self::assertSame(['customer', 'not_due', 'late_1', 'late_2', 'late_last', 'total', 'invoices'], array_map(static fn ($column): string => $column->key, $result->columns));
-        self::assertSame([['from' => 1, 'to' => 15], ['from' => 16, 'to' => 45], ['after' => 45]], array_map(static fn ($column): array => $column->params, \array_slice($result->columns, 2, 3)));
+        self::assertSame(['customer', 'not_due', 'late_1', 'late_2', 'late_last', 'total', 'invoices'], \array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame([['from' => 1, 'to' => 15], ['from' => 16, 'to' => 45], ['after' => 45]], \array_map(static fn ($column): array => $column->params, \array_slice($result->columns, 2, 3)));
         $brackets = [];
         foreach ($result->rows as $line) {
             $cells = array_filter(\array_slice($line['row']->cells, 1, 4, true), static fn (mixed $cell): bool => null !== $cell);
@@ -285,7 +285,7 @@ final class InvoiceReportsTest extends KernelTestCase
             ['Transports Sahel', '-119.000', 1, null],
             ['Hôtel Dar Zarrouk', null, null, '1000.000'],
             ['Pharmacie Ennasr', null, null, '850.050'],
-        ], array_map(static fn (array $line): array => [$line['row']->cells['customer'], $line['row']->cells['net'], $line['row']->cells['documents'], $line['previous']['net'] ?? null], $result->rows));
+        ], \array_map(static fn (array $line): array => [$line['row']->cells['customer'], $line['row']->cells['net'], $line['row']->cells['documents'], $line['previous']['net'] ?? null], $result->rows));
         $summary = $this->summary();
         self::assertSame([$summary->invoicedMonth, $summary->invoicedLastMonth], [$result->totals['net'], $result->previousTotals['net'] ?? null]);
         $nabeul = $this->customers['Nabeul Bois']->getId()->toRfc4122();
@@ -310,19 +310,19 @@ final class InvoiceReportsTest extends KernelTestCase
 
         $result = $this->report(SalesByProductReport::class, '2026-09-01', '2026-09-21');
 
-        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net', 'costed_net', 'cost', 'margin'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net', 'costed_net', 'cost', 'margin'], \array_map(static fn ($column): string => $column->key, $result->columns));
         self::assertSame([
             ['Perceuse', 'PER-08', 'C62', '3.000', '1050.000', '1050.000', '600.000', '450.000'],
             ['Vis', 'VIS-04', 'C62', '10.000', '300.000', null, null, null],
             [null, null, null, null, '100.000', null, null, null],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame('none', $result->rows[2]['row']->key);
         self::assertSame(['1450.000', $this->summary()->invoicedMonth], [$result->totals['net'], '1450.000']);
         self::assertSame([['FAC-1', '600.000'], ['FAC-2', '450.000']], $this->documents(SalesByProductReport::class, '2026-09-01', '2026-09-21', $result->rows[0]['row']->key));
         self::assertSame([['FAC-1', '100.000']], $this->documents(SalesByProductReport::class, '2026-09-01', '2026-09-21', 'none'));
 
         $withoutCosts = $this->report(SalesByProductReport::class, '2026-09-01', '2026-09-21', may: false);
-        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net'], array_map(static fn ($column): string => $column->key, $withoutCosts->columns));
+        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net'], \array_map(static fn ($column): string => $column->key, $withoutCosts->columns));
         self::assertArrayNotHasKey('cost', $withoutCosts->rows[0]['row']->cells);
         self::assertArrayNotHasKey('margin', $withoutCosts->totals);
     }
@@ -345,7 +345,7 @@ final class InvoiceReportsTest extends KernelTestCase
             self::assertSame([
                 ['1800.000', '1800.000', '1200.000', '600.000'],
                 ['-1170.000', null, null, null],
-            ], array_map(static fn (array $line): array => array_map(static fn (string $column): int|string|null => $line['row']->cells[$column], ['net', 'costed_net', 'cost', 'margin']), $result->rows), $report);
+            ], \array_map(static fn (array $line): array => \array_map(static fn (string $column): int|string|null => $line['row']->cells[$column], ['net', 'costed_net', 'cost', 'margin']), $result->rows), $report);
             self::assertSame('630.000', $result->totals['net']);
         }
         $summary = $this->summary();
@@ -369,20 +369,20 @@ final class InvoiceReportsTest extends KernelTestCase
 
         $result = $this->report(SalesByFamilyReport::class, '2026-09-01', '2026-09-21');
 
-        self::assertSame(['family', 'net', 'costed_net', 'cost', 'margin'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['family', 'net', 'costed_net', 'cost', 'margin'], \array_map(static fn ($column): string => $column->key, $result->columns));
         // The credit note copies its invoice's lines, so it takes the drill back from its own family; the screws, which have
         // no family, sit with the line naming no product.
         self::assertSame([
             ['Outillage › Perceuses', '600.000', '600.000', '400.000', '200.000'],
             ['Outillage', '150.000', null, null, null],
             [null, '400.000', null, null, null],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame($drills->getId()->toRfc4122(), $result->rows[0]['row']->key);
         self::assertSame('none', $result->rows[2]['row']->key);
         self::assertSame(['1150.000', $this->summary()->invoicedMonth], [$result->totals['net'], '1150.000']);
         self::assertSame([['FAC-1', '600.000'], ['FAC-2', '300.000'], ['AV-1', '-300.000']], $this->documents(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', $result->rows[0]['row']->key));
         self::assertSame([], $this->documents(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', 'not-a-family'));
-        self::assertSame(['family', 'net'], array_map(static fn ($column): string => $column->key, $this->report(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', may: false)->columns));
+        self::assertSame(['family', 'net'], \array_map(static fn ($column): string => $column->key, $this->report(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', may: false)->columns));
     }
 
     public function testTheNetBeforeEachDocumentsDiscountIsAColumnOfEverySalesReportOnlyWhenAsked(): void
@@ -396,15 +396,15 @@ final class InvoiceReportsTest extends KernelTestCase
 
         $shown = ['netBeforeDiscount' => 'shown'];
         foreach ([SalesByCustomerReport::class, SalesByProductReport::class, SalesByFamilyReport::class] as $report) {
-            self::assertSame([['netBeforeDiscount', ['hidden', 'shown']]], array_values(array_filter(array_map(static fn ($option): array => [$option->name, $option->choices], $this->declared($report)->options()), static fn (array $option): bool => 'netBeforeDiscount' === $option[0])), $report);
+            self::assertSame([['netBeforeDiscount', ['hidden', 'shown']]], array_values(array_filter(\array_map(static fn ($option): array => [$option->name, $option->choices], $this->declared($report)->options()), static fn (array $option): bool => 'netBeforeDiscount' === $option[0])), $report);
             $hidden = $this->report($report, '2026-09-01', '2026-09-21', may: false);
-            self::assertNotContains('net_before_discount', array_map(static fn ($column): string => $column->key, $hidden->columns), $report);
+            self::assertNotContains('net_before_discount', \array_map(static fn ($column): string => $column->key, $hidden->columns), $report);
             $result = $this->report($report, '2026-09-01', '2026-09-21', may: false, options: $shown);
-            $keys = array_map(static fn ($column): string => $column->key, $result->columns);
+            $keys = \array_map(static fn ($column): string => $column->key, $result->columns);
             $before = array_search('net_before_discount', $keys, true);
             self::assertIsInt($before, $report);
             self::assertSame('net', $keys[$before + 1] ?? null, $report.': just before the net');
-            self::assertSame([['400.000', '350.000']], array_map(static fn (array $line): array => [$line['row']->cells['net_before_discount'], $line['row']->cells['net']], $result->rows), $report);
+            self::assertSame([['400.000', '350.000']], \array_map(static fn (array $line): array => [$line['row']->cells['net_before_discount'], $line['row']->cells['net']], $result->rows), $report);
             self::assertSame(['400.000', '350.000'], [$result->totals['net_before_discount'], $result->totals['net']], $report);
         }
         // The net itself is what the home counts, whichever the person chose.
@@ -423,7 +423,7 @@ final class InvoiceReportsTest extends KernelTestCase
 
         foreach ([SalesByProductReport::class, SalesByFamilyReport::class] as $report) {
             $result = $this->report($report, '2026-09-01', '2026-09-21', may: false, options: ['netBeforeDiscount' => 'shown']);
-            self::assertSame([['500.00', '450.00']], array_map(static fn (array $line): array => [$line['row']->cells['net_before_discount'], $line['row']->cells['net']], $result->rows), $report);
+            self::assertSame([['500.00', '450.00']], \array_map(static fn (array $line): array => [$line['row']->cells['net_before_discount'], $line['row']->cells['net']], $result->rows), $report);
             self::assertSame(['500.00', '450.00'], [$result->totals['net_before_discount'], $result->totals['net']], $report);
         }
     }
@@ -439,18 +439,18 @@ final class InvoiceReportsTest extends KernelTestCase
         static::getContainer()->get(Connection::class)->executeStatement('UPDATE product SET merged_into_id = :kept WHERE id = :merged', ['kept' => $kept->getId()->toRfc4122(), 'merged' => $merged->getId()->toRfc4122()]);
         $this->em()->clear();
 
-        self::assertSame([['mergedProducts', ['kept', 'apart']]], array_values(array_filter(array_map(static fn ($option): array => [$option->name, $option->choices], $this->declared(SalesByProductReport::class)->options()), static fn (array $option): bool => 'mergedProducts' === $option[0])));
+        self::assertSame([['mergedProducts', ['kept', 'apart']]], array_values(array_filter(\array_map(static fn ($option): array => [$option->name, $option->choices], $this->declared(SalesByProductReport::class)->options()), static fn (array $option): bool => 'mergedProducts' === $option[0])));
         $under = $this->report(SalesByProductReport::class, '2026-09-01', '2026-09-21', may: false);
-        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net'], array_map(static fn ($column): string => $column->key, $under->columns));
-        self::assertSame([['Vis 6', 'VIS-6', 'C62', '15.000', '150.000']], array_map(static fn (array $line): array => array_values($line['row']->cells), $under->rows));
+        self::assertSame(['product', 'reference', 'unit', 'quantity', 'net'], \array_map(static fn ($column): string => $column->key, $under->columns));
+        self::assertSame([['Vis 6', 'VIS-6', 'C62', '15.000', '150.000']], \array_map(static fn (array $line): array => array_values($line['row']->cells), $under->rows));
 
         $apart = ['mergedProducts' => 'apart'];
         $own = $this->report(SalesByProductReport::class, '2026-09-01', '2026-09-21', may: false, options: $apart);
-        self::assertSame(['product', 'reference', 'merged_into', 'unit', 'quantity', 'net'], array_map(static fn ($column): string => $column->key, $own->columns));
+        self::assertSame(['product', 'reference', 'merged_into', 'unit', 'quantity', 'net'], \array_map(static fn ($column): string => $column->key, $own->columns));
         self::assertSame([
             ['Vis 6', 'VIS-6', null, 'C62', '10.000', '100.000'],
             ['Vis 6 bis', 'VIS-6B', 'Vis 6', 'C62', '5.000', '50.000'],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $own->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $own->rows));
         // The row's documents are its own product's lines alone, as the row counts them.
         self::assertSame([['FAC-1', '50.000']], $this->documents(SalesByProductReport::class, '2026-09-01', '2026-09-21', $own->rows[1]['row']->key, options: $apart));
         self::assertSame([['FAC-1', '150.000']], $this->documents(SalesByProductReport::class, '2026-09-01', '2026-09-21', $under->rows[0]['row']->key));
@@ -479,7 +479,7 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertSame([
             ['Nabeul Bois', '119.000', 1, '50.000', 1],
             ['Sousse Print', null, 0, '20.000', 1],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame(['119.000', 1, '70.000', 2], [$result->totals['credited'], $result->totals['credit_notes'], $result->totals['discounted'], $result->totals['discounted_invoices']]);
         $nabeul = $result->rows[0]['row']->key;
         self::assertSame([['FAC-1', '50.000'], ['AV-1', '119.000']], $this->documents(CreditNotesAndDiscountsReport::class, '2026-09-01', '2026-09-21', $nabeul));
@@ -498,11 +498,11 @@ final class InvoiceReportsTest extends KernelTestCase
         $result = $this->report(VatByRateReport::class, '2026-09-01', '2026-09-21');
 
         // The rate says it is one, so the screen writes it as the reader reads a percentage and no total adds it up.
-        self::assertSame(['label', 'rate', 'amount', 'amount', 'count'], array_map(static fn (ReportColumn $column): string => $column->kind->value, $result->columns));
+        self::assertSame(['label', 'rate', 'amount', 'amount', 'count'], \array_map(static fn (ReportColumn $column): string => $column->kind->value, $result->columns));
         self::assertArrayNotHasKey('rate', $result->totals);
         // A levy charged beside it is no VAT: FODEC is left out, as on the home.
         $vat = static::getContainer()->get(TaxComponentRepository::class)->ofCodeInCompany('TVA19', $this->company->getId())?->getName();
-        self::assertSame([['TVA19@19.000', $vat, '19.000', '1100.000', '209.000', 3]], array_map(static fn (array $line): array => [$line['row']->key, ...array_values($line['row']->cells)], $result->rows));
+        self::assertSame([['TVA19@19.000', $vat, '19.000', '1100.000', '209.000', 3]], \array_map(static fn (array $line): array => [$line['row']->key, ...array_values($line['row']->cells)], $result->rows));
         self::assertSame([$this->summary()->vatTotal, '209.000'], [$result->totals['vat'], '209.000']);
         self::assertSame([['AV-1', '-19.000'], ['FAC-N', '190.000'], ['FAC-M', '38.000']], $this->documents(VatByRateReport::class, '2026-09-01', '2026-09-21', 'TVA19@19.000'));
         self::assertSame([], $this->documents(VatByRateReport::class, '2026-09-01', '2026-09-21', 'TVA19@19.000\' OR 1=1'));
@@ -523,7 +523,7 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertSame([
             ['Nabeul Bois', '1000.000', '10.000', 1],
             ['Transports Sahel', '-200.000', '-2.000', 1],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows));
         self::assertSame([$this->summary()->withheldMonth, '8.000'], [$result->totals['withheld'], '8.000']);
         $sahel = $this->customers['Transports Sahel']->getId()->toRfc4122();
         self::assertSame([['AV-W', '-2.000']], $this->documents(WithholdingSufferedReport::class, '2026-09-01', '2026-09-21', $sahel));
@@ -556,7 +556,7 @@ final class InvoiceReportsTest extends KernelTestCase
         }
         self::assertSame($inOrder, array_column($this->documents(AgedBalanceReport::class, null, null, $customer->toRfc4122()), 0));
         $journal = static::getContainer()->get(InvoiceSalesDocuments::class)->issuedIn($company, new JournalPeriod(new \DateTimeImmutable('2026-09-01'), new \DateTimeImmutable('2026-09-21')));
-        self::assertSame($inOrder, array_map(static fn (SalesDocument $document): string => $document->number, [...$journal]), 'the sales journal');
+        self::assertSame($inOrder, \array_map(static fn (SalesDocument $document): string => $document->number, [...$journal]), 'the sales journal');
         $today = new \DateTimeImmutable('2026-09-21');
         self::assertSame($inOrder, array_column(static::getContainer()->get(InvoiceSummarySource::class)->firstDueBy($company->getId(), $today, 4), 'number'), 'the home');
         self::assertSame($inOrder, array_column(static::getContainer()->get(InvoiceRepository::class)->overdueRows($company->getId(), $today), 'number'), 'the overdue invoices');
@@ -597,7 +597,7 @@ final class InvoiceReportsTest extends KernelTestCase
     {
         $period = new ReportPeriod(new \DateTimeImmutable($from ?? '2026-09-21'), new \DateTimeImmutable($to ?? '2026-09-21'));
 
-        return array_map(static fn (ReportDocument $document): array => [$document->number, $document->amount], $this->declared($report)->documents($this->context($establishment, true, $options), $period, $row, self::shown()));
+        return \array_map(static fn (ReportDocument $document): array => [$document->number, $document->amount], $this->declared($report)->documents($this->context($establishment, true, $options), $period, $row, self::shown()));
     }
 
     /**
@@ -609,7 +609,7 @@ final class InvoiceReportsTest extends KernelTestCase
      */
     private function families(array $options): array
     {
-        return array_map(static fn (array $line): array => [$line['row']->cells['family'], $line['row']->cells['net']], $this->report(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', may: false, options: $options)->rows);
+        return \array_map(static fn (array $line): array => [$line['row']->cells['family'], $line['row']->cells['net']], $this->report(SalesByFamilyReport::class, '2026-09-01', '2026-09-21', may: false, options: $options)->rows);
     }
 
     /** @param array<string, string> $options */
@@ -667,7 +667,7 @@ final class InvoiceReportsTest extends KernelTestCase
     private function sold(string $number, string $day, array $lines, array $nets, string $totalNet, ?Company $company = null): Invoice
     {
         $company ??= $this->company;
-        $details = array_map(fn (array $line): InvoiceLineDetails => new InvoiceLineDetails($line[0], 'Article', $line[1], $line[0]?->getUnit() ?? $this->unit('C62', $company), '1', null, []), $lines);
+        $details = \array_map(fn (array $line): InvoiceLineDetails => new InvoiceLineDetails($line[0], 'Article', $line[1], $line[0]?->getUnit() ?? $this->unit('C62', $company), '1', null, []), $lines);
         $invoice = Invoice::create($company, $this->establishment($company), $this->customer($company, 'Client '.$number), new InvoiceHeader(), $details, [], $this->clock->now());
         $invoice->issue($this->issue($invoice, $number, $day, 30), fn (): InvoiceFigures => $this->figures($nets, $totalNet), $this->clock->now());
         self::inATransaction(static fn () => static::getContainer()->get(InvoiceRepository::class)->save($invoice));
@@ -731,7 +731,7 @@ final class InvoiceReportsTest extends KernelTestCase
         $gross = array_reduce(array_column($rated, 'amount'), $add, $totalNet);
         $due = Decimal::format(Decimal::of($gross)->sub(Decimal::of($withholding)), 3);
 
-        return new InvoiceFigures($sum, $discount, $totalNet, $rated, '0.000', [], $gross, [], $withholding, $due, array_map(static fn (string $net): array => ['net' => $net, 'tax' => '0.000', 'gross' => $net], $nets));
+        return new InvoiceFigures($sum, $discount, $totalNet, $rated, '0.000', [], $gross, [], $withholding, $due, \array_map(static fn (string $net): array => ['net' => $net, 'tax' => '0.000', 'gross' => $net], $nets));
     }
 
     private function customer(Company $company, string $name): Customer
@@ -790,7 +790,7 @@ final class InvoiceReportsTest extends KernelTestCase
     private function line(Company $company, array $taxCodes = []): InvoiceLineDetails
     {
         $components = static::getContainer()->get(TaxComponentRepository::class);
-        $taxes = array_map(static fn (string $code): TaxComponent => $components->ofCodeInCompany($code, $company->getId()) ?? throw new \LogicException($code), $taxCodes);
+        $taxes = \array_map(static fn (string $code): TaxComponent => $components->ofCodeInCompany($code, $company->getId()) ?? throw new \LogicException($code), $taxCodes);
 
         return new InvoiceLineDetails(null, 'Pièce', '1', $this->unit('C62', $company), '1', null, $taxes);
     }

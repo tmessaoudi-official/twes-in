@@ -37,6 +37,6 @@ final class BoundedDebugQueriesTest extends TestCase
         $queries->reset();
         $queries->addQuery('owner', new Query("SELECT 'd'"));
 
-        self::assertSame(['owner' => ["SELECT 'd'"]], array_map(static fn (array $kept): array => array_column($kept, 'sql'), $queries->getData()));
+        self::assertSame(['owner' => ["SELECT 'd'"]], \array_map(static fn (array $kept): array => array_column($kept, 'sql'), $queries->getData()));
     }
 }

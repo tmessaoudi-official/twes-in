@@ -51,11 +51,11 @@ final readonly class PlatformCompanies
     {
         $found = $this->companies->search($search->leavingOut($this->demos->all()), $page);
         $owners = [];
-        foreach ($this->memberships->ownersOfCompanies(array_map(static fn (Company $company): Uuid => $company->getId(), $found->items)) as $membership) {
+        foreach ($this->memberships->ownersOfCompanies(\array_map(static fn (Company $company): Uuid => $company->getId(), $found->items)) as $membership) {
             $owners[$membership->getCompany()->getId()->toRfc4122()][] = $membership->getUser()->getEmail()->value;
         }
 
-        $invited = $this->ownerInvitations(array_map(static fn (Company $company): Uuid => $company->getId(), $found->items));
+        $invited = $this->ownerInvitations(\array_map(static fn (Company $company): Uuid => $company->getId(), $found->items));
 
         return $found->map(fn (Company $company): PlatformCompanyView => $this->viewWith($company, $owners[$company->getId()->toRfc4122()] ?? [], $invited[$company->getId()->toRfc4122()] ?? []));
     }

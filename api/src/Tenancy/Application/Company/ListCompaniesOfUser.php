@@ -33,17 +33,17 @@ final readonly class ListCompaniesOfUser
     public function for(Uuid $userId): array
     {
         $memberships = $this->memberships->ofUser($userId, $this->companiesRead);
-        $member = array_map(static fn (Membership $m): string => $m->getCompany()->getId()->toRfc4122(), $memberships);
+        $member = \array_map(static fn (Membership $m): string => $m->getCompany()->getId()->toRfc4122(), $memberships);
         $grants = array_values(array_filter(
             $this->support->grantsFor($userId, $this->companiesRead),
             static fn (SupportGrant $grant): bool => !\in_array($grant->getCompany()->getId()->toRfc4122(), $member, true),
         ));
         $logos = $this->logos->versionsOf([
-            ...array_map(static fn (Membership $m): Uuid => $m->getCompany()->getId(), $memberships),
-            ...array_map(static fn (SupportGrant $grant): Uuid => $grant->getCompany()->getId(), $grants),
+            ...\array_map(static fn (Membership $m): Uuid => $m->getCompany()->getId(), $memberships),
+            ...\array_map(static fn (SupportGrant $grant): Uuid => $grant->getCompany()->getId(), $grants),
         ]);
 
-        return [...array_map(
+        return [...\array_map(
             static fn (Membership $m) => new CompanySummary(
                 $m->getCompany()->getId()->toRfc4122(),
                 $m->getCompany()->getName(),
@@ -53,7 +53,7 @@ final readonly class ListCompaniesOfUser
                 $logos[$m->getCompany()->getId()->toRfc4122()] ?? null,
             ),
             $memberships,
-        ), ...array_map(
+        ), ...\array_map(
             static fn (SupportGrant $grant) => new CompanySummary(
                 $grant->getCompany()->getId()->toRfc4122(),
                 $grant->getCompany()->getName(),

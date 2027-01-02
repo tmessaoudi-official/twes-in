@@ -333,7 +333,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
      */
     private function defaultLineTaxIds(Company $company): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(),
             array_filter($this->taxes->ofCompany($company->getId()), static fn (TaxComponent $tax): bool => $tax->isLineDefault()),
         ));
@@ -352,7 +352,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
     {
         $excluded = $this->excluded->of($company, $customer->getTaxRegime());
         if (null === $line->taxComponentIds) {
-            $defaults = array_map(fn (string $id): ?TaxComponent => $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()), $productDefaults ?? $this->defaultLineTaxIds($company));
+            $defaults = \array_map(fn (string $id): ?TaxComponent => $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()), $productDefaults ?? $this->defaultLineTaxIds($company));
 
             return array_values(array_filter($defaults, static fn (?TaxComponent $tax): bool => null !== $tax && $tax->isActive() && !\in_array($tax->getFamily(), $excluded, true)));
         }

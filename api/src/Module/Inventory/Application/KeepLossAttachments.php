@@ -72,7 +72,7 @@ final readonly class KeepLossAttachments implements DeclaresAuditActions
         if ([] === $losses) {
             return [];
         }
-        $counted = $this->attachments->countsOf($company, self::ENTITY_TYPE, array_map(static fn (StockMovement $loss): Uuid => $loss->getId(), $losses));
+        $counted = $this->attachments->countsOf($company, self::ENTITY_TYPE, \array_map(static fn (StockMovement $loss): Uuid => $loss->getId(), $losses));
         $counts = [];
         foreach ($losses as $loss) {
             $counts[$loss->getId()->toRfc4122()] = $counted[$loss->getId()->toRfc4122()] ?? 0;

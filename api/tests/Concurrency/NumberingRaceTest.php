@@ -83,11 +83,11 @@ final class NumberingRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ReviseNumberingSeries::class, 2, [
             'company' => $company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'format' => 'F-{YYYY}-{SEQ:5}',
-            'series' => array_map(static fn (NumberingSeries $series): string => $series->getId()->toRfc4122(), $invoices),
+            'series' => \array_map(static fn (NumberingSeries $series): string => $series->getId()->toRfc4122(), $invoices),
         ]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertStringContainsString('NumberingSeriesOverlap', $outcomes[1]->message, $said);
         $formats = $this->em()->getConnection()->fetchFirstColumn("SELECT format FROM numbering_series WHERE company_id = ? AND document_type = 'invoice'", [$company->getId()->toRfc4122()]);
         self::assertEqualsCanonicalizing(['F-{YYYY}-{SEQ:5}', '{EST}/F-{YYYY}-{SEQ:5}'], $formats, $said);
@@ -114,7 +114,7 @@ final class NumberingRaceTest extends SaleRaceTestCase
             self::assertIsString($outcome->value);
             $numbers[] = $outcome->value;
         }
-        $sequence = array_map(static fn (string $number): int => (int) preg_replace('/^.*\D(\d+)$/', '$1', $number), $numbers);
+        $sequence = \array_map(static fn (string $number): int => (int) preg_replace('/^.*\D(\d+)$/', '$1', $number), $numbers);
         sort($sequence);
         self::assertSame(range(1, self::RACERS), $sequence, 'one through eight, each once: '.implode(', ', $numbers));
         // The racers wrote in processes of their own: this one still holds the drafts as it loaded them.

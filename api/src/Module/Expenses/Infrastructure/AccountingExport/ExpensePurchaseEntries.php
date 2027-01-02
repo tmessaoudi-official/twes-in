@@ -49,7 +49,7 @@ final readonly class ExpensePurchaseEntries implements PurchaseEntries
                     $expense->getVendor()?->getProfile()->name ?? $expense->getPayee() ?? '',
                     $expense->getDescription(),
                     $expense->getCategory()?->getName() ?? '',
-                    array_map(static fn (ExpenseTax $tax): DocumentTax => new DocumentTax($tax->getCode(), $tax->getRate(), $tax->getBase(), $tax->getAmount()), $expense->getTaxes()),
+                    \array_map(static fn (ExpenseTax $tax): DocumentTax => new DocumentTax($tax->getCode(), $tax->getRate(), $tax->getBase(), $tax->getAmount()), $expense->getTaxes()),
                     $expense->getAmountNet(),
                     $expense->getTaxAmount(),
                     $expense->getAmountGross(),

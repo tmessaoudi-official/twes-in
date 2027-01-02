@@ -238,7 +238,7 @@ class DeliveryNote implements CompanyOwned
             $changed[] = 'customerId';
         }
         $changed = [...$changed, ...$header->differencesFrom($this->getHeader())];
-        $linesChanged = array_map(static fn (DeliveryNoteLineDetails $line): array => $line->values(), $lines) !== array_map(static fn (DeliveryNoteLine $line): array => $line->values(), $this->getLines());
+        $linesChanged = \array_map(static fn (DeliveryNoteLineDetails $line): array => $line->values(), $lines) !== \array_map(static fn (DeliveryNoteLine $line): array => $line->values(), $this->getLines());
         if ($linesChanged) {
             $changed[] = 'lines';
         }
@@ -329,7 +329,7 @@ class DeliveryNote implements CompanyOwned
      */
     public function deliveredQuantities(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (DeliveryNoteLine $line): DeliveredQuantity => new DeliveredQuantity($line->getProduct()?->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
             array_filter($this->getLines(), static fn (DeliveryNoteLine $line): bool => null === $line->getSourceInvoiceLineId()),
         ));

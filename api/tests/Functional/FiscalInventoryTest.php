@@ -63,7 +63,7 @@ final class FiscalInventoryTest extends ApiTestCase
             self::assertIsArray($record);
             $records[$this->text($record['code'])] = $record;
         }
-        $codes = array_map(static fn (FiscalRecords $records): string => $records->code, static::getContainer()->get(FiscalInventoryCatalogue::class)->companyRecords());
+        $codes = \array_map(static fn (FiscalRecords $records): string => $records->code, static::getContainer()->get(FiscalInventoryCatalogue::class)->companyRecords());
         self::assertSame($codes, array_keys($records), 'every member of the catalogue is listed for each company, in its order');
 
         // Counted here from what the documents ARE, not from the members' conditions: issued is every state past a draft.

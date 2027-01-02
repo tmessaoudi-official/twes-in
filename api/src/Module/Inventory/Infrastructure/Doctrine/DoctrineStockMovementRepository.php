@@ -347,7 +347,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         // Plain SQL, which the company filter does not reach: only the company's own rows answer.
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
             'SELECT reverses_movement_id AS reversed, id FROM stock_movement WHERE company_id = :company AND reverses_movement_id IN (:ids)',
-            ['company' => $companyId->toRfc4122(), 'ids' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds)],
+            ['company' => $companyId->toRfc4122(), 'ids' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds)],
             ['ids' => ArrayParameterType::STRING],
         );
         $reversals = [];
@@ -397,14 +397,14 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         }
         if ([] !== $search->kinds) {
             $query->andWhere('m.kind IN (:kinds)')
-                ->setParameter('kinds', array_map(static fn (StockMovementKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
+                ->setParameter('kinds', \array_map(static fn (StockMovementKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
         }
         if ([] !== $search->sourceTypes) {
             $query->andWhere('m.sourceType IN (:sourceTypes)')->setParameter('sourceTypes', $search->sourceTypes, ArrayParameterType::STRING);
         }
         if ([] !== $search->reasons) {
             $query->andWhere('m.reason IN (:reasons)')
-                ->setParameter('reasons', array_map(static fn (StockLossReason $each): string => $each->value, $search->reasons), ArrayParameterType::STRING);
+                ->setParameter('reasons', \array_map(static fn (StockLossReason $each): string => $each->value, $search->reasons), ArrayParameterType::STRING);
         }
         if (null !== $search->costToComplete) {
             // A receipt taken back waits for no cost any more, whatever its flag still says.
@@ -448,10 +448,10 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         $rows = $this->soldWithoutStock($this->entityManager->createQueryBuilder()
             ->select('m.id')->from(StockMovement::class, 'm')->join('m.product', 'p')
             ->where('m.company = :company')->setParameter('company', $companyId, 'uuid')
-            ->andWhere('m.id IN (:movements)')->setParameter('movements', self::ids(array_map(static fn (StockMovement $each): Uuid => $each->getId(), array_values($sales))), ArrayParameterType::STRING)
+            ->andWhere('m.id IN (:movements)')->setParameter('movements', self::ids(\array_map(static fn (StockMovement $each): Uuid => $each->getId(), array_values($sales))), ArrayParameterType::STRING)
             // The sums of the page's products only, which are what its rows read.
             ->andWhere(str_replace(self::BELOW_ZERO, 'LEFT_BELOW_ZERO(m.id, :belowZeroCompany, :belowZeroProducts)', self::WITHOUT_STOCK))
-            ->setParameter('belowZeroProducts', array_values(array_unique(array_map(static fn (StockMovement $each): string => $each->getProduct()->getId()->toRfc4122(), $sales))), ArrayParameterType::STRING), $companyId)
+            ->setParameter('belowZeroProducts', array_values(array_unique(\array_map(static fn (StockMovement $each): string => $each->getProduct()->getId()->toRfc4122(), $sales))), ArrayParameterType::STRING), $companyId)
             ->getQuery()->getScalarResult();
 
         $found = [];
@@ -490,7 +490,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
      */
     private static function ids(array $ids): array
     {
-        return array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids);
+        return \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids);
     }
 
     /**
@@ -598,7 +598,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->andWhere('m.product IN (:products)')
             ->groupBy('m.product')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('products', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds), ArrayParameterType::STRING);
+            ->setParameter('products', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds), ArrayParameterType::STRING);
         if (null !== $establishmentId || !$quarantineCounted) {
             $query->join('m.location', 'l');
         }

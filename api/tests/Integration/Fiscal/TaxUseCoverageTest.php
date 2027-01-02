@@ -50,7 +50,7 @@ final class TaxUseCoverageTest extends KernelTestCase
     public function testAColumnNoMemberReadsIsNamed(string $left, string $said): void
     {
         self::bootKernel();
-        $members = array_map(self::member(...), array_values(array_filter(self::MEMBERS, static fn (string $class): bool => $class !== $left)));
+        $members = \array_map(self::member(...), array_values(array_filter(self::MEMBERS, static fn (string $class): bool => $class !== $left)));
 
         self::assertContains($said, TaxUseCoverage::unaccounted($this->connection(), new TaxUseCatalogue($members, static::getContainer()->get(ModuleStates::class))));
     }
@@ -59,7 +59,7 @@ final class TaxUseCoverageTest extends KernelTestCase
     public function testTheMembersAreEveryDeclaration(): void
     {
         self::bootKernel();
-        $keys = array_map(static fn (string $class): string => self::member($class)->key(), self::MEMBERS);
+        $keys = \array_map(static fn (string $class): string => self::member($class)->key(), self::MEMBERS);
         sort($keys);
 
         $declared = array_values(array_unique(array_merge(...array_values(static::getContainer()->get(TaxUseCatalogue::class)->holders()))));
@@ -75,7 +75,7 @@ final class TaxUseCoverageTest extends KernelTestCase
     public function testEveryKindCountedIsWordedInEachLanguageOfTheDialog(): void
     {
         self::bootKernel();
-        $kinds = array_merge(...array_map(static fn (string $class): array => self::member($class)->kinds(), self::MEMBERS));
+        $kinds = array_merge(...\array_map(static fn (string $class): array => self::member($class)->kinds(), self::MEMBERS));
         sort($kinds);
         $texts = glob(\dirname(__DIR__, 4).'/web/public/i18n/change-reach/*.json') ?: [];
         self::assertGreaterThanOrEqual(3, \count($texts));

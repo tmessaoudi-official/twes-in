@@ -95,7 +95,7 @@ final class PurchaseReceiptReceiversTest extends ApiTestCase
 
         $this->getJson($this->path().'?q=chauffeur');
         $rows = $this->jsonList();
-        self::assertSame([[$id, 'Owner, Le chauffeur', null]], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['receivers'] ?? null, \array_key_exists('receiverRule', $row) ? $row['receiverRule'] : 'absent'], $rows), 'a list reads no setting');
+        self::assertSame([[$id, 'Owner, Le chauffeur', null]], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['receivers'] ?? null, \array_key_exists('receiverRule', $row) ? $row['receiverRule'] : 'absent'], $rows), 'a list reads no setting');
     }
 
     public function testTheCompanysSettingRefusesANameWhereItIsOffAndNobodyWhereItIsRequired(): void
@@ -205,14 +205,14 @@ final class PurchaseReceiptReceiversTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(
             [[null, true], [['name' => 'Le chauffeur', 'memberId' => null], false]],
-            array_map(static fn (array $receipt): array => [$receipt['receivedBy'], $receipt['receivedByDeletedAccount']], $this->receipts($this->json())),
+            \array_map(static fn (array $receipt): array => [$receipt['receivedBy'], $receipt['receivedByDeletedAccount']], $this->receipts($this->json())),
         );
         self::assertSame('Le chauffeur', $this->json()['receivers']);
         $connection = $this->em()->getConnection();
         self::assertSame([null, $buyer], array_values($connection->fetchAssociative('SELECT received_by_name, received_by_member_id::text FROM goods_receipt WHERE id = ?', [$kept]) ?: []), 'the account stays beside the name forgotten');
         $corrections = json_decode(Rows::text($connection->fetchOne('SELECT receiver_corrections FROM goods_receipt WHERE id = ?', [$corrected])), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($corrections);
-        self::assertSame([[null, $buyer]], array_map(static fn (mixed $correction): array => \is_array($correction) ? [$correction['previous'] ?? null, $correction['previousContactId'] ?? null] : [], $corrections), 'the name a correction replaced goes, its account stays');
+        self::assertSame([[null, $buyer]], \array_map(static fn (mixed $correction): array => \is_array($correction) ? [$correction['previous'] ?? null, $correction['previousContactId'] ?? null] : [], $corrections), 'the name a correction replaced goes, its account stays');
         self::assertEquals(0, $connection->fetchOne("SELECT count(*) FROM goods_receipt WHERE received_by_name = 'Buyer' OR receiver_corrections::text LIKE '%Buyer%'"));
         $this->getJson($this->path().'?q=buyer');
         self::assertSame([], $this->jsonList(), 'the list no longer finds the account by its name');
@@ -319,7 +319,7 @@ final class PurchaseReceiptReceiversTest extends ApiTestCase
     /** @return list<mixed> each correction's changes, decoded */
     private function corrections(): array
     {
-        return array_map(static fn (mixed $changes): mixed => \is_string($changes) ? json_decode($changes, true) : $changes, $this->em()->getConnection()->fetchFirstColumn("SELECT changes FROM audit_log WHERE action = 'purchase_order.receiver_corrected' ORDER BY at"));
+        return \array_map(static fn (mixed $changes): mixed => \is_string($changes) ? json_decode($changes, true) : $changes, $this->em()->getConnection()->fetchFirstColumn("SELECT changes FROM audit_log WHERE action = 'purchase_order.receiver_corrected' ORDER BY at"));
     }
 
     /**

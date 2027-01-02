@@ -55,13 +55,13 @@ final readonly class CompanyProfile
      */
     public function withIdentifiers(array $identifiers): self
     {
-        return clone ($this, ['identifiers' => RegistrationNumbers::kept($identifiers)]);
+        return clone($this, ['identifiers' => RegistrationNumbers::kept($identifiers)]);
     }
 
     /** The same profile carrying this phone, as the numbering plans keep it (E.164, or a value kept before them). */
     public function withPhone(?string $phone): self
     {
-        return clone ($this, ['phone' => self::text($phone)]);
+        return clone($this, ['phone' => self::text($phone)]);
     }
 
     /** @param array<string, string|null> $identifiers */

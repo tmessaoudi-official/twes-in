@@ -326,7 +326,7 @@ final class EstablishmentRemovalTest extends ApiTestCase
         $uses = $records[0]['uses'] ?? null;
         self::assertIsArray($uses);
 
-        return array_map(static fn (mixed $use): array => \is_array($use) ? [$use['table'] ?? null, $use['column'] ?? null, $use['count'] ?? null] : [null, null, null], array_values($uses));
+        return \array_map(static fn (mixed $use): array => \is_array($use) ? [$use['table'] ?? null, $use['column'] ?? null, $use['count'] ?? null] : [null, null, null], array_values($uses));
     }
 
     private function switchedOff(): void

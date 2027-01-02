@@ -75,7 +75,7 @@ final readonly class PasswordLock
      */
     public function shownUntilOf(array $users, \DateTimeImmutable $now): array
     {
-        $until = $this->addresses->latestHoldingOf(array_map(static fn (User $user): Uuid => $user->getId(), $users), $now);
+        $until = $this->addresses->latestHoldingOf(\array_map(static fn (User $user): Uuid => $user->getId(), $users), $now);
         foreach ($users as $user) {
             if ($user->isLockedAt($now) && null !== $user->getLockedUntil()) {
                 $until[$user->getId()->toRfc4122()] = $user->getLockedUntil();

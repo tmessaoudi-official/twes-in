@@ -46,14 +46,14 @@ final class DocumentWatermarkTest extends TestCase
     public function testNoIntensityPrintsItFainterThanEightPerCent(): void
     {
         self::assertSame(['discreet' => 10, 'normal' => 14, 'marked' => 22], array_combine(
-            array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()),
-            array_map(static fn (WatermarkIntensity $each): int => $each->percent(), WatermarkIntensity::cases()),
+            \array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()),
+            \array_map(static fn (WatermarkIntensity $each): int => $each->percent(), WatermarkIntensity::cases()),
         ));
         foreach (WatermarkIntensity::cases() as $intensity) {
             self::assertGreaterThanOrEqual(WatermarkIntensity::FLOOR_PERCENT, $intensity->percent(), $intensity->value);
         }
         self::assertSame(8, WatermarkIntensity::FLOOR_PERCENT);
-        self::assertSame(['.10', '.14', '.22'], array_map(static fn (WatermarkIntensity $each): string => new DocumentWatermark($each)->opacity(), WatermarkIntensity::cases()));
+        self::assertSame(['.10', '.14', '.22'], \array_map(static fn (WatermarkIntensity $each): string => new DocumentWatermark($each)->opacity(), WatermarkIntensity::cases()));
     }
 
     public function testItPrintsOnceOrThreeSixOrTwelveTimesAPage(): void
@@ -85,14 +85,14 @@ final class DocumentWatermarkTest extends TestCase
 
     public function testTheWordGrowsSmallerAsItIsRepeated(): void
     {
-        $sizes = array_map(static fn (int $copies): int => new DocumentWatermark(WatermarkIntensity::Normal, $copies)->wordSizePt(), DocumentWatermark::COPIES);
+        $sizes = \array_map(static fn (int $copies): int => new DocumentWatermark(WatermarkIntensity::Normal, $copies)->wordSizePt(), DocumentWatermark::COPIES);
 
         self::assertSame([96, 48, 32, 22], $sizes);
     }
 
     public function testSpreadCopiesFillAGridOfThePage(): void
     {
-        self::assertSame([[1, 1], [1, 3], [2, 3], [3, 4]], array_map(static fn (int $copies): array => new DocumentWatermark(WatermarkIntensity::Normal, $copies, WatermarkSpread::Spread)->grid(), DocumentWatermark::COPIES));
+        self::assertSame([[1, 1], [1, 3], [2, 3], [3, 4]], \array_map(static fn (int $copies): array => new DocumentWatermark(WatermarkIntensity::Normal, $copies, WatermarkSpread::Spread)->grid(), DocumentWatermark::COPIES));
         foreach (DocumentWatermark::COPIES as $copies) {
             [$columns, $rows] = new DocumentWatermark(WatermarkIntensity::Normal, $copies, WatermarkSpread::Spread)->grid();
             self::assertSame($copies, $columns * $rows);
@@ -107,7 +107,7 @@ final class DocumentWatermarkTest extends TestCase
     public function testNoCopyRunsIntoAnotherWhateverTheLanguage(): void
     {
         $words = $this->words();
-        self::assertGreaterThanOrEqual(9, max([0, ...array_map(mb_strlen(...), $words)]), 'the words were read');
+        self::assertGreaterThanOrEqual(9, max([0, ...\array_map(mb_strlen(...), $words)]), 'the words were read');
         // A company's own wording (« Textes ») is measured the same way, however long.
         $words[] = 'DOCUMENT NON CONTRACTUEL';
         $words[] = 'COPIE CONFORME À ORIGINAL';

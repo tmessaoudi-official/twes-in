@@ -145,7 +145,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
                 $this->files->store($company, mb_substr($stem, 0, 240).'.large.webp', 'image/webp', $large, $actorUserId),
                 $picture->width,
                 $picture->height,
-                [] === $gallery ? 0 : max(array_map(static fn (ProductPhoto $one): int => $one->getPosition(), $gallery)) + 1,
+                [] === $gallery ? 0 : max(\array_map(static fn (ProductPhoto $one): int => $one->getPosition(), $gallery)) + 1,
                 null === self::mainOf($gallery),
                 $this->clock->now(),
             );
@@ -186,7 +186,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
             foreach ($this->lockedGallery($company, $productId) as $photo) {
                 $byId[$photo->getId()->toRfc4122()] = $photo;
             }
-            $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $photoIds);
+            $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $photoIds);
             if (\count($wanted) !== \count($byId) || \count(array_unique($wanted)) !== \count($wanted) || [] !== array_diff($wanted, array_keys($byId))) {
                 throw new ProductPhotosChanged();
             }

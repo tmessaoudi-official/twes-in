@@ -35,7 +35,7 @@ final readonly class NotesOfQuotes implements QuoteDeliveryNotes
         if ([] === $quoteOfLine) {
             return [];
         }
-        $lineIds = array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($quoteOfLine));
+        $lineIds = \array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($quoteOfLine));
         $onNotes = $this->notes->quoteLineQuantities($company->getId(), $lineIds);
         $delivered = $this->notes->quoteLineQuantities($company->getId(), $lineIds, deliveredOnly: true);
         $notesOf = [];
@@ -51,7 +51,7 @@ final readonly class NotesOfQuotes implements QuoteDeliveryNotes
             if (!isset($notesOf[$key])) {
                 continue;
             }
-            $own = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids));
+            $own = array_flip(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids));
             $deliveries[$key] = new QuoteDeliveries($notesOf[$key], array_intersect_key($onNotes, $own), array_intersect_key($delivered, $own));
         }
 

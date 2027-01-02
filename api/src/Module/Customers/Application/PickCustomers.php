@@ -34,7 +34,7 @@ final readonly class PickCustomers
      */
     public function matching(Company $company, string $words): array
     {
-        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->pick($company->getId(), $words, $this->shown));
+        return \array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->pick($company->getId(), $words, $this->shown));
     }
 
     /**
@@ -50,7 +50,7 @@ final readonly class PickCustomers
      */
     public function byIds(Company $company, array $ids): array
     {
-        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->ofIdsInCompany($ids, $company->getId()));
+        return \array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->ofIdsInCompany($ids, $company->getId()));
     }
 
     /**
@@ -64,7 +64,7 @@ final readonly class PickCustomers
             'id' => $customer->getId()->toRfc4122(),
             'number' => $customer->getNumber(),
             'name' => $customer->getProfile()->name,
-            'excludedFamilies' => array_map(static fn (TaxFamily $family): string => $family->value, $this->excluded->of($company, $customer->getTaxRegime())),
+            'excludedFamilies' => \array_map(static fn (TaxFamily $family): string => $family->value, $this->excluded->of($company, $customer->getTaxRegime())),
             'defaultDiscountRate' => $customer->getProfile()->defaultDiscountRate,
             'defaultTaxComponentIds' => $customer->getDefaultTaxComponentIds(),
             'deliveryAddress' => self::deliveryAddress($customer),

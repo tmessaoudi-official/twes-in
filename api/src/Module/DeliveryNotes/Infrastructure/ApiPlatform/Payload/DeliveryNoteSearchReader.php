@@ -35,7 +35,7 @@ final class DeliveryNoteSearchReader
 
         return new DeliveryNoteSearch(
             $text,
-            array_map(DeliveryNoteStatus::from(...), $filters->choices('status', array_column(DeliveryNoteStatus::cases(), 'value'))),
+            \array_map(DeliveryNoteStatus::from(...), $filters->choices('status', array_column(DeliveryNoteStatus::cases(), 'value'))),
             $filters->uuids('customerId'),
             $order,
             $issueDate->isOpen() ? null : $issueDate,

@@ -61,7 +61,7 @@ final readonly class DoctrineAttachmentRepository implements AttachmentRepositor
 
     public function countsOfEntities(Uuid $companyId, string $entityType, array $entityIds): array
     {
-        $counts = array_fill_keys(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $entityIds), 0);
+        $counts = array_fill_keys(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $entityIds), 0);
         if ([] === $counts) {
             return [];
         }
@@ -92,7 +92,7 @@ final readonly class DoctrineAttachmentRepository implements AttachmentRepositor
             ->where('a.entityType = :type')->andWhere('a.entityId IN (:ids)')->andWhere('a.removedAt IS NULL')
             ->orderBy('a.createdAt', \SortDirection::Descending)->addOrderBy('a.id', \SortDirection::Descending)
             ->setParameter('type', $entityType)
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $entityIds), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $entityIds), ArrayParameterType::STRING)
             ->getQuery()->getResult();
         $files = [];
         foreach ($rows as $row) {

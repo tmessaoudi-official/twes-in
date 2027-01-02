@@ -184,7 +184,7 @@ final class SupportAccessTest extends TestCase
         $resting->setActive(false, new \DateTimeImmutable());
         $this->users->save($resting);
 
-        self::assertSame([$able->getId()->toRfc4122()], array_map(static fn (User $operator): string => $operator->getId()->toRfc4122(), $this->access()->operatorsFor($this->company->getId())));
+        self::assertSame([$able->getId()->toRfc4122()], \array_map(static fn (User $operator): string => $operator->getId()->toRfc4122(), $this->access()->operatorsFor($this->company->getId())));
     }
 
     private function user(string $email, bool $operator, bool $secondFactor): User

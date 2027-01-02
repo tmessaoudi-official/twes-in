@@ -32,8 +32,8 @@ final class SyncCustomerTaxRegimesTest extends TestCase
     {
         self::assertSame(['customer tax regimes of FR', 'customer tax regimes of TN'], $this->sync->handle());
 
-        self::assertSame(['standard', 'exempt', 'suspended', 'export'], array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $this->regimes->ofPreset('TN')));
-        self::assertSame(['standard', 'exempt', 'intra_eu', 'export'], array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $this->regimes->ofPreset('FR')));
+        self::assertSame(['standard', 'exempt', 'suspended', 'export'], \array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $this->regimes->ofPreset('TN')));
+        self::assertSame(['standard', 'exempt', 'intra_eu', 'export'], \array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $this->regimes->ofPreset('FR')));
         $export = $this->regimes->ofPresetAndCode('TN', 'export');
         self::assertNotNull($export);
         self::assertSame([TaxFamily::Vat], $export->getExcludedFamilies());

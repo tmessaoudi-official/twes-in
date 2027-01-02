@@ -193,7 +193,7 @@ final class ProductCostTest extends ApiTestCase
     /** @return list<string> */
     private function storedCodes(): array
     {
-        return array_map(static fn ($code): string => $code->getCode(), $this->stored()->getBarcodes());
+        return \array_map(static fn ($code): string => $code->getCode(), $this->stored()->getBarcodes());
     }
 
     /**

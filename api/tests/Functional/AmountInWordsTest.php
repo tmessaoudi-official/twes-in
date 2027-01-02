@@ -68,7 +68,7 @@ final class AmountInWordsTest extends ApiTestCase
 
         $this->sendJson('DELETE', $this->settings().'/'.self::KEY.'?level=company', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([[self::KEY, AmountInWordsHasNouns::NO_WORDS]], array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals()), 'the company itself would go back to the declared default');
+        self::assertSame([[self::KEY, AmountInWordsHasNouns::NO_WORDS]], \array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals()), 'the company itself would go back to the declared default');
     }
 
     /** The setting's hint names the currencies by hand, so a currency added to the catalogue is added to it too. */

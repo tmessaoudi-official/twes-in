@@ -61,7 +61,7 @@ final class InvalidFilterListener
         if (!$request->isMethodSafe() || !$request->attributes->get('_api_operation') instanceof CollectionOperationInterface) {
             return null;
         }
-        $asked = array_map(strval(...), array_keys($request->query->all()));
+        $asked = \array_map(\strval(...), array_keys($request->query->all()));
         $answered = new ConstraintViolationList();
         foreach ($refused->getConstraintViolationList() as $violation) {
             $payload = $violation->getConstraint()?->payload;

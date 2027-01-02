@@ -190,7 +190,7 @@ final class SessionEndsSaidTest extends ApiTestCase
     {
         $channel = 'user:'.$user->getId()->toRfc4122();
 
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (array $push): string => $push['channel'],
             array_filter($this->publisher->pushed, static fn (array $push): bool => $channel !== $push['channel'] && 'session' === ($push['data']['kind'] ?? null)),
         ));
@@ -201,7 +201,7 @@ final class SessionEndsSaidTest extends ApiTestCase
     {
         $channel = 'user:'.$user->getId()->toRfc4122();
 
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (array $push): array => $push['data'],
             array_filter($this->publisher->pushed, static fn (array $push): bool => $channel === $push['channel'] && 'session' === ($push['data']['kind'] ?? null)),
         ));
@@ -222,7 +222,7 @@ final class SessionEndsSaidTest extends ApiTestCase
     {
         $ids = $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM user_session WHERE user_id = ? ORDER BY created_at, id', [$user->getId()->toRfc4122()]);
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \LogicException('A session id is a string.'), $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \LogicException('A session id is a string.'), $ids);
     }
 
     /** What Centrifugo knows a session's connections by. */
@@ -234,7 +234,7 @@ final class SessionEndsSaidTest extends ApiTestCase
     /** @return list<string> the account's own subject, for a token issued with no session recorded, then each session's */
     private function everySubjectOf(User $user): array
     {
-        return [$user->getId()->toRfc4122(), ...array_map(fn (string $session): string => $this->subject($user, $session), $this->sessionsOf($user))];
+        return [$user->getId()->toRfc4122(), ...\array_map(fn (string $session): string => $this->subject($user, $session), $this->sessionsOf($user))];
     }
 
     private function accountPath(User $user, string $action): string

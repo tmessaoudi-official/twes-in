@@ -156,7 +156,7 @@ final class PricingVectorsTest extends TestCase
                 discountAmount: self::nullableString($line, 'discount_amount'),
             );
         }
-        $charges = array_map(
+        $charges = \array_map(
             static fn (array $charge) => TaxInput::fixed(self::string($charge, 'label'), self::string($charge, 'amount')),
             self::objects($case, 'fixed_charges'),
         );
@@ -194,13 +194,13 @@ final class PricingVectorsTest extends TestCase
             self::assertSame(self::string($case, 'net_after_document_discount'), $totals->netAfterDocumentDiscount, 'net_after_document_discount');
         }
         if (\array_key_exists('document_discount_by_line', $case)) {
-            self::assertSame(self::list($case, 'document_discount_by_line'), array_map(static fn ($line) => $line->documentDiscount, $totals->lines), 'document_discount_by_line');
+            self::assertSame(self::list($case, 'document_discount_by_line'), \array_map(static fn ($line) => $line->documentDiscount, $totals->lines), 'document_discount_by_line');
         }
         if (\array_key_exists('vat_by_line', $case)) {
             // Each of these lines carries one rate, so its tax column is that one amount; the order is the lines'.
             self::assertSame(
                 self::list($case, 'vat_by_line'),
-                array_map(static fn ($line) => implode('+', array_map(static fn (LineTax $tax) => $tax->amount, $line->taxes)), $totals->lines),
+                \array_map(static fn ($line) => implode('+', \array_map(static fn (LineTax $tax) => $tax->amount, $line->taxes)), $totals->lines),
                 'vat_by_line',
             );
         }
@@ -236,7 +236,7 @@ final class PricingVectorsTest extends TestCase
         self::assertSame(self::string($expected, 'amount_due'), $totals->amountDue, 'amount_due');
         self::assertSame(
             self::rows($expected, 'tax_breakdown', ['code', 'base', 'amount']),
-            array_map(static fn (TaxTotal $tax) => [$tax->code, $tax->base, $tax->amount], $totals->taxes),
+            \array_map(static fn (TaxTotal $tax) => [$tax->code, $tax->base, $tax->amount], $totals->taxes),
             'tax_breakdown',
         );
         $lineTaxes = [];
@@ -245,21 +245,21 @@ final class PricingVectorsTest extends TestCase
         }
         self::assertSame(
             $lineTaxes,
-            array_map(static fn ($line) => array_map(static fn (LineTax $tax) => [$tax->code, $tax->base, $tax->amount], $line->taxes), $totals->lines),
+            \array_map(static fn ($line) => \array_map(static fn (LineTax $tax) => [$tax->code, $tax->base, $tax->amount], $line->taxes), $totals->lines),
             'line_taxes',
         );
         self::assertSame(
             self::rows($expected, 'fixed_charges', ['code', 'amount']),
-            array_map(static fn ($charge) => [$charge->code, $charge->amount], $totals->fixedCharges),
+            \array_map(static fn ($charge) => [$charge->code, $charge->amount], $totals->fixedCharges),
             'fixed_charges',
         );
         self::assertSame(
             self::rows($expected, 'withholding', ['code', 'base', 'amount']),
-            array_map(static fn (TaxTotal $tax) => [$tax->code, $tax->base, $tax->amount], $totals->withholdings),
+            \array_map(static fn (TaxTotal $tax) => [$tax->code, $tax->base, $tax->amount], $totals->withholdings),
             'withholding',
         );
         if (\array_key_exists('document_discount_by_line', $expected)) {
-            self::assertSame(self::list($expected, 'document_discount_by_line'), array_map(static fn ($line) => $line->documentDiscount, $totals->lines), 'document_discount_by_line');
+            self::assertSame(self::list($expected, 'document_discount_by_line'), \array_map(static fn ($line) => $line->documentDiscount, $totals->lines), 'document_discount_by_line');
             self::assertSame(self::string($expected, 'net_after_document_discount'), $totals->netAfterDocumentDiscount, 'net_after_document_discount');
         }
     }
@@ -301,8 +301,8 @@ final class PricingVectorsTest extends TestCase
      */
     private static function rows(array $node, string $key, array $fields): array
     {
-        return array_map(
-            static fn (array $row) => array_map(static fn (string $field) => self::string($row, $field), $fields),
+        return \array_map(
+            static fn (array $row) => \array_map(static fn (string $field) => self::string($row, $field), $fields),
             self::objects($node, $key),
         );
     }
@@ -314,7 +314,7 @@ final class PricingVectorsTest extends TestCase
      */
     private static function objects(array $node, string $key): array
     {
-        return array_map(static function (mixed $item) use ($key): array {
+        return \array_map(static function (mixed $item) use ($key): array {
             self::assertIsArray($item, "$key holds objects");
 
             return self::keyed($item);

@@ -144,7 +144,7 @@ final class PlatformCompanyResource
         $resource->createdAt = $view->createdAt;
         $resource->opened = $view->opened;
         $resource->owners = $view->owners;
-        $resource->ownerInvitations = array_map(static fn (PlatformOwnerInvitationView $invitation): array => ['id' => $invitation->id, 'email' => $invitation->email, 'expiresAt' => $invitation->expiresAt, 'expired' => $invitation->expired, 'mailFailed' => $invitation->mailFailed], $view->ownerInvitations);
+        $resource->ownerInvitations = \array_map(static fn (PlatformOwnerInvitationView $invitation): array => ['id' => $invitation->id, 'email' => $invitation->email, 'expiresAt' => $invitation->expiresAt, 'expired' => $invitation->expired, 'mailFailed' => $invitation->mailFailed], $view->ownerInvitations);
         $resource->subscription = null === $standing ? null : SubscriptionSummary::of($standing);
 
         return $resource;

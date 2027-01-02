@@ -77,7 +77,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
     {
         $counts = $this->memberships->countByRole($company->getId());
 
-        return array_map(
+        return \array_map(
             fn (Role $role): RoleView => new RoleView(
                 $role->getId()->toRfc4122(),
                 $role->getName(),

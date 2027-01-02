@@ -46,6 +46,6 @@ final class InMemoryCompanyProofs implements CompanyProofs
 
     public function companies(): array
     {
-        return array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($this->proofs));
+        return \array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_keys($this->proofs));
     }
 }

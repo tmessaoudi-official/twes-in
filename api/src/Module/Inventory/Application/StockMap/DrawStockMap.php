@@ -71,7 +71,7 @@ final readonly class DrawStockMap
     {
         $drawnOn = $this->byArea($company);
 
-        return array_map(
+        return \array_map(
             static fn (VenueArea $area): array => [$area, $drawnOn[$area->getId()->toRfc4122()] ?? []],
             $this->venue->areas($company),
         );

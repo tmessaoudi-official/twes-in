@@ -174,7 +174,7 @@ class RecordRemoval implements CompanyOwned
     /** @return list<Uuid> */
     public function recordIds(): array
     {
-        return array_map(static fn (array $item): Uuid => Uuid::fromString($item['id']), $this->items);
+        return \array_map(static fn (array $item): Uuid => Uuid::fromString($item['id']), $this->items);
     }
 
     public function getRemovedBy(): ?Uuid

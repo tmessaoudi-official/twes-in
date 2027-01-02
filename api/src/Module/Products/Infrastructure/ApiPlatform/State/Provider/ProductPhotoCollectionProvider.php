@@ -31,7 +31,7 @@ final readonly class ProductPhotoCollectionProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
         try {
-            return array_map(ProductPhotoResource::of(...), $this->photos->of($company, CompanyPath::identifier($uriVariables, 'productId')));
+            return \array_map(ProductPhotoResource::of(...), $this->photos->of($company, CompanyPath::identifier($uriVariables, 'productId')));
         } catch (ProductNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

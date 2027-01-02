@@ -75,7 +75,7 @@ final readonly class DoctrineProductRepository implements ProductRepository
             ['company' => $companyId->toRfc4122()],
         );
 
-        return array_map(static fn (array $row): array => ['name' => Rows::text($row['name']), 'products' => Rows::int($row['products'])], $rows);
+        return \array_map(static fn (array $row): array => ['name' => Rows::text($row['name']), 'products' => Rows::int($row['products'])], $rows);
     }
 
     public function ofCompany(Uuid $companyId): array
@@ -94,18 +94,18 @@ final readonly class DoctrineProductRepository implements ProductRepository
         $this->matchWords($query, $companyId, TypedText::trimmed($search->text ?? ''));
         if ([] !== $search->kinds) {
             $query->andWhere('p.kind IN (:kinds)')
-                ->setParameter('kinds', array_map(static fn (ProductKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
+                ->setParameter('kinds', \array_map(static fn (ProductKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
         }
         if (null !== $search->active) {
             $query->andWhere('p.isActive = :active')->setParameter('active', $search->active);
         }
         if ([] !== $search->trackings) {
             $query->andWhere('p.tracking IN (:trackings)')
-                ->setParameter('trackings', array_map(static fn (ProductTracking $each): string => $each->value, $search->trackings), ArrayParameterType::STRING);
+                ->setParameter('trackings', \array_map(static fn (ProductTracking $each): string => $each->value, $search->trackings), ArrayParameterType::STRING);
         }
         if ([] !== $search->categories) {
             $query->andWhere('p.category IN (:categoryIds)')
-                ->setParameter('categoryIds', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->categories), ArrayParameterType::STRING);
+                ->setParameter('categoryIds', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->categories), ArrayParameterType::STRING);
         }
         Intervals::amounts($query, 'p.unitPriceNet', 'price', $search->unitPriceNet);
         if (null !== $search->checkScope && null !== $search->toCheck) {
@@ -140,7 +140,7 @@ final readonly class DoctrineProductRepository implements ProductRepository
         }
         $this->entityManager
             ->createQuery('SELECT p, u, b, v, vv FROM '.Product::class.' p JOIN p.unit u LEFT JOIN p.barcodes b LEFT JOIN p.vendors v LEFT JOIN v.vendor vv WHERE p.id IN (:ids)')
-            ->setParameter('ids', array_map(static fn (Product $product): string => $product->getId()->toRfc4122(), $products), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Product $product): string => $product->getId()->toRfc4122(), $products), ArrayParameterType::STRING)
             ->getResult();
     }
 

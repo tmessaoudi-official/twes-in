@@ -215,7 +215,7 @@ class InvoiceLine implements CompanyOwned
             $this->unit->getId()->toRfc4122(),
             $this->unitPriceNet,
             $this->discountRate,
-            array_map(static fn (InvoiceLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
+            \array_map(static fn (InvoiceLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
             $this->sourceDeliveryNoteLineId?->toRfc4122(),
             $this->lotCode,
             $this->returned,

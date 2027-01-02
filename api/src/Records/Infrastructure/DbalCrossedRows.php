@@ -74,11 +74,11 @@ final readonly class DbalCrossedRows implements CrossedRows
      */
     private function merges(Uuid $companyId, array $links): array
     {
-        return array_map(static fn (array $merge): array => [
+        return \array_map(static fn (array $merge): array => [
             'id' => Rows::text($merge['id']),
             'column' => $links[0]->subject === $merge['subject'] ? 0 : 1,
             'kept' => Rows::text($merge['kept']),
-            'merged' => array_map(static fn (mixed $item): string => Rows::text(Rows::row($item)['id'] ?? null), array_values(self::decoded($merge['items']))),
+            'merged' => \array_map(static fn (mixed $item): string => Rows::text(Rows::row($item)['id'] ?? null), array_values(self::decoded($merge['items']))),
         ], $this->connection->fetchAllAssociative(
             'SELECT id::text AS id, subject, kept_id::text AS kept, items::text AS items FROM record_removal WHERE company_id = :company AND kind = :merge AND state = :pending AND subject IN (:one, :other) AND kept_id IS NOT NULL ORDER BY removed_at, id FOR SHARE',
             ['company' => $companyId->toRfc4122(), 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value, 'one' => $links[0]->subject, 'other' => $links[1]->subject],
@@ -98,9 +98,9 @@ final readonly class DbalCrossedRows implements CrossedRows
     private function rows(Uuid $companyId, Uuid $undoneId, array $links, array $merges): array
     {
         $table = $this->connection->quoteSingleIdentifier($links[0]->table);
-        [$one, $other] = array_map(fn (RecordReference $link): string => $this->connection->quoteSingleIdentifier($link->column), $links);
+        [$one, $other] = \array_map(fn (RecordReference $link): string => $this->connection->quoteSingleIdentifier($link->column), $links);
         // The alias names the last record kept, whatever the merges between them.
-        [$oneEnds, $otherEnds] = array_map(fn (RecordReference $link): string => \sprintf('COALESCE((SELECT a.merged_into_id FROM %1$s a WHERE a.company_id = :company AND a.id = CAST(r.snapshot->>\'%2$s\' AS uuid)), CAST(r.snapshot->>\'%2$s\' AS uuid))', $this->connection->quoteSingleIdentifier((string) $link->subject), $link->column), $links);
+        [$oneEnds, $otherEnds] = \array_map(fn (RecordReference $link): string => \sprintf('COALESCE((SELECT a.merged_into_id FROM %1$s a WHERE a.company_id = :company AND a.id = CAST(r.snapshot->>\'%2$s\' AS uuid)), CAST(r.snapshot->>\'%2$s\' AS uuid))', $this->connection->quoteSingleIdentifier((string) $link->subject), $link->column), $links);
         $noted = 'm.removal_id = :undone AND m.company_id = :company AND m.table_name = :table';
         $with = \sprintf("WITH dropped AS (SELECT r.id, r.removal_id, r.snapshot, %1\$s AS one, %2\$s AS other, r.removal_id = :undone OR EXISTS (SELECT 1 FROM record_merge_move m WHERE %3\$s AND m.row_id = CAST(r.snapshot->>'id' AS uuid)) AS touched FROM record_removal_row r WHERE r.company_id = :company AND r.table_name = :table AND r.step = %4\$d AND r.cleared_column IS NULL AND r.removal_id = ANY(CAST(:merges AS uuid[]))), ends AS (SELECT one, other FROM dropped WHERE touched UNION SELECT k.%5\$s, k.%6\$s FROM %7\$s k JOIN record_merge_move m ON m.row_id = k.id WHERE k.company_id = :company AND %3\$s)", $oneEnds, $otherEnds, $noted, self::DROPPED_STEP, $one, $other, $table);
         $parameters = ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'table' => $links[0]->table, 'merges' => self::ids(array_column($merges, 'id'))];
@@ -249,13 +249,13 @@ final readonly class DbalCrossedRows implements CrossedRows
         $this->connection->executeStatement('DELETE FROM record_removal_row WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[]))', [...$company, 'ids' => self::ids(array_values(array_filter(array_column($was, 'copy'), \is_string(...))))]);
         $this->connection->executeStatement('DELETE FROM record_merge_move WHERE company_id = :company AND table_name = :table AND row_id = ANY(CAST(:ids AS uuid[])) AND removal_id = ANY(CAST(:merges AS uuid[]))', [...$company, 'table' => $links[0]->table, 'ids' => self::ids(array_keys($changed)), 'merges' => self::ids(array_column($merges, 'id'))]);
 
-        $columns = array_map(Rows::text(...), $this->connection->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :table AND is_generated = 'NEVER'", ['table' => $links[0]->table]));
+        $columns = \array_map(Rows::text(...), $this->connection->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :table AND is_generated = 'NEVER'", ['table' => $links[0]->table]));
         $stands = $dropped = $notes = [];
         foreach ($changed as $id => $outcome) {
             $held = [...$rows[$id]['held'], $links[0]->column => $outcome['place'][0], $links[1]->column => $outcome['place'][1]];
             if (null === $outcome['holder']) {
                 // By the columns it was copied with that the table still has, as one added since takes its default.
-                $stands[implode(', ', array_map($this->connection->quoteSingleIdentifier(...), array_values(array_intersect(array_keys($held), $columns))))][] = $held;
+                $stands[implode(', ', \array_map($this->connection->quoteSingleIdentifier(...), array_values(array_intersect(array_keys($held), $columns))))][] = $held;
             } else {
                 $dropped[] = ['merge' => $merges[$outcome['holder']]['id'], 'held' => $held];
             }

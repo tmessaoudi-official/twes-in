@@ -141,7 +141,7 @@ final class ManagePaymentsTest extends TestCase
     /** @return list<list<mixed>> */
     private function audited(): array
     {
-        return array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->audit->entries);
+        return \array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->audit->entries);
     }
 
     private function issued(Company $company): Invoice

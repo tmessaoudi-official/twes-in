@@ -66,7 +66,7 @@ final readonly class ImportGuideProvider implements ProviderInterface
         $guide->identity = $declaration->identityColumns();
         $guide->updates = $declaration->updates();
         $guide->maxRows = $this->settings->integer(new SettingContext(), ImportSettings::MAX_ROWS);
-        $guide->columns = array_map(fn (ImportColumn $column): ImportGuideColumn => new ImportGuideColumn(
+        $guide->columns = \array_map(fn (ImportColumn $column): ImportGuideColumn => new ImportGuideColumn(
             $column->key,
             $column->required,
             ImportHeading::ScreenText === $column->headingIs ? $column->heading : null,
@@ -79,11 +79,11 @@ final readonly class ImportGuideProvider implements ProviderInterface
             $column->note,
         ), $subject->columns);
         $defaults = $this->defaults->of($company, $subject);
-        $guide->switches = array_map(static fn (ImportSwitch $switch): ImportGuideSwitch => new ImportGuideSwitch(
+        $guide->switches = \array_map(static fn (ImportSwitch $switch): ImportGuideSwitch => new ImportGuideSwitch(
             $switch->key,
             $switch->label,
             $switch->note,
-            array_map(static fn (ImportChoice $choice): array => ['key' => $choice->key, 'labelKey' => $choice->label], $switch->choices),
+            \array_map(static fn (ImportChoice $choice): array => ['key' => $choice->key, 'labelKey' => $choice->label], $switch->choices),
             [] === $switch->choices && true === ($defaults[$switch->key] ?? false),
             [] === $switch->choices ? null : $switch->answer(null, \is_string($defaults[$switch->key] ?? null) ? $defaults[$switch->key] : null),
         ), $subject->switches);

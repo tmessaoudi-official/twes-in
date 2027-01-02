@@ -80,7 +80,7 @@ final class CiiInvoiceSchemaTest extends TestCase
             self::assertTrue($document->loadXML($xml));
             $document->schemaValidate($schema);
 
-            return array_map(static fn (\LibXMLError $error): string => trim($error->message).' (line '.$error->line.')', libxml_get_errors());
+            return \array_map(static fn (\LibXMLError $error): string => trim($error->message).' (line '.$error->line.')', libxml_get_errors());
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);

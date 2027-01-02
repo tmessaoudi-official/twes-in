@@ -96,7 +96,7 @@ final class SubscriptionsTest extends ApiTestCase
         $this->sendJson('DELETE', $this->subscriptionOf($company).'?version='.$this->seen($company));
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
-        $changes = array_map(
+        $changes = \array_map(
             static fn (mixed $json): mixed => json_decode(\is_string($json) ? $json : 'null', true),
             $this->em()->getConnection()->fetchFirstColumn(
                 "SELECT changes FROM audit_log WHERE entity_type = 'subscription' AND company_id = ? ORDER BY at, id",

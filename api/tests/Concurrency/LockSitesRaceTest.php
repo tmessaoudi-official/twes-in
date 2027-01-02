@@ -253,7 +253,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(PayWhileReminding::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'amount' => $this->due($invoice), 'day' => self::dayOf($this->company), 'signal' => Signal::draw()]);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         self::assertSame(0, $this->rows('SELECT count(*) FROM invoice_reminder WHERE invoice_id = ?', $invoice));
     }
 
@@ -324,12 +324,12 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         static::getContainer()->get(KeepStock::class)->receiveOrdered($this->freshCompany(), [$received[1]], new ReceiptDocument(), null, null);
         $arguments = ['company' => $this->companyId(), 'product' => $product, 'first' => 'SN-0001', 'second' => 'SN-0009', 'actor' => Uuid::v7()->toRfc4122(), 'signal' => Signal::draw()];
         if ($cancelled) {
-            $arguments['lines'] = implode(' ', array_map(static fn (OrderedGoods $line): string => $line->sourceId->toRfc4122(), $received));
+            $arguments['lines'] = implode(' ', \array_map(static fn (OrderedGoods $line): string => $line->sourceId->toRfc4122(), $received));
         }
 
         $outcomes = Race::run(HoldTwoSerialsWhileTheyLeave::class, 2, $arguments);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         self::assertSame('0.000', Rows::text($this->em()->getConnection()->fetchOne('SELECT SUM(quantity) FROM stock_movement WHERE product_id = ?', [$product])), 'both off the shelves');
     }
 
@@ -412,15 +412,15 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ImportWhileReceiving::class, 2, [...$race, 'signal' => Signal::draw(), 'subject' => 'products', 'mode' => 'upsert', 'csv' => "reference,name,stock_add\nART-001,Perceuse sans fil,5\n"]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertSame(['18.000'], array_column($this->levels(), 'quantity'), 'ten there, three received, five from the file');
 
         $run = Rows::text($this->em()->getConnection()->fetchOne("SELECT id::text FROM import_run WHERE company_id = ? AND subject = 'products'", [$this->companyId()]));
         $outcomes = Race::run(ImportWhileReceiving::class, 2, [...$race, 'signal' => Signal::draw(), 'run' => $run]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertSame(['16.000'], array_column($this->levels(), 'quantity'), 'three more received, the file\'s five taken back');
         self::assertSame('Perceuse', $this->em()->getConnection()->fetchOne('SELECT name FROM product WHERE id = ?', [$this->productId]), 'its name put back');
     }
@@ -472,8 +472,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(IssueOrMergeCustomer::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'merged' => $merged, 'kept' => $kept, 'actor' => $owner]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         $row = $this->em()->getConnection()->fetchAssociative('SELECT status, number, customer_id::text AS customer, customer_snapshot->>\'name\' AS printed FROM invoice WHERE id = ?', [$invoice]);
         self::assertIsArray($row);
         self::assertSame('issued', $row['status'], $said);
@@ -498,7 +498,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(UndoMergeWhileSending::class, 2, ['company' => $this->companyId(), 'quote' => $quote, 'merge' => $this->stringAt($this->json(), 'id'), 'actor' => $owner, 'lingerMs' => 3000]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertStringContainsString('MergeTransacted', $outcomes[1]->message, $said);
         self::assertSame(['sent', $kept], $this->em()->getConnection()->fetchNumeric('SELECT status, customer_id::text FROM quote WHERE id = ?', [$quote]));
@@ -523,7 +523,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(WriteWhileMerging::class, 2, ['company' => $this->companyId(), 'merged' => $merged, 'kept' => $kept, 'writing' => $writing, 'actor' => $owner, 'lingerMs' => 3000]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertSame(1, $this->rows('SELECT count(*) FROM customer WHERE id = ? AND merged_into_id = ?', $merged, $kept));
         self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM contact WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM quote WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?) + (SELECT count(*) FROM price_list WHERE customer_id = CAST(? AS uuid))', $merged, $merged, $this->companyId().'/'.$merged, $merged), $said);
@@ -547,11 +547,11 @@ final class LockSitesRaceTest extends SaleRaceTestCase
     public function testNothingWrittenDuringAMergeStaysInTheCategoryMergedAway(string $writing, string $answered): void
     {
         $owner = $this->owner();
-        [$merged, $kept] = array_map(fn (string $name): string => static::getContainer()->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
+        [$merged, $kept] = \array_map(fn (string $name): string => static::getContainer()->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
 
         $outcomes = Race::run(WriteWhileMerging::class, 2, ['company' => $this->companyId(), 'subject' => 'product_category', 'merged' => $merged, 'kept' => $kept, 'writing' => $writing, 'actor' => $owner, 'lingerMs' => 3000]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
         self::assertStringContainsString($answered, $outcomes[1]->message, $said);
         self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM product_category WHERE id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?)', $merged, $this->companyId().'/'.$merged), $said);
@@ -580,7 +580,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         $owner = $this->owner();
         $container = static::getContainer();
         [$subject, $column] = ['product' === $holder ? 'product_category' : 'expense_category', 'vendor' === $holder ? 'default_expense_category_id' : 'category_id'];
-        [$merged, $kept, $other] = array_map(fn (string $name): string => ('expense_category' === $subject
+        [$merged, $kept, $other] = \array_map(fn (string $name): string => ('expense_category' === $subject
             ? $container->get(ManageExpenseCategories::class)->create($this->freshCompany(), $name, null, true, null)
             : $container->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null))->getId()->toRfc4122(), ['Visserie', 'Quincaillerie', 'Divers']);
         $filed = match ($holder) {
@@ -604,8 +604,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(FileWhileItsCategoryGoes::class, 2, $arguments);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         [$under, $standing] = match ($act) {
             'merge' => [$kept, 1],
             // What the merge moved and names the record kept is the merged one's again.
@@ -632,7 +632,7 @@ final class LockSitesRaceTest extends SaleRaceTestCase
     {
         $owner = $this->owner();
         $container = static::getContainer();
-        [$merged, $kept] = array_map(fn (string $name): string => $container->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
+        [$merged, $kept] = \array_map(fn (string $name): string => $container->get(ManageProductCategories::class)->create($this->freshCompany(), $name, null, null)->getId()->toRfc4122(), ['Visserie', 'Quincaillerie']);
         $goods = [$this->productId, $this->serialProduct(ProductTracking::None, 'ART-002')];
         sort($goods);
         self::assertSame(2, $this->em()->getConnection()->executeStatement('UPDATE product SET category_id = ? WHERE id IN (?, ?)', [$merged, ...$goods]));
@@ -646,8 +646,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ReceiveWhileTheirCategoryGoes::class, 2, $arguments);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertSame(2, $outcomes[0]->value, 'both lines received');
         self::assertSame($before + 2, $this->rows('SELECT count(*) FROM stock_movement WHERE company_id = ?', $this->companyId()));
         self::assertSame(2, $this->rows('SELECT count(*) FROM product WHERE category_id = ?', 'undo' === $act ? $merged : $kept));
@@ -662,8 +662,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ReviseVendorWhileItIsHeld::class, 2, ['company' => $this->companyId(), 'vendor' => $vendor, 'category' => $category, 'signal' => Signal::draw()]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertSame($category, $this->em()->getConnection()->fetchOne('SELECT default_expense_category_id::text FROM vendor WHERE id = ?', [$vendor]));
     }
 
@@ -677,8 +677,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(EraseWhileIssuing::class, 2, ['company' => $this->companyId(), 'invoice' => $invoice, 'actor' => $owner, 'signal' => Signal::draw()]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertSame(1, $this->rows("SELECT count(*) FROM invoice WHERE id = ? AND status = 'issued'", $invoice), 'what was issued stays');
         self::assertSame(1, $this->rows("SELECT count(*) FROM stock_movement WHERE source_type = 'invoice' AND source_id = ?", $invoice), 'and its goods left with it');
         self::assertSame(0, $this->rows('SELECT count(*) FROM (SELECT 1 FROM stock_movement WHERE company_id = ? GROUP BY product_id, location_id HAVING sum(quantity) <> 0) AS held', $this->companyId()), 'nothing left in stock');
@@ -740,8 +740,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
     /** @param list<Outcome> $outcomes */
     private function oneWonOneRefused(array $outcomes, string $refusal): void
     {
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
         self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, $said);
         foreach ($outcomes as $outcome) {

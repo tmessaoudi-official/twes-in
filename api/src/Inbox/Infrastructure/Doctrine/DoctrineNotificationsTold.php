@@ -30,6 +30,6 @@ final readonly class DoctrineNotificationsTold implements NotificationsTold
             ['company' => $companyId?->toRfc4122(), 'type' => $type, 'about' => json_encode($about, \JSON_THROW_ON_ERROR | \JSON_FORCE_OBJECT)],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A notification has a recipient.')), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A notification has a recipient.')), $ids);
     }
 }

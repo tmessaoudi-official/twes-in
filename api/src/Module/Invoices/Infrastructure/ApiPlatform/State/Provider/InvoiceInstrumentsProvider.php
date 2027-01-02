@@ -37,6 +37,6 @@ final readonly class InvoiceInstrumentsProvider implements ProviderInterface
             throw new NotFoundHttpException('No such invoice.', $absent);
         }
 
-        return array_map(PaymentInstrumentResource::of(...), $found);
+        return \array_map(PaymentInstrumentResource::of(...), $found);
     }
 }

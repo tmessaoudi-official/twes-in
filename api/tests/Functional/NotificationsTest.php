@@ -182,7 +182,7 @@ final class NotificationsTest extends ApiTestCase
         $this->getJson('/api/me/notifications');
         self::assertResponseIsSuccessful();
         $body = $this->json();
-        $listed = array_map(static fn (mixed $item): mixed => \is_array($item) ? $item['id'] : null, $this->arrayAt($body, 'items'));
+        $listed = \array_map(static fn (mixed $item): mixed => \is_array($item) ? $item['id'] : null, $this->arrayAt($body, 'items'));
         self::assertSame([$acme->getId()->toRfc4122(), $own->getId()->toRfc4122()], $listed);
         self::assertSame(2, $body['unread']);
 

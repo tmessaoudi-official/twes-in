@@ -439,8 +439,8 @@ final class ScaleGenerator
         if ([] !== $unknown) {
             throw new \LogicException(\sprintf('%s has no column %s: the generator is out of date with the schema.', $table, implode(', ', $unknown)));
         }
-        $select = implode(', ', array_map(static fn (string $column): string => $overrides[$column] ?? 'src."'.$column.'"', $columns));
-        $names = implode(', ', array_map(static fn (string $column): string => '"'.$column.'"', $columns));
+        $select = implode(', ', \array_map(static fn (string $column): string => $overrides[$column] ?? 'src."'.$column.'"', $columns));
+        $names = implode(', ', \array_map(static fn (string $column): string => '"'.$column.'"', $columns));
         $this->connection->executeStatement(\sprintf('INSERT INTO "%s" (%s) SELECT %s %s ON CONFLICT (id) DO NOTHING', $table, $names, $select, $from), $parameters);
     }
 
@@ -555,12 +555,12 @@ final class ScaleGenerator
     /** @param list<string> $values */
     private static function sqlArray(array $values): string
     {
-        return 'ARRAY['.implode(', ', array_map(static fn (string $value): string => "'".str_replace("'", "''", $value)."'", $values)).']';
+        return 'ARRAY['.implode(', ', \array_map(static fn (string $value): string => "'".str_replace("'", "''", $value)."'", $values)).']';
     }
 
     /** @param list<string> $values */
     private static function pgArray(array $values): string
     {
-        return '{'.implode(',', array_map(static fn (string $value): string => '"'.addcslashes($value, '"\\').'"', $values)).'}';
+        return '{'.implode(',', \array_map(static fn (string $value): string => '"'.addcslashes($value, '"\\').'"', $values)).'}';
     }
 }

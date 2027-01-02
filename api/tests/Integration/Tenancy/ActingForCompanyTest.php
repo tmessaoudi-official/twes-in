@@ -238,7 +238,7 @@ final class ActingForCompanyTest extends KernelTestCase
     /** @return list<string> */
     private function categoryNames(): array
     {
-        $names = array_map(static fn (ProductCategory $category): string => $category->getName(), $this->em->getRepository(ProductCategory::class)->findAll());
+        $names = \array_map(static fn (ProductCategory $category): string => $category->getName(), $this->em->getRepository(ProductCategory::class)->findAll());
         sort($names);
 
         return $names;

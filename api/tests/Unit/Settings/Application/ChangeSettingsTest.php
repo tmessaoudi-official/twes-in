@@ -238,7 +238,7 @@ final class ChangeSettingsTest extends TestCase
             ], $this->userId);
             self::fail('A save holding refused values was kept.');
         } catch (InvalidSettingValue $refused) {
-            $said = array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $refused->refusals);
+            $said = \array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $refused->refusals);
             self::assertSame([
                 'presentation.density' => ['unknown_choice', []],
                 'presentation.scan-recount-ms' => ['whole_number_between', ['min' => 200, 'max' => 5000]],
@@ -276,7 +276,7 @@ final class ChangeSettingsTest extends TestCase
 
         $this->change->reset($this->context, 'presentation.scheme', SettingLevel::Company, $this->userId);
 
-        self::assertSame(['setting.changed', 'setting.reset'], array_map(static fn ($entry) => $entry->action, $this->audit->entries));
+        self::assertSame(['setting.changed', 'setting.reset'], \array_map(static fn ($entry) => $entry->action, $this->audit->entries));
         self::assertSame([], $this->settings->settings);
     }
 }

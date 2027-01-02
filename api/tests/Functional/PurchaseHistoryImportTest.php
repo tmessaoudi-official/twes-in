@@ -85,7 +85,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
 
         $this->assertImportStands();
         self::assertSame([[2, 3, 4], []], [$this->json()['created'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
-        $notes = array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null, $note['params'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
+        $notes = \array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null, $note['params'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
         self::assertSame([
             [2, 'date', 'date_kept_unknown', ['date' => '0202-09-30']],
             [3, 'date', 'date_kept_unknown', ['date' => '2025-13-45']],
@@ -120,7 +120,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
 
         $this->assertImportStands();
         self::assertSame([[5, 6], [2, 3, 4], []], [$this->json()['created'], $this->json()['unchanged'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
-        $notes = array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
+        $notes = \array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
         self::assertSame([[2, 'quantity', 'zero_line_skipped'], [3, 'quantity', 'zero_line_skipped'], [4, 'quantity', 'zero_line_skipped']], $notes);
         $costs = array_column($this->historyOf('P-1'), 1);
         sort($costs);
@@ -209,11 +209,11 @@ final class PurchaseHistoryImportTest extends ApiTestCase
             ['P-2', 'Cheville 8', '2025-06-10', '*', '6.000', '1.7000'],
             ['P-1', 'Vis 6x40', '2024-02-03', 'FA-12', '72.000', '1.6882'],
             ['P-2', 'Cheville 8', null, null, '3.000', '1.9000'],
-        ], array_map(static fn (array $row): array => [$row['productReference'] ?? null, $row['productName'] ?? null, $row['purchasedOn'] ?? null, $row['invoiceNumber'] ?? null, $row['quantity'] ?? null, $row['unitCost'] ?? null], $this->jsonList()));
+        ], \array_map(static fn (array $row): array => [$row['productReference'] ?? null, $row['productName'] ?? null, $row['purchasedOn'] ?? null, $row['invoiceNumber'] ?? null, $row['quantity'] ?? null, $row['unitCost'] ?? null], $this->jsonList()));
         self::assertSame($this->product('P-2')->getId()->toRfc4122(), $this->jsonList()[0]['productId'] ?? null);
 
         $this->getJson($this->companyPath().'/vendors/'.$this->vendorId('F-001').'/purchases?itemsPerPage=2&page=2');
-        self::assertSame([null], array_map(static fn (array $row): mixed => \array_key_exists('purchasedOn', $row) ? $row['purchasedOn'] : 'absent', $this->jsonList()));
+        self::assertSame([null], \array_map(static fn (array $row): mixed => \array_key_exists('purchasedOn', $row) ? $row['purchasedOn'] : 'absent', $this->jsonList()));
         // A page reads its products with its lines: as many statements for one line as for three.
         self::assertSame(
             $this->statementsForAPageOf($this->companyPath().'/vendors/'.$this->vendorId('F-001').'/purchases', 1),
@@ -274,9 +274,9 @@ final class PurchaseHistoryImportTest extends ApiTestCase
         $this->client->request('GET', $this->companyPath().'/imports/purchase-history', server: ['HTTP_ACCEPT' => 'application/json']);
 
         self::assertResponseIsSuccessful();
-        $columns = array_map(static fn (mixed $column): array => \is_array($column) ? [$column['key'] ?? null, $column['required'] ?? null] : [], $this->arrayAt($this->json(), 'columns'));
+        $columns = \array_map(static fn (mixed $column): array => \is_array($column) ? [$column['key'] ?? null, $column['required'] ?? null] : [], $this->arrayAt($this->json(), 'columns'));
         self::assertSame([['product_reference', true], ['vendor_number', true], ['date', false], ['invoice_number', false], ['quantity', false], ['unit_cost', true]], $columns);
-        $switches = array_map(static fn (mixed $switch): array => \is_array($switch) ? [$switch['key'] ?? null, $switch['labelKey'] ?? null, $switch['noteKey'] ?? null] : [], $this->arrayAt($this->json(), 'switches'));
+        $switches = \array_map(static fn (mixed $switch): array => \is_array($switch) ? [$switch['key'] ?? null, $switch['labelKey'] ?? null, $switch['noteKey'] ?? null] : [], $this->arrayAt($this->json(), 'switches'));
         self::assertSame([['skip_zero_lines', 'import.purchase_history.skip_zero_lines', 'import.purchase_history.skip_zero_lines_note']], $switches);
     }
 
@@ -303,7 +303,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
         $this->client->request('GET', $this->companyPath().'/products/'.$this->product($reference)->getId()->toRfc4122().'/cost-history', server: ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             \is_string($row['source'] ?? null) ? $row['source'] : '',
             \is_string($row['newCost'] ?? null) ? $row['newCost'] : null,
             \is_string($row['purchasedOn'] ?? null) ? $row['purchasedOn'] : null,

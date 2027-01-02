@@ -48,7 +48,7 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
 
     public function ofLines(Company $company, array $invoiceLineIds, bool $locked): array
     {
-        return array_map($this->toDeliver(...), $this->invoices->ofLineIdsInCompany($invoiceLineIds, $company->getId(), $locked));
+        return \array_map($this->toDeliver(...), $this->invoices->ofLineIdsInCompany($invoiceLineIds, $company->getId(), $locked));
     }
 
     private function toDeliver(Invoice $invoice): InvoiceToDeliver
@@ -64,7 +64,7 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
             $invoice->getCustomer(),
             $invoice->getEstablishment(),
             $invoice->getHeader()->customerReference,
-            array_map(fn (InvoiceLine $line): InvoiceLineToDeliver => new InvoiceLineToDeliver(
+            \array_map(fn (InvoiceLine $line): InvoiceLineToDeliver => new InvoiceLineToDeliver(
                 $line->getId(),
                 $line->getPosition(),
                 $line->getProduct() ?? throw new \LogicException('A line of goods names its product.'),
@@ -72,7 +72,7 @@ final readonly class InvoicesToDeliver implements DeliverableInvoices
                 $line->getQuantityLeaving(),
                 $line->getUnit(),
                 $line->getUnitPriceNet(),
-                array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+                \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                 $returned[$line->getId()->toRfc4122()] ?? '0.000',
                 isset($takenOff[$line->getId()->toRfc4122()]) ? null : $line->getDiscountRate(),
                 self::ofWhatLeaves($line, $takenOff[$line->getId()->toRfc4122()] ?? $line->getDiscountAmount(), $this->totals->scaleOf($invoice)),

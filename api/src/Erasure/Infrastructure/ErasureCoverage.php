@@ -84,7 +84,7 @@ final class ErasureCoverage
             }
             $parts = array_filter($erased[$target] ?? [], static fn (string $part): bool => !\in_array("$table.$column>$target@$part", $covered, true));
 
-            return array_map(static fn (string $part): string => \sprintf('%s.%s points at %s, which the part %s erases, and is neither copied nor classified', $table, $column, $target, $part), array_values($parts));
+            return \array_map(static fn (string $part): string => \sprintf('%s.%s points at %s, which the part %s erases, and is neither copied nor classified', $table, $column, $target, $part), array_values($parts));
         };
 
         // `vendor_id` names a vendor, there being a table of vendors, and not a `product_vendor`.

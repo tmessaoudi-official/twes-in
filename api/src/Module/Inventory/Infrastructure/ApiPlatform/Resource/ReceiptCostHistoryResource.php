@@ -75,7 +75,7 @@ final class ReceiptCostHistoryResource
         $resource->unitCost = $history->unitCost;
         $resource->typed = $history->typed;
         $resource->typedBy = $history->typedBy;
-        $resource->corrections = array_map(static fn (ReplacedCost $each): array => ['unitCost' => $each->unitCost, 'typedBy' => $each->typedBy, 'replacedBy' => $each->replacedBy, 'at' => $each->at->format(\DATE_ATOM)], $history->replaced);
+        $resource->corrections = \array_map(static fn (ReplacedCost $each): array => ['unitCost' => $each->unitCost, 'typedBy' => $each->typedBy, 'replacedBy' => $each->replacedBy, 'at' => $each->at->format(\DATE_ATOM)], $history->replaced);
 
         return $resource;
     }

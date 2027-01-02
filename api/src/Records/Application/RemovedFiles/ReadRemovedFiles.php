@@ -32,7 +32,7 @@ final readonly class ReadRemovedFiles
         private ClockInterface $clock,
     ) {
         $this->owners = array_values([...$owners]);
-        $kinds = array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->kind(), $this->owners);
+        $kinds = \array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->kind(), $this->owners);
         if (\count($kinds) !== \count(array_unique($kinds))) {
             throw new \LogicException('Two modules declare removed files of one kind.');
         }

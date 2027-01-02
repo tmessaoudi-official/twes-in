@@ -65,13 +65,13 @@ final readonly class ExpenseInput
 
         return new self(
             new ExpenseDetails($day, $model->getDescription(), null, $model->getNotes(), $model->getPayee()),
-            array_map(static fn (ExpenseLine $line): array => [
+            \array_map(static fn (ExpenseLine $line): array => [
                 'amountNet' => $amount($line->getAmountNet()),
-                'taxComponentIds' => array_map(static fn (ExpenseLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
+                'taxComponentIds' => \array_map(static fn (ExpenseLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
             ], $model->getLines()),
             $model->getVendor()?->standingFor()->getId(),
             $model->getCategory()?->getId(),
-            array_values(array_map(static fn (ExpenseTax $tax): Uuid => $tax->getTaxComponent()->getId(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind()))),
+            array_values(\array_map(static fn (ExpenseTax $tax): Uuid => $tax->getTaxComponent()->getId(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind()))),
             $printed,
         );
     }

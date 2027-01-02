@@ -38,14 +38,14 @@ final class ProductSearchReader
 
         return new ProductSearch(
             $text,
-            array_map(ProductKind::from(...), $filters->choices('kind', array_column(ProductKind::cases(), 'value'))),
+            \array_map(ProductKind::from(...), $filters->choices('kind', array_column(ProductKind::cases(), 'value'))),
             [] === $active ? null : \in_array($active[0], ['true', '1'], true),
             $order,
-            array_map(ProductTracking::from(...), $filters->choices('tracking', array_column(ProductTracking::cases(), 'value'))),
+            \array_map(ProductTracking::from(...), $filters->choices('tracking', array_column(ProductTracking::cases(), 'value'))),
             $filters->uuids('categoryId'),
             $price->isOpen() ? null : $price,
             [] === $toCheck ? null : \in_array($toCheck[0], ['true', '1'], true),
-            array_map(ProductCheckReason::from(...), $filters->choices('checkReason', array_column(ProductCheckReason::cases(), 'value'))),
+            \array_map(ProductCheckReason::from(...), $filters->choices('checkReason', array_column(ProductCheckReason::cases(), 'value'))),
         );
     }
 }

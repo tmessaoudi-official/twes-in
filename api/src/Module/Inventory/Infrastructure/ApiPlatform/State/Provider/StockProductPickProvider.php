@@ -84,9 +84,9 @@ final readonly class StockProductPickProvider implements ProviderInterface
      */
     private function picks(Company $company, array $products): array
     {
-        $homes = $this->homes->proposed($company, array_map(static fn (Product $product) => $product->getId(), $products));
+        $homes = $this->homes->proposed($company, \array_map(static fn (Product $product) => $product->getId(), $products));
 
-        return array_map(
+        return \array_map(
             static fn (Product $product): StockProductPickResource => StockProductPickResource::of($product, $homes[$product->getId()->toRfc4122()] ?? null),
             $products,
         );

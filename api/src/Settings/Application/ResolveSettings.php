@@ -147,7 +147,7 @@ final readonly class ResolveSettings
         $explicit = [];
         // Every stored row has a version, a value no longer applying included: a save over it must name it, or it would
         // meet the row at the unique index.
-        $versions = array_map(static fn (Setting $setting): int => $setting->getVersion(), $stored);
+        $versions = \array_map(static fn (Setting $setting): int => $setting->getVersion(), $stored);
         $default = \array_key_exists($key, $defaults) && null === $definition->refusal($defaults[$key]) ? $defaults[$key] : $definition->default;
         $value = $default;
         $source = null;

@@ -80,7 +80,7 @@ final readonly class StockResetErasure implements DeclaresErasureAct
             return 0;
         }
         $now = $this->clock->now();
-        $this->movements->save(...array_map(fn (array $line): StockMovement => StockMovement::countedByErasure(
+        $this->movements->save(...\array_map(fn (array $line): StockMovement => StockMovement::countedByErasure(
             $this->named(Product::class, $line['product']),
             $this->named(StockLocation::class, $line['location']),
             $line['quantity'],

@@ -229,7 +229,7 @@ final class DocumentPreviewTest extends ApiTestCase
         $givenUp = $this->creditNoteOf($body);
         $this->getJson($this->companyPath().'/invoices/'.$givenUp);
         $invoice = $this->stringAt($this->json(), 'correctsInvoiceId');
-        $figures = fn (string $id): array => array_map(function (string $key) use ($id): mixed {
+        $figures = fn (string $id): array => \array_map(function (string $key) use ($id): mixed {
             $this->getJson($this->companyPath().'/invoices/'.$id);
 
             return $this->json()[$key];
@@ -449,7 +449,7 @@ final class DocumentPreviewTest extends ApiTestCase
         $unitOfWork = static::getContainer()->get(EntityManagerInterface::class)->getUnitOfWork();
         $unitOfWork->computeChangeSets();
         // Named by class: comparing the entities themselves makes PHPUnit diff whole object graphs, which never ends.
-        $named = static fn (array $pending): array => array_values(array_map(get_debug_type(...), $pending));
+        $named = static fn (array $pending): array => array_values(\array_map(get_debug_type(...), $pending));
         self::assertSame([], $named($unitOfWork->getScheduledEntityInsertions()), 'nothing to insert');
         self::assertSame([], $named($unitOfWork->getScheduledEntityUpdates()), 'nothing to update');
         self::assertSame([], $named($unitOfWork->getScheduledCollectionUpdates()), 'no collection changed');
@@ -515,7 +515,7 @@ final class DocumentPreviewTest extends ApiTestCase
         $rows = [];
         foreach ($this->arrayAt($body, $key) as $row) {
             self::assertIsArray($row, "$key holds objects");
-            $rows[] = array_combine(array_map(strval(...), array_keys($row)), array_values($row));
+            $rows[] = array_combine(\array_map(\strval(...), array_keys($row)), array_values($row));
         }
 
         return $rows;

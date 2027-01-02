@@ -123,7 +123,7 @@ final class DataCheckMembersTest extends ApiTestCase
             $db->beginTransaction();
             try {
                 foreach ($statements as $statement) {
-                    foreach (array_filter(array_map('trim', explode(';', $statement))) as $sql) {
+                    foreach (array_filter(\array_map('trim', explode(';', $statement))) as $sql) {
                         $written = $this->pastFiscalGuard('each break is a state no use case makes, which its check must notice', $sql, ['c' => $this->company] + (str_contains($sql, ':now') ? ['now' => self::apiNow()] : []));
                         if (0 === $written || '0' === $written) {
                             $missed[] = "$break: the demo has nothing to break, $sql";
@@ -166,7 +166,7 @@ final class DataCheckMembersTest extends ApiTestCase
             // set from when the bytes say they were written.
             $written = iterator_to_array($storage->keysUnder('companies/'.$this->company))[$key] ?? self::fail('The bytes are listed.');
             Clock::set(new MockClock($written));
-            self::assertNotContains('files.stored', array_map(static fn (DataFinding $finding): string => $finding->check, $this->findings()), 'a write still running');
+            self::assertNotContains('files.stored', \array_map(static fn (DataFinding $finding): string => $finding->check, $this->findings()), 'a write still running');
 
             Clock::set(new MockClock($written->modify('+26 hours')));
 

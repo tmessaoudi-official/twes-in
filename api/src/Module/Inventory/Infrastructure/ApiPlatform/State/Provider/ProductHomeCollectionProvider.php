@@ -38,6 +38,6 @@ final readonly class ProductHomeCollectionProvider implements ProviderInterface
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return array_map(static fn (ProductHomeLocation $home): ProductHomeResource => ProductHomeResource::of($home), $homes);
+        return \array_map(static fn (ProductHomeLocation $home): ProductHomeResource => ProductHomeResource::of($home), $homes);
     }
 }

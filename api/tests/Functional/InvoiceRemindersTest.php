@@ -267,7 +267,7 @@ final class InvoiceRemindersTest extends ApiTestCase
 
         $this->runAt('09:00');
 
-        $stages = array_map(static fn (array $reminder): array => [$reminder[0], $reminder[1]], $this->reminders());
+        $stages = \array_map(static fn (array $reminder): array => [$reminder[0], $reminder[1]], $this->reminders());
         sort($stages);
         $expected = [[$charged, 2], [$spared, 2]];
         sort($expected);
@@ -352,7 +352,7 @@ final class InvoiceRemindersTest extends ApiTestCase
         $told = $this->toldTo($this->userId);
         self::assertSame(
             [['invoice.late_fee_drafted', 'Grossiste Nabeul', $kept->toRfc4122()]],
-            array_map(static fn (array $notice): array => [$notice['type'], $notice['payload']['customer'] ?? null, $notice['payload']['customer_id'] ?? null], $told),
+            \array_map(static fn (array $notice): array => [$notice['type'], $notice['payload']['customer'] ?? null, $notice['payload']['customer_id'] ?? null], $told),
         );
         $fee = $this->getInvoice($this->drafts()[0]);
         self::assertSame($kept->toRfc4122(), $fee['customerId'] ?? null, 'the fee is drafted for the customer kept');
@@ -506,7 +506,7 @@ final class InvoiceRemindersTest extends ApiTestCase
      */
     private function taxIds(array $codes): array
     {
-        return array_map(function (string $code): string {
+        return \array_map(function (string $code): string {
             $id = $this->em()->getConnection()->fetchOne('SELECT id FROM tax_component WHERE company_id = :c AND code = :code', ['c' => $this->company->getId()->toRfc4122(), 'code' => $code]);
             self::assertIsString($id, $code);
 
@@ -533,7 +533,7 @@ final class InvoiceRemindersTest extends ApiTestCase
     {
         $ids = $this->em()->getConnection()->fetchFirstColumn("SELECT id FROM invoice WHERE company_id = :c AND status = 'draft' ORDER BY created_at, id", ['c' => $this->company->getId()->toRfc4122()]);
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \UnexpectedValueException('an invoice id'), $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \UnexpectedValueException('an invoice id'), $ids);
     }
 
     /** @return array<string, mixed> */

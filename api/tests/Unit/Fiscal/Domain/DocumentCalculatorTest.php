@@ -168,7 +168,7 @@ final class DocumentCalculatorTest extends TestCase
 
         $left = (new DocumentCalculator())->calculate(new DocumentInput(3, true, TaxBasis::Exclusive, RoundingPoint::PerRateGroup, [$line, $line], taxesLeft: ['TVA' => '12.666']));
         self::assertSame(['-12.666', '-79.336'], [$left->taxes[0]->amount, $left->amountDue]);
-        self::assertSame(['-6.333', '-6.333'], array_map(static fn ($each) => $each->taxes[0]->amount, $left->lines));
+        self::assertSame(['-6.333', '-6.333'], \array_map(static fn ($each) => $each->taxes[0]->amount, $left->lines));
     }
 
     public function testWhatIsLeftOfATaxIsRefusedOnADocumentEnteredTaxIncluded(): void
@@ -191,7 +191,7 @@ final class DocumentCalculatorTest extends TestCase
             new LineInput('1', '10.005', null, [$this->vat('19')], discountAmount: '1.001', netLeft: '9.003'),
         ])->lines;
 
-        self::assertSame([['-10.005', '-1.001', '-9.004'], ['-10.004', '0.000', '-10.004'], ['-10.004', '-1.001', '-9.003']], array_map(static fn (LineTotals $line): array => [$line->amount, $line->discount, $line->net], $lines));
+        self::assertSame([['-10.005', '-1.001', '-9.004'], ['-10.004', '0.000', '-10.004'], ['-10.004', '-1.001', '-9.003']], \array_map(static fn (LineTotals $line): array => [$line->amount, $line->discount, $line->net], $lines));
     }
 
     /** @return iterable<string, array{bool, TaxBasis, LineInput}> */

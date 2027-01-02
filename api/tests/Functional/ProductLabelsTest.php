@@ -70,7 +70,7 @@ final class ProductLabelsTest extends ApiTestCase
         $this->getJson($this->path([$dear, $cable]));
 
         self::assertResponseIsSuccessful();
-        self::assertSame([['100000.000', null], ['10.000']], array_map(fn (array $row): array => array_column($this->arrayAt($row, 'codes'), 'priceGross'), $this->jsonList()));
+        self::assertSame([['100000.000', null], ['10.000']], \array_map(fn (array $row): array => array_column($this->arrayAt($row, 'codes'), 'priceGross'), $this->jsonList()));
     }
 
     /** A supplier's code says who the product is bought from: only a reader of costs is given it, here as on the product. */
@@ -99,7 +99,7 @@ final class ProductLabelsTest extends ApiTestCase
     {
         self::assertResponseIsSuccessful();
 
-        return array_map(function (array $row): array {
+        return \array_map(function (array $row): array {
             $codes = [];
             foreach ($this->arrayAt($row, 'codes') as $code) {
                 self::assertIsArray($code);
@@ -123,7 +123,7 @@ final class ProductLabelsTest extends ApiTestCase
 
         $this->getJson($this->path([$theirs, $mine]));
 
-        self::assertSame([$mine], array_map(fn (array $row): string => $this->stringAt($row, 'productId'), $this->jsonList()));
+        self::assertSame([$mine], \array_map(fn (array $row): string => $this->stringAt($row, 'productId'), $this->jsonList()));
     }
 
     public function testNoProductsOrMoreThanTheOperatorsSelectionAreRefused(): void
@@ -133,10 +133,10 @@ final class ProductLabelsTest extends ApiTestCase
         $this->getJson($this->path([]));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost() + 1))));
+        $this->getJson($this->path(\array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost() + 1))));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost()))));
+        $this->getJson($this->path(\array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost()))));
         self::assertResponseIsSuccessful();
     }
 
@@ -144,7 +144,7 @@ final class ProductLabelsTest extends ApiTestCase
     {
         $labels = static::getContainer()->get(ProductLabels::class);
         $most = $this->selectionMost();
-        $ids = static fn (int $count): array => array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
+        $ids = static fn (int $count): array => \array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
         foreach ([[], $ids($most + 1)] as $asked) {
             try {
                 $labels->of($this->company, $asked, true);
@@ -178,7 +178,7 @@ final class ProductLabelsTest extends ApiTestCase
     {
         $company ??= $this->company;
         $taxes = static::getContainer()->get(TaxComponentRepository::class);
-        $taxIds = array_map(static function (string $code) use ($taxes, $company): string {
+        $taxIds = \array_map(static function (string $code) use ($taxes, $company): string {
             $tax = $taxes->ofCodeInCompany($code, $company->getId());
             self::assertNotNull($tax);
 
@@ -216,7 +216,7 @@ final class ProductLabelsTest extends ApiTestCase
         $this->signedIn(['product.read']);
         $most = $this->selectionMost();
 
-        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
+        $this->getJson($this->path(\array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'productId', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
@@ -230,7 +230,7 @@ final class ProductLabelsTest extends ApiTestCase
     /** @param list<string> $ids */
     private function path(array $ids): string
     {
-        $query = implode('&', array_map(static fn (string $id): string => 'productId[]='.rawurlencode($id), $ids));
+        $query = implode('&', \array_map(static fn (string $id): string => 'productId[]='.rawurlencode($id), $ids));
 
         return '/api/companies/'.$this->company->getId()->toRfc4122().'/product-labels'.('' === $query ? '' : '?'.$query);
     }

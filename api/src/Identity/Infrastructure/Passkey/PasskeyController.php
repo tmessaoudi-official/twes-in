@@ -81,7 +81,7 @@ final readonly class PasskeyController
     {
         $user = $this->users->ofId($this->currentUserId()) ?? throw new \LogicException('An authenticated account always has a user row.');
 
-        return new JsonResponse(['passkeys' => array_map($this->describe(...), $this->passkeys->ofUser($user))]);
+        return new JsonResponse(['passkeys' => \array_map($this->describe(...), $this->passkeys->ofUser($user))]);
     }
 
     #[Route('/api/auth/mfa/passkeys/options', name: 'api_auth_mfa_passkeys_options', methods: ['POST'])]

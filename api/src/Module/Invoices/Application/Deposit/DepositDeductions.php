@@ -72,7 +72,7 @@ final readonly class DepositDeductions
             }
             // Its figures are worked out again from what issuing kept; they must be the ones it printed. Compared as
             // amounts: a currency of two decimals works out 120.83 where the line keeps 120.830.
-            if (0 !== Decimal::of($worked->net)->compare(Decimal::of($fixed['net'])) || 0 !== Decimal::sum(array_values(array_map(Decimal::of(...), $taxes)))->compare(Decimal::of($fixed['tax']))) {
+            if (0 !== Decimal::of($worked->net)->compare(Decimal::of($fixed['net'])) || 0 !== Decimal::sum(array_values(\array_map(Decimal::of(...), $taxes)))->compare(Decimal::of($fixed['tax']))) {
                 throw new \LogicException(\sprintf('The deposit %s no longer works out to what it printed: it cannot be given back as charged.', $number));
             }
             $lines[] = new InvoiceLineDetails(
@@ -82,7 +82,7 @@ final readonly class DepositDeductions
                 $line->getUnit(),
                 Decimal::format(Decimal::of($worked->net)->sub(Decimal::of($worked->documentDiscount)), InvoiceLineDetails::PRICE_DECIMALS),
                 null,
-                array_map(static fn (InvoiceLineTax $tax) => $tax->getTaxComponent(), $line->getTaxes()),
+                \array_map(static fn (InvoiceLineTax $tax) => $tax->getTaxComponent(), $line->getTaxes()),
                 deduction: new Deduction($deposit, $taxes),
             );
         }

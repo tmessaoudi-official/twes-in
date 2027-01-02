@@ -48,7 +48,7 @@ final readonly class ContactRemovals implements RemovalEffects, RemovalRestored
 
     public function removing(Uuid $companyId, Uuid $removalId, array $ids): void
     {
-        $going = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $going = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
         $mains = [];
         $next = [];
         foreach ($this->lockedOfCustomers($companyId, 'SELECT customer_id FROM contact WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) AND is_primary', $going) as $customer => $contacts) {
@@ -73,7 +73,7 @@ final readonly class ContactRemovals implements RemovalEffects, RemovalRestored
             return;
         }
         $companyId = $company->getId();
-        $back = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $removal->recordIds());
+        $back = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $removal->recordIds());
         $noted = $this->changes->noted($companyId, $removal->getId(), self::TABLE, self::COLUMN);
         $wereMain = array_keys(array_filter($noted, static fn (array $change, string $id): bool => 'true' === $change['from'] && 'false' === $change['to'] && \in_array($id, $back, true), \ARRAY_FILTER_USE_BOTH));
         if ([] === $wereMain) {

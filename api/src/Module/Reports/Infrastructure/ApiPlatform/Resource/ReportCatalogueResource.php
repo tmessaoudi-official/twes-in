@@ -82,12 +82,12 @@ final class ReportCatalogueResource
     public static function of(array $reports, ReportContext $context): self
     {
         $resource = new self();
-        $resource->reports = array_map(static fn (DeclaresReport $report): array => [
+        $resource->reports = \array_map(static fn (DeclaresReport $report): array => [
             'key' => $report->key(),
             'byEstablishment' => $report->byEstablishment(),
             'periodic' => $report->periodic(),
             'columns' => ReportResource::columnsOf($report->columns($context)),
-            'options' => array_map(static fn (ReportOption $option): array => ['name' => $option->name, 'choices' => $option->choices], $report->options()),
+            'options' => \array_map(static fn (ReportOption $option): array => ['name' => $option->name, 'choices' => $option->choices], $report->options()),
         ], $reports);
 
         return $resource;

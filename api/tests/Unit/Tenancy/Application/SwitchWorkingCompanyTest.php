@@ -106,7 +106,7 @@ final class SwitchWorkingCompanyTest extends TestCase
     /** @return list<array{string, string, ?string, ?string}> */
     private function heard(): array
     {
-        return array_map(static fn (LiveChange $change): array => [$change->kind, $change->action, $change->companyId?->toRfc4122(), $change->forUserId?->toRfc4122()], $this->said->staged);
+        return \array_map(static fn (LiveChange $change): array => [$change->kind, $change->action, $change->companyId?->toRfc4122(), $change->forUserId?->toRfc4122()], $this->said->staged);
     }
 
     private function join(string $name): Company

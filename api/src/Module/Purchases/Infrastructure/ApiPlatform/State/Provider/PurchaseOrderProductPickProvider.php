@@ -35,7 +35,7 @@ final readonly class PurchaseOrderProductPickProvider implements ProviderInterfa
         $seesCost = $this->guard->may($company, ProductPermission::COST_READ);
         $ids = $this->asked->of($operation);
 
-        return array_map(
+        return \array_map(
             static fn (OrderProduct $product): PurchaseOrderProductPickResource => PurchaseOrderProductPickResource::of($product, $seesCost),
             [] === $ids ? $this->products->matching($company, Paging::text($operation) ?? '') : $this->products->ofIds($company, $ids),
         );

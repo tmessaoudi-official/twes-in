@@ -35,7 +35,7 @@ final readonly class BeginPasskeyAssertion
     public function handle(Uuid $userId): string
     {
         $user = $this->users->ofId($userId) ?? throw new PasskeyRefused();
-        $ids = array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->here($user));
+        $ids = \array_map(static fn (Passkey $passkey): string => $passkey->getCredentialId(), $this->passkeys->here($user));
 
         if ([] === $ids) {
             throw [] === $this->passkeys->anywhere($user) ? new PasskeyRefused() : new PasskeysOfAnotherAddress();

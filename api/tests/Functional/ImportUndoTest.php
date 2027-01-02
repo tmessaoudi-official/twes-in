@@ -1155,7 +1155,7 @@ final class ImportUndoTest extends ApiTestCase
         $out = [];
         foreach ($rows as $row) {
             self::assertIsArray($row);
-            $out[] = array_combine($names, array_map(static fn (string $name): mixed => $row[$name] ?? null, $names));
+            $out[] = array_combine($names, \array_map(static fn (string $name): mixed => $row[$name] ?? null, $names));
         }
 
         return $out;
@@ -1214,7 +1214,7 @@ final class ImportUndoTest extends ApiTestCase
 
             return \is_string($id) ? Uuid::fromString($id) : null;
         };
-        static::getContainer()->get(ManageProducts::class)->replaceBarcodes($company, Uuid::fromString($this->productId), array_map(static fn (array $code): BarcodeInput => new BarcodeInput($code[0], $code[1], $code[2], $vendorOf($code[3])), $codes), null);
+        static::getContainer()->get(ManageProducts::class)->replaceBarcodes($company, Uuid::fromString($this->productId), \array_map(static fn (array $code): BarcodeInput => new BarcodeInput($code[0], $code[1], $code[2], $vendorOf($code[3])), $codes), null);
     }
 
     /** @return list<array{string, string, int, ?string}> the product's codes: role, code, quantity and the vendor's number */
@@ -1224,7 +1224,7 @@ final class ImportUndoTest extends ApiTestCase
         $product = $this->em()->find(Product::class, Uuid::fromString($this->productId));
         self::assertNotNull($product);
 
-        return array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $product->getBarcodes());
+        return \array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $product->getBarcodes());
     }
 
     private function onHand(string $reference): string

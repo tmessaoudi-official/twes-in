@@ -66,7 +66,7 @@ final readonly class CustomerExport implements DeclaresExport
 
     public function rows(Company $company, ExportQuery $query): iterable
     {
-        $regimes = array_map(static fn (CustomerTaxRegime $regime): string => $regime->getCode(), $this->regimes->for($company));
+        $regimes = \array_map(static fn (CustomerTaxRegime $regime): string => $regime->getCode(), $this->regimes->for($company));
         $search = CustomerSearchReader::read($query->parameters(), $query->text(), $query->order(CustomerSearch::SORTS), $company, $regimes);
         $columns = $this->columns($company);
         $codes = [];
@@ -76,10 +76,10 @@ final readonly class CustomerExport implements DeclaresExport
 
         for ($page = 1;; ++$page) {
             $answer = $this->manage->search($company, $search, new PageRequest($page, self::BATCH));
-            $settings = $this->settings->shown($company, array_map(static fn (Customer $customer) => $customer->getId(), $answer->items));
+            $settings = $this->settings->shown($company, \array_map(static fn (Customer $customer) => $customer->getId(), $answer->items));
             foreach ($answer->items as $customer) {
                 $own = $settings[$customer->getId()->toRfc4122()] ?? [];
-                yield array_map(static fn (string $column): string => CustomerSettingCells::covers($column) ? $own[$column] ?? '' : CustomerInFile::cell($customer, $column, $codes), $columns);
+                yield \array_map(static fn (string $column): string => CustomerSettingCells::covers($column) ? $own[$column] ?? '' : CustomerInFile::cell($customer, $column, $codes), $columns);
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;

@@ -162,7 +162,7 @@ final class TaxComponentResource
     /** @return list<string> */
     public static function families(): array
     {
-        return array_map(static fn (TaxFamily $family) => $family->value, TaxFamily::cases());
+        return \array_map(static fn (TaxFamily $family) => $family->value, TaxFamily::cases());
     }
 
     /** The version read; a revision sends back the one it was opened at, and one saved since answers 409. */

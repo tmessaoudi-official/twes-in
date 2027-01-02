@@ -40,7 +40,7 @@ final readonly class ContactDetails
     /** The same details carrying this phone, as the numbering plans keep it (E.164, or a value kept before them). */
     public function withPhone(?string $phone): self
     {
-        return clone ($this, ['phone' => self::text($phone, 'phone')]);
+        return clone($this, ['phone' => self::text($phone, 'phone')]);
     }
 
     public function equals(self $other): bool

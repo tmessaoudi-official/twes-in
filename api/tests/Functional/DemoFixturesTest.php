@@ -62,7 +62,7 @@ final class DemoFixturesTest extends ApiTestCase
             self::assertSame([], static::getContainer()->get(VerifyInvoiceChains::class)->of(Uuid::fromString($id)), "$name's chains hold");
             // Every workflow the demo runs leaves data the nightly check finds nothing in: payments, withholding, credit notes
             // and the stamp; a document discount, which the demo has none of, is DataCheckTest's.
-            self::assertSame([], array_values(array_map(
+            self::assertSame([], array_values(\array_map(
                 static fn (DataFinding $finding): string => "$finding->check: $finding->detail",
                 array_filter(static::getContainer()->get(RunDataChecks::class)->findings(), static fn (DataFinding $finding): bool => $finding->companyId?->toRfc4122() === $id),
             )), "$name holds every data check");
@@ -90,7 +90,7 @@ final class DemoFixturesTest extends ApiTestCase
             self::assertSame(0, $this->numberOf("SELECT COUNT(*) FROM invoice WHERE company_id = ? AND status = 'paid' AND amount_due <> 0", [$id]), 'a paid invoice owes nothing');
             self::assertSame(0, $this->numberOf("SELECT COUNT(*) FROM invoice WHERE company_id = ? AND status IN ('issued', 'partially_paid', 'paid') AND (number IS NULL OR issue_date > CAST(? AS date))", [$id, $today]), 'every issued document is numbered and dated no later than today');
             self::assertGreaterThan(90, $this->numberOf('SELECT CAST(? AS date) - MIN(issue_date) FROM invoice WHERE company_id = ?', [$today, $id]), "$name's invoices span months");
-            $numbers = array_map(static fn (mixed $number): string => \is_string($number) ? $number : throw new \LogicException('A number is text.'), $this->column("SELECT number FROM invoice WHERE company_id = ? AND document_type = 'invoice' AND number IS NOT NULL ORDER BY issue_date, number", [$id]));
+            $numbers = \array_map(static fn (mixed $number): string => \is_string($number) ? $number : throw new \LogicException('A number is text.'), $this->column("SELECT number FROM invoice WHERE company_id = ? AND document_type = 'invoice' AND number IS NOT NULL ORDER BY issue_date, number", [$id]));
             $sorted = $numbers;
             sort($sorted, \SORT_STRING);
             self::assertSame($sorted, $numbers, 'numbers follow the issue dates');
@@ -137,7 +137,7 @@ final class DemoFixturesTest extends ApiTestCase
             // Cheques and traites are how a Tunisian shop is often paid: the portfolio shows one in each state.
             self::assertSame(
                 [['check', 'cashed'], ['check', 'deposited'], ['check', 'held'], ['check', 'unpaid'], ['draft', 'held']],
-                array_map(static fn (mixed $pair): array => \is_string($pair) ? explode(' ', $pair) : self::fail('A pair is text.'), $this->column("SELECT DISTINCT kind || ' ' || status FROM payment_instrument WHERE company_id = ? ORDER BY 1", [$id])),
+                \array_map(static fn (mixed $pair): array => \is_string($pair) ? explode(' ', $pair) : self::fail('A pair is text.'), $this->column("SELECT DISTINCT kind || ' ' || status FROM payment_instrument WHERE company_id = ? ORDER BY 1", [$id])),
                 "$name holds a cheque in each state and a traite",
             );
             self::assertSame(1, $this->numberOf('SELECT COUNT(*) FROM price_list WHERE company_id = ? AND customer_group_id IS NOT NULL AND is_active', [$id]), "$name has a price list for a customer group");

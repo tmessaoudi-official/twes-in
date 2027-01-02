@@ -58,12 +58,12 @@ final readonly class ReadCountContext
                 $kept[$id->toRfc4122()] = $found[$id->toRfc4122()];
             }
         }
-        $homes = $this->homes->ofProducts(array_map(static fn (Product $product): Uuid => $product->getId(), array_values($kept)), $company->getId());
+        $homes = $this->homes->ofProducts(\array_map(static fn (Product $product): Uuid => $product->getId(), array_values($kept)), $company->getId());
 
-        return array_map(fn (Product $product): array => [
+        return \array_map(fn (Product $product): array => [
             'product' => $product,
             'levels' => $this->movements->levelsOf($company->getId(), $product->getId()),
-            'homes' => array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $homes[$product->getId()->toRfc4122()] ?? []),
+            'homes' => \array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $homes[$product->getId()->toRfc4122()] ?? []),
         ], array_values($kept));
     }
 }

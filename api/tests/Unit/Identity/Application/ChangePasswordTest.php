@@ -54,7 +54,7 @@ final class ChangePasswordTest extends TestCase
 
         self::assertSame('hash:'.self::NEXT, $this->user->getPasswordHash());
         self::assertNotSame($stamp, $this->user->getSecurityStamp(), 'every session opened with the old password ends');
-        self::assertSame(['auth.password_changed'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['auth.password_changed'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testAWrongCurrentPasswordChangesNothingAndIsAudited(): void
@@ -63,7 +63,7 @@ final class ChangePasswordTest extends TestCase
 
         self::assertSame('hash:'.self::CURRENT, $this->user->getPasswordHash());
         // The guess also counts toward the account's lockout, which records it as a failed sign-in does (audit D-4).
-        self::assertSame(['auth.login_failed', 'auth.password_change_refused'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['auth.login_failed', 'auth.password_change_refused'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
         self::assertSame(1, $this->user->getFailedLoginCount());
     }
 
@@ -84,7 +84,7 @@ final class ChangePasswordTest extends TestCase
         $this->change(null)->handle($this->user->getId(), self::CURRENT, self::NEXT);
 
         self::assertSame('hash:'.self::NEXT, $this->user->getPasswordHash());
-        self::assertContains('auth.password_breach_check_skipped', array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertContains('auth.password_breach_check_skipped', \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     /** Its owner reset the password while this change was being checked: what was proved here is no longer the password. */
@@ -95,7 +95,7 @@ final class ChangePasswordTest extends TestCase
         $this->assertRefused(NewPasswordRefused::CURRENT_PASSWORD, fn () => $this->change(meanwhile: $reset)->handle($this->user->getId(), self::CURRENT, self::NEXT));
 
         self::assertSame('hash:chosen-by-its-owner', $this->user->getPasswordHash());
-        self::assertSame(['auth.password_change_refused'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['auth.password_change_refused'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     private function change(?bool $breached = false, ?\Closure $meanwhile = null): ChangePassword

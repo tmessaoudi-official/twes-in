@@ -95,7 +95,7 @@ final readonly class StockWatch implements DeclaresWatch
             $params + ['limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map($item, $rows), $total, $request);
+        return new Page(\array_map($item, $rows), $total, $request);
     }
 
     /**

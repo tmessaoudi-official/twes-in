@@ -62,7 +62,7 @@ final class ReportsTest extends ApiTestCase
         $this->getJson($this->path().'/reports');
 
         self::assertResponseIsSuccessful();
-        $keys = array_map(static fn (mixed $report): mixed => \is_array($report) ? $report['key'] ?? null : null, $this->arrayAt($this->json(), 'reports'));
+        $keys = \array_map(static fn (mixed $report): mixed => \is_array($report) ? $report['key'] ?? null : null, $this->arrayAt($this->json(), 'reports'));
         self::assertSame(['expenses-by-category', 'expenses-by-supplier'], $keys, 'no invoice.read, no takings; no audit.read, no activity');
     }
 
@@ -115,7 +115,7 @@ final class ReportsTest extends ApiTestCase
     {
         $base = $this->path().'/reports/expenses-by-category';
         $file = $this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30');
-        $comparisons = implode(', ', array_map(static fn (ReportComparison $each): string => $each->value, ReportComparison::cases()));
+        $comparisons = implode(', ', \array_map(static fn (ReportComparison $each): string => $each->value, ReportComparison::cases()));
         $refused = [
             $base => ['a report of a period needs one', 'from', 'value_required', []],
             $base.'?from=2026-09-01' => ['a period needs its last day too', 'to', 'value_required', []],
@@ -252,7 +252,7 @@ final class ReportsTest extends ApiTestCase
         $asked = '?from=2026-09-01&to=2026-09-30&netBeforeDiscount=shown&mergedProducts=apart';
         $this->getJson($this->path().'/reports/sales-by-product'.$asked);
         self::assertResponseIsSuccessful();
-        $keys = array_map(static fn (mixed $column): mixed => \is_array($column) ? $column['key'] ?? null : null, $this->arrayAt($this->json(), 'columns'));
+        $keys = \array_map(static fn (mixed $column): mixed => \is_array($column) ? $column['key'] ?? null : null, $this->arrayAt($this->json(), 'columns'));
         self::assertContains('net_before_discount', $keys);
         self::assertContains('merged_into', $keys);
 
@@ -323,7 +323,7 @@ final class ReportsTest extends ApiTestCase
             ['Catégorie', 'Net HT', 'Taxes', 'TTC', 'Dépenses', 'Net HT (Période comparée)', 'Taxes (Période comparée)', 'TTC (Période comparée)', 'Dépenses (Période comparée)'],
             ['Énergie', '100.000', '0.000', '100.000', '1', '40.000', '0.000', '40.000', '1'],
             ['Total', '100.000', '0.000', '100.000', '1', '40.000', '0.000', '40.000', '1'],
-        ], array_map(static fn (string $line): array => str_getcsv($line, escape: ''), $this->fileLines($file)));
+        ], \array_map(static fn (string $line): array => str_getcsv($line, escape: ''), $this->fileLines($file)));
         self::assertSame(
             ['Category', 'Net', 'Taxes', 'Gross', 'Expenses', 'Net (Period compared)', 'Taxes (Period compared)', 'Gross (Period compared)', 'Expenses (Period compared)'],
             str_getcsv($this->fileLines($file, 'en')[0], escape: ''),

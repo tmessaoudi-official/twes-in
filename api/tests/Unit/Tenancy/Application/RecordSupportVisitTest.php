@@ -67,7 +67,7 @@ final class RecordSupportVisitTest extends TestCase
         $visit->read($grant, $company, $user, 'api_customers_get_collection');
 
         self::assertSame([], $this->asked->getArrayCopy());
-        self::assertSame([RecordSupportVisit::READ, RecordSupportVisit::READ], array_map(static fn ($entry): string => $entry->action, $audit->entries));
+        self::assertSame([RecordSupportVisit::READ, RecordSupportVisit::READ], \array_map(static fn ($entry): string => $entry->action, $audit->entries));
     }
 
     private function visit(string $every, bool $alreadyRead, ?InMemoryAuditTrail $audit = null): RecordSupportVisit

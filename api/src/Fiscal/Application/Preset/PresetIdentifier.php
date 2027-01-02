@@ -88,7 +88,7 @@ final readonly class PresetIdentifier
         if (IdentifierRules::COMPANY === $holder || [] === $this->foreignPatterns) {
             return $this->pattern;
         }
-        $bodies = array_map(static fn (string $pattern): string => substr($pattern, 1, -1), [$this->pattern, ...array_values($this->foreignPatterns)]);
+        $bodies = \array_map(static fn (string $pattern): string => substr($pattern, 1, -1), [$this->pattern, ...array_values($this->foreignPatterns)]);
 
         return '^(?:'.implode('|', $bodies).')$';
     }

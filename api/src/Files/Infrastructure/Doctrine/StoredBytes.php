@@ -30,7 +30,7 @@ final readonly class StoredBytes
     /** @return list<Uuid> every company, whose folders are read one by one */
     public function companies(): array
     {
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->connection->fetchFirstColumn('SELECT id FROM company ORDER BY id'));
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->connection->fetchFirstColumn('SELECT id FROM company ORDER BY id'));
     }
 
     /** @return list<Uuid> the companies the storage keeps a folder of and the database no longer holds */
@@ -53,7 +53,7 @@ final readonly class StoredBytes
     /** @return array{missing: list<string>, unnamed: array<string, \DateTimeImmutable>} */
     public function of(Uuid $company): array
     {
-        $rows = array_flip(array_map(Rows::text(...), $this->connection->fetchFirstColumn('SELECT storage_key FROM file WHERE company_id = ?', [$company->toRfc4122()])));
+        $rows = array_flip(\array_map(Rows::text(...), $this->connection->fetchFirstColumn('SELECT storage_key FROM file WHERE company_id = ?', [$company->toRfc4122()])));
         $missing = $rows;
         $unnamed = [];
         foreach ($this->storage->keysUnder('companies/'.$company->toRfc4122()) as $key => $written) {

@@ -52,7 +52,9 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
     /**
      * When the deletion becomes final.
      *
-     * @throws StepUpRequired|SoleOwner|OperatorAccount
+     * @throws StepUpRequired
+     * @throws SoleOwner
+     * @throws OperatorAccount
      */
     public function request(Uuid $userId): \DateTimeImmutable
     {

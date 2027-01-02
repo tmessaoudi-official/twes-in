@@ -51,7 +51,7 @@ final readonly class TellClosedCompaniesNearRemoval
         $now = $this->clock->now();
         $noticed = new \DateTimeImmutable($now->format('Y-m-d'))->modify(\sprintf('+%d days', $this->noticeDays));
         $told = 0;
-        foreach (array_map(static fn (Company $company): Uuid => $company->getId(), $this->companies->closedDownNearingRemoval($noticed)) as $companyId) {
+        foreach (\array_map(static fn (Company $company): Uuid => $company->getId(), $this->companies->closedDownNearingRemoval($noticed)) as $companyId) {
             try {
                 $told += $this->transactions->run(fn (): bool => $this->tell($companyId, $now, $noticed->modify('-1 day'))) ? 1 : 0;
             } catch (\Throwable $failure) {

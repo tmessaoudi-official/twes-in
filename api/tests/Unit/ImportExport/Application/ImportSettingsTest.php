@@ -38,7 +38,7 @@ final class ImportSettingsTest extends TestCase
     public function testTheEncodingsOfferedAreAutomaticAndEveryOneAFileMayBeReadIn(): void
     {
         self::assertSame(
-            [ImportSettings::AUTOMATIC, ...array_map(static fn (TextEncoding $encoding): string => $encoding->value, TextEncoding::cases())],
+            [ImportSettings::AUTOMATIC, ...\array_map(static fn (TextEncoding $encoding): string => $encoding->value, TextEncoding::cases())],
             $this->settings()[ImportSettings::CSV_ENCODING]->choices,
         );
     }

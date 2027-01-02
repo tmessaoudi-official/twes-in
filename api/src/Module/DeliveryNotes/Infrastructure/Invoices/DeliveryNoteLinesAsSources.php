@@ -47,7 +47,7 @@ final readonly class DeliveryNoteLinesAsSources implements SourceDeliveryNoteLin
             ->join('l.deliveryNote', 'n')
             ->where('l.id IN (:lines)')
             ->andWhere('n.company = :company')
-            ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
+            ->setParameter('lines', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery()
             ->getResult();
@@ -74,7 +74,7 @@ final readonly class DeliveryNoteLinesAsSources implements SourceDeliveryNoteLin
             ->join('l.deliveryNote', 'n')
             ->where('l.id IN (:lines)')
             ->andWhere('n.company = :company')
-            ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
+            ->setParameter('lines', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->orderBy('numberLength')
             ->addOrderBy('n.number')
@@ -92,6 +92,6 @@ final readonly class DeliveryNoteLinesAsSources implements SourceDeliveryNoteLin
             $notes[$id]['lines'][] = $row['line']->toRfc4122();
         }
 
-        return array_values(array_map(static fn (array $note): SourceDeliveryNote => new SourceDeliveryNote($note['id'], $note['number'], $note['lines']), $notes));
+        return array_values(\array_map(static fn (array $note): SourceDeliveryNote => new SourceDeliveryNote($note['id'], $note['number'], $note['lines']), $notes));
     }
 }

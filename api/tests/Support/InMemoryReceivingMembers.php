@@ -30,7 +30,7 @@ final class InMemoryReceivingMembers implements ReceivingMembers
 
     public function rename(Company $company, Uuid $userId, string $name): void
     {
-        $this->members[$company->getId()->toRfc4122()] = array_map(
+        $this->members[$company->getId()->toRfc4122()] = \array_map(
             static fn (ReceivingMember $member): ReceivingMember => $member->userId->equals($userId) ? new ReceivingMember($userId, $name) : $member,
             $this->members[$company->getId()->toRfc4122()] ?? [],
         );

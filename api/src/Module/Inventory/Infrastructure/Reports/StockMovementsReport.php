@@ -143,7 +143,7 @@ final readonly class StockMovementsReport implements DeclaresReport
         $from = $period->from->format('Y-m-d');
         $to = $period->to->format('Y-m-d');
 
-        return array_map(static function (array $row) use ($located, $from, $to): ReportRow {
+        return \array_map(static function (array $row) use ($located, $from, $to): ReportRow {
             $product = self::text($row['product_id']);
             $cells = [
                 'product' => self::text($row['name']),

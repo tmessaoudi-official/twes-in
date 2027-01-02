@@ -160,7 +160,7 @@ final class ProductsTest extends ApiTestCase
             ['ART-001', '1487.500', '250.0000', '20.0', '25.0'],
             ['ART-002', '0.000', '-12.5000', null, '-100.0'],
             ['ART-003', '1250.000', null, null, null],
-        ], array_map($figures, $this->jsonList()), 'a price of nothing leaves no share of the price, a cost of nothing no margin; the markup is a share of the cost');
+        ], \array_map($figures, $this->jsonList()), 'a price of nothing leaves no share of the price, a cost of nothing no margin; the markup is a share of the cost');
 
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertNotNull($company);
@@ -171,7 +171,7 @@ final class ProductsTest extends ApiTestCase
             ['ART-001', '1487.500', null, null, null],
             ['ART-002', '0.000', null, null, null],
             ['ART-003', '1250.000', null, null, null],
-        ], array_map($figures, $this->jsonList()), 'a margin tells the cost');
+        ], \array_map($figures, $this->jsonList()), 'a margin tells the cost');
     }
 
     public function testWhatTheCompanyOrTheShapeRefusesAnswersUnprocessableNamingTheField(): void

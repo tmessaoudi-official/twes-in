@@ -45,9 +45,9 @@ final readonly class ReadOnHand
     public function at(Company $company, Uuid $establishmentId, array $productIds): array
     {
         $kept = array_values(array_filter($this->products->ofIdsInCompany($productIds, $company->getId()), fn (Product $product): bool => $this->stock->tracked($product->standingFor())));
-        $totals = $this->movements->totalsOf($company->getId(), array_map(static fn (Product $product): Uuid => $product->standingFor()->getId(), $kept), StockQuarantineSettings::counted($this->settings, $company), $establishmentId);
+        $totals = $this->movements->totalsOf($company->getId(), \array_map(static fn (Product $product): Uuid => $product->standingFor()->getId(), $kept), StockQuarantineSettings::counted($this->settings, $company), $establishmentId);
 
-        return array_map(static fn (Product $product): array => ['product' => $product, 'onHand' => $totals[$product->standingFor()->getId()->toRfc4122()] ?? '0.000'], $kept);
+        return \array_map(static fn (Product $product): array => ['product' => $product, 'onHand' => $totals[$product->standingFor()->getId()->toRfc4122()] ?? '0.000'], $kept);
     }
 
     /**

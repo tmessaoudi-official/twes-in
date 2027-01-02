@@ -27,7 +27,7 @@ final class InMemoryStoredFiles implements StoredFileRepository
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        return array_values(array_filter($this->files, static fn (StoredFile $file): bool => $file->getCompany()->getId()->equals($companyId) && \in_array($file->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true)));
+        return array_values(array_filter($this->files, static fn (StoredFile $file): bool => $file->getCompany()->getId()->equals($companyId) && \in_array($file->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true)));
     }
 
     public function remove(StoredFile $file): void
@@ -37,11 +37,11 @@ final class InMemoryStoredFiles implements StoredFileRepository
 
     public function bytesOfCompany(Uuid $companyId): int
     {
-        return array_sum(array_map(static fn (StoredFile $file): int => $file->getCompany()->getId()->equals($companyId) ? $file->getSize() : 0, $this->files));
+        return array_sum(\array_map(static fn (StoredFile $file): int => $file->getCompany()->getId()->equals($companyId) ? $file->getSize() : 0, $this->files));
     }
 
     public function storageKeysOfCompany(Uuid $companyId): array
     {
-        return array_values(array_map(static fn (StoredFile $file): string => $file->getStorageKey(), array_filter($this->files, static fn (StoredFile $file): bool => $file->getCompany()->getId()->equals($companyId))));
+        return array_values(\array_map(static fn (StoredFile $file): string => $file->getStorageKey(), array_filter($this->files, static fn (StoredFile $file): bool => $file->getCompany()->getId()->equals($companyId))));
     }
 }

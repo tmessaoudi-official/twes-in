@@ -22,7 +22,7 @@ final readonly class LegalLanguages
     /** @return list<LegalLanguage> in the catalogue's order */
     public function all(): array
     {
-        return array_map(LegalLanguage::of(...), $this->languages->legal());
+        return \array_map(LegalLanguage::of(...), $this->languages->legal());
     }
 
     /** The language a tag names, or null for anything the pages are not written in. */
@@ -42,6 +42,6 @@ final readonly class LegalLanguages
             fn (string $tag): bool => $tag !== $language->value && \in_array($tag, $this->languages->legal(), true),
         ));
 
-        return [$language, ...array_map(LegalLanguage::of(...), $instead)];
+        return [$language, ...\array_map(LegalLanguage::of(...), $instead)];
     }
 }

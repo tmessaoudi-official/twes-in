@@ -68,7 +68,7 @@ final readonly class StockMovementExport implements DeclaresExport
             // What the list marks on a row is a column of its file, read once for the page as the list reads it.
             $short = array_flip($this->stock->soldWithoutStock($company, $answer->items));
             // A receipt taken back waits for its cost no more, as the list says of it.
-            $reversed = $this->movements->reversalsOf(array_map(static fn (StockMovement $movement) => $movement->getId(), $answer->items), $company->getId());
+            $reversed = $this->movements->reversalsOf(\array_map(static fn (StockMovement $movement) => $movement->getId(), $answer->items), $company->getId());
             foreach ($answer->items as $movement) {
                 $id = $movement->getId()->toRfc4122();
                 yield self::row($movement, $moments, isset($short[$id]), isset($reversed[$id]));

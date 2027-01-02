@@ -82,10 +82,10 @@ final readonly class PickProducts
     {
         $photos = [] === $products ? [] : $this->photos->mainPhotoIdsOf(
             $company->getId(),
-            array_map(static fn (Product $product): Uuid => $product->getId(), $products),
+            \array_map(static fn (Product $product): Uuid => $product->getId(), $products),
         );
 
-        return array_map(static fn (Product $product): array => self::row($product, $photos[$product->getId()->toRfc4122()] ?? null), $products);
+        return \array_map(static fn (Product $product): array => self::row($product, $photos[$product->getId()->toRfc4122()] ?? null), $products);
     }
 
     /** @return array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, active: bool, mainPhotoId: string|null} */

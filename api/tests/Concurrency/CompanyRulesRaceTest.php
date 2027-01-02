@@ -104,7 +104,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
             'invite' => $invite,
         ]);
 
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
         self::assertStringContainsString('Your role in this company does not', $outcomes[1]->message, self::said($outcomes));
         $connection = $this->em()->getConnection();
         self::assertSame(3, Rows::int($connection->fetchOne('SELECT count(*) FROM membership WHERE company_id = ?', [$company->toRfc4122()])), 'the administrator alone is gone');
@@ -118,7 +118,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
             'owners' => [$this->ali->getUser()->getId()->toRfc4122(), $this->sonia->getUser()->getId()->toRfc4122()],
         ]);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
         $connection = $this->em()->getConnection();
         self::assertSame(2, Rows::int($connection->fetchOne('SELECT count(*) FROM support_grant WHERE company_id = ?', [$this->company->getId()->toRfc4122()])));
         self::assertSame(1, Rows::int($connection->fetchOne('SELECT count(*) FROM support_grant WHERE company_id = ? AND ended_at IS NULL', [$this->company->getId()->toRfc4122()])), 'the second ended the first');
@@ -131,7 +131,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
 
         $outcomes = Race::run(LeaveACompanyOwnerless::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'staying' => $this->ali->getUser()->getId()->toRfc4122()]);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
         self::assertSame(1, $this->owners(), 'the account of a company\'s only owner is kept: '.self::said($outcomes));
     }
 
@@ -222,7 +222,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
     /** @param list<Outcome> $outcomes */
     private static function assertOneDone(array $outcomes): void
     {
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
         self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, self::said($outcomes));
     }
@@ -230,6 +230,6 @@ final class CompanyRulesRaceTest extends ApiTestCase
     /** @param list<Outcome> $outcomes */
     private static function said(array $outcomes): string
     {
-        return implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        return implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
     }
 }

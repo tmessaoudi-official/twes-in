@@ -75,7 +75,7 @@ final class ArrangeVenueTest extends TestCase
         $this->venue->addArea($this->company, $this->establishment->getId(), 'Étage 1', 1, $this->actor);
         $ground = $this->venue->addArea($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, $this->actor);
 
-        self::assertSame(['Rez-de-chaussée', 'Étage 1'], array_map(static fn ($a) => $a->getName(), $this->venue->areas($this->company)));
+        self::assertSame(['Rez-de-chaussée', 'Étage 1'], \array_map(static fn ($a) => $a->getName(), $this->venue->areas($this->company)));
         self::assertSame($ground->getId()->toRfc4122(), $this->venue->areas($this->company)[0]->getId()->toRfc4122());
 
         try {
@@ -99,7 +99,7 @@ final class ArrangeVenueTest extends TestCase
                 ['venue_spot', 'venue_spot.created'],
                 ['venue_spot', 'venue_spot.revised'],
             ],
-            array_map(static fn (AuditEntry $entry) => [$entry->entityType, $entry->action], $this->audit->entries),
+            \array_map(static fn (AuditEntry $entry) => [$entry->entityType, $entry->action], $this->audit->entries),
         );
         self::assertSame('5.400', $this->spots->ofArea($ground->getId())[0]->getRect()->y);
     }
@@ -126,7 +126,7 @@ final class ArrangeVenueTest extends TestCase
 
         self::assertSame(
             [StructureKind::Wall, StructureKind::Door],
-            array_map(static fn ($s) => $s->getKind(), $this->venue->structuresOf($this->company, $ground->getId())),
+            \array_map(static fn ($s) => $s->getKind(), $this->venue->structuresOf($this->company, $ground->getId())),
         );
         // A wall is not a spot: drawing the building leaves the stock drawing of that floor untouched.
         self::assertSame([], $this->spots->ofArea($ground->getId()));

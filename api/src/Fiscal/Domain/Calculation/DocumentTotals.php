@@ -41,7 +41,7 @@ final readonly class DocumentTotals
     public function savings(): string
     {
         return (string) Decimal::sum([
-            ...array_map(static fn (LineTotals $line) => Decimal::of($line->discount), $this->lines),
+            ...\array_map(static fn (LineTotals $line) => Decimal::of($line->discount), $this->lines),
             Decimal::of($this->documentDiscount),
         ]);
     }

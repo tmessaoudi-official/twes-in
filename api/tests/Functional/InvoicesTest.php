@@ -145,10 +145,10 @@ final class InvoicesTest extends ApiTestCase
         // of it, 12.268, is withheld from what is due, and the stamp adds 1.000 to the total.
         self::assertSame(['2150.000', '1125.000', '1025.000'], [$invoice['subtotalNet'], $invoice['documentDiscount'], $invoice['totalNet']]);
         $taxes = $this->arrayAt($invoice, 'taxes');
-        self::assertSame([['TVA19', '195.882'], ['FODEC', '5.959']], array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')), 'in the order they first appear');
-        self::assertSame([['TIMBRE', '1.000']], array_map(static fn (mixed $charge): array => \is_array($charge) ? [$charge['code'], $charge['amount']] : [], $this->arrayAt($invoice, 'fixedTaxes')));
+        self::assertSame([['TVA19', '195.882'], ['FODEC', '5.959']], \array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')), 'in the order they first appear');
+        self::assertSame([['TIMBRE', '1.000']], \array_map(static fn (mixed $charge): array => \is_array($charge) ? [$charge['code'], $charge['amount']] : [], $this->arrayAt($invoice, 'fixedTaxes')));
         self::assertSame(['201.841', '1227.841'], [$invoice['totalTax'], $invoice['total']]);
-        self::assertSame([['RS1', '1226.841', '12.268']], array_map(static fn (mixed $held): array => \is_array($held) ? [$held['code'], $held['base'], $held['amount']] : [], $this->arrayAt($invoice, 'withholdings')));
+        self::assertSame([['RS1', '1226.841', '12.268']], \array_map(static fn (mixed $held): array => \is_array($held) ? [$held['code'], $held['base'], $held['amount']] : [], $this->arrayAt($invoice, 'withholdings')));
         self::assertSame('1215.573', $invoice['amountDue']);
         // What the customer owes once the withholding is off, counted here so the screen never redoes it.
         self::assertSame('1215.573', $invoice['netToPay']);
@@ -177,11 +177,11 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('invoices.csv', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
         $lines = $this->exported();
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         self::assertCount(3, $lines, 'the header, the issued invoice and the draft');
         $byNumber = [];
         foreach (\array_slice($lines, 1) as $line) {
-            $row = array_combine($header, array_map(strval(...), str_getcsv($line, escape: '')));
+            $row = array_combine($header, \array_map(\strval(...), str_getcsv($line, escape: '')));
             $byNumber[$row['number']] = $row;
         }
         $first = $byNumber[$number];
@@ -533,7 +533,7 @@ final class InvoicesTest extends ApiTestCase
         $this->em()->flush();
         $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1', 'lotCode' => ' L-1 ']]]));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertSame([['L-1', 'lot']], array_map(static fn (array $line): array => [$line['lotCode'] ?? null, $line['productTracking'] ?? null], $this->lines($this->json())));
+        self::assertSame([['L-1', 'lot']], \array_map(static fn (array $line): array => [$line['lotCode'] ?? null, $line['productTracking'] ?? null], $this->lines($this->json())));
     }
 
     // docs/SPEC.md § 7, 2026-09-26 22:24: a company's documents carry its logo; an issued one keeps the logo it was issued with.
@@ -928,7 +928,7 @@ final class InvoicesTest extends ApiTestCase
      */
     private static function choicesOf(array $cases): string
     {
-        return implode(', ', array_map(static fn (\BackedEnum $each): string => (string) $each->value, $cases));
+        return implode(', ', \array_map(static fn (\BackedEnum $each): string => (string) $each->value, $cases));
     }
 
     public function testADesignPreviewAsksForTheSettingsAndForReadingInvoices(): void
@@ -1322,7 +1322,7 @@ final class InvoicesTest extends ApiTestCase
         $this->getJson($this->path($id));
         $paid = $this->arrayAt($this->json(), 'payments');
         self::assertSame(['partially_paid', '100.000', bcsub($due, '100', 3)], [$this->json()['status'], $this->json()['amountPaid'], $this->json()['amountDue']]);
-        self::assertSame([[$today, '100.000', 'check', 'CHQ-1', $cashed['paymentId']]], array_map(static fn (mixed $payment): array => \is_array($payment) ? [$payment['date'], $payment['amount'], $payment['method'], $payment['reference'], $payment['id']] : [], $paid));
+        self::assertSame([[$today, '100.000', 'check', 'CHQ-1', $cashed['paymentId']]], \array_map(static fn (mixed $payment): array => \is_array($payment) ? [$payment['date'], $payment['amount'], $payment['method'], $payment['reference'], $payment['id']] : [], $paid));
         $this->sendJson('DELETE', $this->path($id).'/payments/'.$this->stringAt($cashed, 'paymentId'));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'the payment that cashed a cheque is kept');
         self::assertSame(['payment_kept_cashed', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
@@ -1784,7 +1784,7 @@ final class InvoicesTest extends ApiTestCase
             $this->getJson($this->path().'?'.$query);
             self::assertResponseIsSuccessful($query);
             // A draft's number is null, so it is named rather than read as an empty column.
-            $shown = array_map(
+            $shown = \array_map(
                 static fn (array $row): string => \is_string($row['number'] ?? null) ? $row['number'] : self::DRAFT,
                 $this->jsonList(),
             );
@@ -1942,7 +1942,7 @@ final class InvoicesTest extends ApiTestCase
      */
     private function lines(array $body): array
     {
-        return array_values(array_filter($this->arrayAt($body, 'lines'), is_array(...)));
+        return array_values(array_filter($this->arrayAt($body, 'lines'), \is_array(...)));
     }
 
     /**
@@ -2034,7 +2034,7 @@ final class InvoicesTest extends ApiTestCase
     {
         $container = static::getContainer();
         $check = new CheckInvoicesInBulk($container->get(InvoiceRepository::class), $container->get(PaymentInstrumentRepository::class), $container->get(ClockInterface::class), new ParameterListLimits([ListLimits::SELECTION => 120]));
-        $ids = static fn (int $count): array => array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
+        $ids = static fn (int $count): array => \array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
 
         self::assertCount(101, $check->check($this->company, BulkAction::Export, $ids(101)), 'more than a page, within the limit');
         try {
@@ -2056,7 +2056,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         // Said on the selection with its limit, so the list says how many it takes rather than « could not be checked ».
         self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals());
-        $many = array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost()));
+        $many = \array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost()));
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => $many]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'one more than the operator lets a selection hold');
         self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals());
@@ -2236,7 +2236,7 @@ final class InvoicesTest extends ApiTestCase
         if ($proved) {
             $this->stepUp('password-1234');
         }
-        $many = implode('&', array_map(static fn (int $n): string => \sprintf('id[]=0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost())));
+        $many = implode('&', \array_map(static fn (int $n): string => \sprintf('id[]=0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost())));
         // Each said as a violation with its reason, so the menu says what to change rather than to try again.
         $selection = ['propertyPath' => 'id', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]];
         $nothing = ['propertyPath' => '', 'reason' => 'nothing_to_print', 'params' => []];
@@ -2351,7 +2351,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertIsNumeric($secondDue);
         $total = bcadd($firstDue, $secondDue, 3);
 
-        $body = ['method' => 'transfer', 'date' => $today, 'reference' => 'VIR-42', 'rows' => array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $rows)];
+        $body = ['method' => 'transfer', 'date' => $today, 'reference' => 'VIR-42', 'rows' => \array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $rows)];
         $this->postJson($this->path().'/bulk-payments', $body);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
@@ -2381,7 +2381,7 @@ final class InvoicesTest extends ApiTestCase
         $today = $this->today();
         $first = $this->issuedInvoice();
         $second = $this->issuedInvoice();
-        $seen = array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $this->cashPreview($today, [$first, $second]));
+        $seen = \array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $this->cashPreview($today, [$first, $second]));
         $this->postJson($this->path($second).'/payments', ['date' => $today, 'amount' => '1', 'method' => 'cash', 'reference' => null, 'notes' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
@@ -2395,7 +2395,7 @@ final class InvoicesTest extends ApiTestCase
         $this->getJson($this->path($first));
         self::assertSame('issued', $this->json()['status'], 'nothing recorded when one row no longer holds');
 
-        $fresh = array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $this->cashPreview($today, [$first, $second]));
+        $fresh = \array_map(static fn (array $row): array => ['id' => $row['id'], 'amount' => $row['amount']], $this->cashPreview($today, [$first, $second]));
         $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => [$fresh[0]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'a selection of one is its own selection');
         $third = $this->issuedInvoice();
@@ -2603,7 +2603,7 @@ final class InvoicesTest extends ApiTestCase
 
         $this->getJson($this->companyPath().'/invoice-options/customers/'.$this->customerId.'/receivers');
         self::assertResponseIsSuccessful();
-        self::assertSame([[$ahmed, 'Ahmed Ben Salah']], array_map(static fn (array $row): array => [$row['contactId'] ?? null, $row['name'] ?? null], $this->jsonList()), 'the contacts an invoice offers, by name');
+        self::assertSame([[$ahmed, 'Ahmed Ben Salah']], \array_map(static fn (array $row): array => [$row['contactId'] ?? null, $row['name'] ?? null], $this->jsonList()), 'the contacts an invoice offers, by name');
 
         $this->postJson($this->path(), $this->invoice(['lines' => $goods, 'receivedBy' => ['contactId' => $ahmed]]));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -2931,12 +2931,12 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $id = $this->stringAt($this->json(), 'id');
         $lines = $this->arrayAt($this->json(), 'lines');
-        self::assertSame([['150.000', null, '850.000']], array_map(null, array_column($lines, 'discountAmount'), array_column($lines, 'discountRate'), array_column($lines, 'net')));
+        self::assertSame([['150.000', null, '850.000']], \array_map(null, array_column($lines, 'discountAmount'), array_column($lines, 'discountRate'), array_column($lines, 'net')));
         self::assertSame(['850.000', '161.500', '1011.500'], [$this->json()['subtotalNet'], $this->json()['totalTax'], $this->json()['total']]);
 
         $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $this->storedVersion('invoice', $id), 'documentTaxComponentIds' => [], 'lines' => [[...$line, 'discountAmount' => '100']]]));
         $revised = $this->arrayAt($this->json(), 'lines');
-        self::assertSame([['100.000', '900.000']], array_map(null, array_column($revised, 'discountAmount'), array_column($revised, 'net')), 'a revision changing the amount alone changes the line');
+        self::assertSame([['100.000', '900.000']], \array_map(null, array_column($revised, 'discountAmount'), array_column($revised, 'net')), 'a revision changing the amount alone changes the line');
 
         $this->postJson($this->path($id).'/duplicate', null);
         self::assertSame(['100.000'], array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), 'a copy keeps it');
@@ -2945,7 +2945,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->postJson($this->path($id).'/credit-notes', ['creditNoteReason' => 'Retour']);
         $credit = $this->json();
-        self::assertSame([['100.000', '-900.000']], array_map(null, array_column($this->arrayAt($credit, 'lines'), 'discountAmount'), array_column($this->arrayAt($credit, 'lines'), 'net')), 'a credit note gives it back with the line');
+        self::assertSame([['100.000', '-900.000']], \array_map(null, array_column($this->arrayAt($credit, 'lines'), 'discountAmount'), array_column($this->arrayAt($credit, 'lines'), 'net')), 'a credit note gives it back with the line');
     }
 
     /**

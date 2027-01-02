@@ -45,7 +45,7 @@ final readonly class LeftOutTaxes
     /** @return array{company_left_out: string} the families the company's own VAT regime leaves out */
     public function parameters(Company $company): array
     {
-        $families = array_map(static fn ($family): string => $family->value, $this->excluded->companyRegime($company)->excludedFamilies ?? []);
+        $families = \array_map(static fn ($family): string => $family->value, $this->excluded->companyRegime($company)->excludedFamilies ?? []);
 
         return ['company_left_out' => '{'.implode(',', $families).'}'];
     }

@@ -177,6 +177,6 @@ final class ProductCheckTest extends TestCase
     private function reprice(Product $product, string $price): void
     {
         $details = $product->getDetails()->withUnitPriceNet($price);
-        $product->revise($product->getReference(), $details, $this->piece, $product->getCategory(), array_map(Uuid::fromString(...), $product->getDefaultTaxComponentIds()), true, $this->now);
+        $product->revise($product->getReference(), $details, $this->piece, $product->getCategory(), \array_map(Uuid::fromString(...), $product->getDefaultTaxComponentIds()), true, $this->now);
     }
 }

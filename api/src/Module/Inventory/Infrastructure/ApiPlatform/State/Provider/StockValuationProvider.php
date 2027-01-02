@@ -37,7 +37,7 @@ final readonly class StockValuationProvider implements ProviderInterface
 
         $resource = new StockValuationResource();
         $resource->total = $valuation->total;
-        $resource->lines = array_map(static fn (StockValuationLine $line): array => [
+        $resource->lines = \array_map(static fn (StockValuationLine $line): array => [
             'productId' => $line->productId,
             'productReference' => $line->productReference,
             'productName' => $line->productName,

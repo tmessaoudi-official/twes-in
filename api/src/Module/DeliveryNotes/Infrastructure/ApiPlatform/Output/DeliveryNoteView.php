@@ -63,17 +63,17 @@ final readonly class DeliveryNoteView
         }
         $company = $notes[0]->getCompany();
         $this->totals->prepare($company);
-        $lines = array_merge(...array_map(static fn (DeliveryNote $note): array => array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines()), $notes));
+        $lines = array_merge(...\array_map(static fn (DeliveryNote $note): array => \array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines()), $notes));
         $mayOpen = $this->modules->isEnabled($company->getId(), self::INVOICES) && $this->guard->may($company, InvoicePermission::READ);
         $carrying = [] === $lines || !$mayOpen ? [] : $this->invoiced->carrying($company->getId(), $lines);
 
         $quoteOfLine = $this->quotesDelivered($notes);
         $invoiceOfLine = $mayOpen ? $this->invoicesDelivered($notes) : [];
-        $drafts = array_values(array_map(static fn (DeliveryNote $note) => $note->getId(), array_filter($notes, static fn (DeliveryNote $note): bool => DeliveryNoteStatus::Draft === $note->getStatus())));
+        $drafts = array_values(\array_map(static fn (DeliveryNote $note) => $note->getId(), array_filter($notes, static fn (DeliveryNote $note): bool => DeliveryNoteStatus::Draft === $note->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'delivery_note', $drafts);
         $discounts = $this->discounts->of($company, $notes);
 
-        return array_map(function (DeliveryNote $note) use ($carrying, $quoteOfLine, $invoiceOfLine, $withReceiverRule, $deleteAlone, $discounts): DeliveryNoteResource {
+        return \array_map(function (DeliveryNote $note) use ($carrying, $quoteOfLine, $invoiceOfLine, $withReceiverRule, $deleteAlone, $discounts): DeliveryNoteResource {
             $resource = DeliveryNoteResource::of($note, $this->totals->of($note, [], $discounts), self::carryingNote($note, $carrying), self::quoteOf($note, $quoteOfLine), self::invoiceOf($note, $invoiceOfLine), $withReceiverRule ? DeliveryNoteSettings::receiverRule($this->settings, $note) : null, $discounts);
             $resource->offersCancel = !isset($deleteAlone[$note->getId()->toRfc4122()]);
 
@@ -185,7 +185,7 @@ final readonly class DeliveryNoteView
      */
     private static function carryingNote(DeliveryNote $note, array $carrying): array
     {
-        $lines = array_map(static fn (DeliveryNoteLine $line): string => $line->getId()->toRfc4122(), $note->getLines());
+        $lines = \array_map(static fn (DeliveryNoteLine $line): string => $line->getId()->toRfc4122(), $note->getLines());
 
         return array_values(array_filter($carrying, static fn (CarryingInvoice $invoice): bool => [] !== array_intersect($invoice->deliveryNoteLineIds, $lines)));
     }

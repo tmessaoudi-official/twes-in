@@ -34,7 +34,7 @@ final class BusinessDefaultSettingsTest extends TestCase
     {
         self::assertSame(
             ['document.payment_terms_days', 'document.language', 'document.printed_notes', 'document.how_to_pay', 'document.amount_in_words', 'document.late_payment_rate', 'document.exemption_reference', 'document.layout', 'document.accent', 'document.watermark_intensity', 'document.watermark_copies', 'document.watermark_spread', 'document.watermark_turn', 'document.logo_width', 'document.logo_height', 'document.logo_keep_proportions', 'document.paid_stamp', 'document.savings_line', 'document.names_as_issued', 'document.look_as_issued', 'credit.limit'],
-            array_map(static fn (SettingDefinition $definition) => $definition->key, $this->catalog->ofChain(SettingChain::Parties)),
+            \array_map(static fn (SettingDefinition $definition) => $definition->key, $this->catalog->ofChain(SettingChain::Parties)),
         );
         $terms = $this->definition('document.payment_terms_days');
         self::assertSame(30, $terms->default);
@@ -49,7 +49,7 @@ final class BusinessDefaultSettingsTest extends TestCase
         $layout = $this->definition('document.layout');
         $accent = $this->definition('document.accent');
 
-        self::assertSame(array_map(static fn (DocumentLayout $each): string => $each->value, DocumentLayout::cases()), $layout->choices);
+        self::assertSame(\array_map(static fn (DocumentLayout $each): string => $each->value, DocumentLayout::cases()), $layout->choices);
         self::assertSame([DocumentLayout::Classic->value, DocumentDesign::DEFAULT_ACCENT], [$layout->default, $accent->default]);
         self::assertSame([[SettingLevel::Company], [SettingLevel::Company]], [$layout->overridableAt, $accent->overridableAt]);
         self::assertNotNull($accent->refusal('red;}body{display:none'));
@@ -64,10 +64,10 @@ final class BusinessDefaultSettingsTest extends TestCase
         $turn = $this->definition('document.watermark_turn');
         $default = new DocumentWatermark();
 
-        self::assertSame(array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()), $intensity->choices);
-        self::assertSame(array_map(strval(...), DocumentWatermark::COPIES), $copies->choices);
-        self::assertSame(array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases()), $spread->choices);
-        self::assertSame(array_map(strval(...), DocumentWatermark::TURNS), $turn->choices);
+        self::assertSame(\array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()), $intensity->choices);
+        self::assertSame(\array_map(\strval(...), DocumentWatermark::COPIES), $copies->choices);
+        self::assertSame(\array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases()), $spread->choices);
+        self::assertSame(\array_map(\strval(...), DocumentWatermark::TURNS), $turn->choices);
         self::assertSame([$default->intensity->value, (string) $default->copies, $default->spread->value, (string) $default->turn], [$intensity->default, $copies->default, $spread->default, $turn->default]);
         foreach ([$intensity, $copies, $spread, $turn] as $each) {
             self::assertSame([SettingLevel::Company], $each->overridableAt, $each->key);
@@ -107,7 +107,7 @@ final class BusinessDefaultSettingsTest extends TestCase
     {
         self::assertSame(
             ['article.default_unit', 'article.stock_tracking', 'article.traceability', 'article.show_price_excl_tax'],
-            array_map(static fn (SettingDefinition $definition) => $definition->key, $this->catalog->ofChain(SettingChain::Articles)),
+            \array_map(static fn (SettingDefinition $definition) => $definition->key, $this->catalog->ofChain(SettingChain::Articles)),
         );
         $unit = $this->definition('article.default_unit');
         self::assertSame('C62', $unit->default);

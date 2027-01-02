@@ -97,7 +97,7 @@ final class QuotesTest extends ApiTestCase
         self::assertSame(['2250.000', '60.000'], array_column($this->arrayAt($quote, 'lines'), 'net'));
         // FODEC 1 % of 2250 enters the VAT base of its line: VAT 19 % of (2272.5 + 60). No stamp: that is the invoice's.
         $taxes = $this->arrayAt($quote, 'taxes');
-        self::assertSame([['FODEC', '22.500'], ['TVA19', '443.175']], array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')));
+        self::assertSame([['FODEC', '22.500'], ['TVA19', '443.175']], \array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')));
         self::assertSame(['2310.000', '0.000', '465.675', '2775.675'], [$quote['subtotalNet'], $quote['documentDiscount'], $quote['totalTax'], $quote['total']]);
         self::assertSame('[]', $this->em()->getConnection()->fetchOne("SELECT changes::text FROM audit_log WHERE action = 'quote.created'"));
 
@@ -118,7 +118,7 @@ final class QuotesTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $taxes = $this->arrayAt($this->json(), 'taxes');
-        self::assertSame([['TVA19', '19.000']], array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')), 'the stated empty list stays untaxed');
+        self::assertSame([['TVA19', '19.000']], \array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')), 'the stated empty list stays untaxed');
     }
 
     public function testWhatTheShapeOrTheCompanyRefusesAnswersUnprocessableNamingTheField(): void
@@ -811,7 +811,7 @@ final class QuotesTest extends ApiTestCase
         $this->getJson($this->path().'?'.$query);
         self::assertResponseIsSuccessful($query);
 
-        return self::sorted(array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
+        return self::sorted(\array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
     }
 
     /** @return array<array-key, mixed> how many quotes each status chip counts */
@@ -849,7 +849,7 @@ final class QuotesTest extends ApiTestCase
         $this->getJson($this->companyPath().'/removed-files');
         self::assertSame(
             [['id' => $copy, 'kind' => 'quote_attachment', 'name' => 'signe.pdf', 'parentLabel' => $number, 'restorePath' => $this->path($id).'/attachments/'.$copy.'/restore']],
-            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentLabel', 'restorePath'])), $this->jsonList()),
+            \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentLabel', 'restorePath'])), $this->jsonList()),
         );
     }
 
@@ -865,7 +865,7 @@ final class QuotesTest extends ApiTestCase
         $this->getJson($this->companyPath().'/removed-files');
         self::assertSame(
             [['id' => $file, 'parentId' => $id, 'parentLabel' => null]],
-            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'parentId', 'parentLabel'])), $this->jsonList()),
+            \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'parentId', 'parentLabel'])), $this->jsonList()),
             'a draft has no number yet, so the screen names it by its kind',
         );
     }
@@ -966,12 +966,12 @@ final class QuotesTest extends ApiTestCase
 
         $id = $this->sent(['lines' => [[...$pose, 'discountAmount' => '12']]]);
         $this->getJson($this->path($id));
-        self::assertSame([['12.000', null, '48.000']], array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), array_column($this->arrayAt($this->json(), 'lines'), 'discountRate'), array_column($this->arrayAt($this->json(), 'lines'), 'net')));
+        self::assertSame([['12.000', null, '48.000']], \array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), array_column($this->arrayAt($this->json(), 'lines'), 'discountRate'), array_column($this->arrayAt($this->json(), 'lines'), 'net')));
 
         $this->postJson($this->path($id).'/accept', ['answeredOn' => null]);
         $this->postJson($this->path($id).'/invoice', null);
         $this->getJson($this->companyPath().'/invoices/'.$this->stringAt($this->json(), 'invoiceId'));
-        self::assertSame([['12.000', '48.000']], array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), array_column($this->arrayAt($this->json(), 'lines'), 'net')));
+        self::assertSame([['12.000', '48.000']], \array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), array_column($this->arrayAt($this->json(), 'lines'), 'net')));
     }
 
     // docs/SPEC.md § 7, 2026-11-06 21:17: a sent quote keeps the logo it was sent with, as it keeps its design.
@@ -1057,7 +1057,7 @@ final class QuotesTest extends ApiTestCase
         $subjects = $this->json()['subjects'] ?? null;
         self::assertIsArray($subjects);
 
-        return array_values(array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
+        return array_values(\array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
     }
 
     /** @return list<array<mixed>> */
@@ -1140,7 +1140,7 @@ final class QuotesTest extends ApiTestCase
             'a copy carries what was typed, and none of what sending and the answer gave the original',
         );
         $lineOf = static fn (mixed $line): array => \is_array($line) ? [$line['productId'] ?? null, $line['description'] ?? null, $line['quantity'] ?? null, $line['unitId'] ?? null, $line['unitPriceNet'] ?? null, $line['discountRate'] ?? null, $line['taxComponentIds'] ?? null] : [];
-        self::assertSame(array_map($lineOf, $this->arrayAt($original, 'lines')), array_map($lineOf, $this->arrayAt($copy, 'lines')), 'every line as it was stated');
+        self::assertSame(\array_map($lineOf, $this->arrayAt($original, 'lines')), \array_map($lineOf, $this->arrayAt($copy, 'lines')), 'every line as it was stated');
         self::assertSame($original['total'], $copy['total'], 'the same lines come to the same total');
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'quote.created' AND entity_id = ? AND changes->>'duplicateOfQuoteId' = ?", [$copyId, $id]), 'audited as made from the quote copied');
 

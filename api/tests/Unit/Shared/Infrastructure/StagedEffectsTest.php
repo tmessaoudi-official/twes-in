@@ -80,6 +80,6 @@ final class StagedEffectsTest extends TestCase
     /** @return list<string> */
     private function kinds(StagedEffects $effects): array
     {
-        return array_map(static fn (Effect $effect): string => $effect->kind, $effects->saidHere());
+        return \array_map(static fn (Effect $effect): string => $effect->kind, $effects->saidHere());
     }
 }

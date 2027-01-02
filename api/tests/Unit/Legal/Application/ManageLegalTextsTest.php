@@ -66,7 +66,7 @@ final class ManageLegalTextsTest extends TestCase
         self::assertFalse($second->isValidated());
         self::assertSame('operator@twes.local', $second->getCreatedBy());
         self::assertSame([$second, $first], $this->manage->versions(LegalPage::Mentions, LegalLanguage::of('fr')));
-        self::assertSame(['legal_text.written', 'legal_text.written'], array_map(static fn ($entry) => $entry->action, $this->audit->entries));
+        self::assertSame(['legal_text.written', 'legal_text.written'], \array_map(static fn ($entry) => $entry->action, $this->audit->entries));
         self::assertSame(['page' => 'mentions', 'language' => 'fr'], $this->audit->entries[0]->changes);
         self::assertSame($this->operator, $this->audit->entries[0]->actorUserId);
     }

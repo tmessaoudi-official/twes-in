@@ -116,7 +116,7 @@ final readonly class DoctrineVendorRepository implements VendorRepository
             ->andWhere("SEARCH_TEXT(v.name) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')")->setParameter('text', SearchText::escapeLike($words))
             ->getQuery()->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array

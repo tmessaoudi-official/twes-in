@@ -35,6 +35,6 @@ final class ReportDocumentsResourceTest extends TestCase
     /** @return list<ReportDocument> */
     private static function documents(int $count): array
     {
-        return array_map(static fn (int $n): ReportDocument => new ReportDocument('invoice', 'id-'.$n, 'F-'.$n, 'Client', '2026-09-21', '1.000'), range(1, $count));
+        return \array_map(static fn (int $n): ReportDocument => new ReportDocument('invoice', 'id-'.$n, 'F-'.$n, 'Client', '2026-09-21', '1.000'), range(1, $count));
     }
 }

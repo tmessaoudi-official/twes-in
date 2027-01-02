@@ -66,7 +66,7 @@ final readonly class PrintQuote
         $kept = $quote->getPrintedNames();
         $names = null !== $kept && true === $this->settings->value(new SettingContext($quote->getCompany()), 'document.names_as_issued')
             ? $kept
-            : $this->names->now($quote->getCompany(), $printing->language, array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines()));
+            : $this->names->now($quote->getCompany(), $printing->language, \array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines()));
 
         return new PrintedQuote(self::fileName($quote), $this->renderer->render($this->template->html(new QuotePage(
             $quote,
@@ -81,7 +81,7 @@ final readonly class PrintQuote
             $printing->print->numberFormat,
             null === $quote->getPrintSettings() ? $printing->print->design : DocumentFormats::reprintDesign($this->settings, $quote->getCompany(), $printing->print->design),
             $printing->print->savingsPrinted($totals->savings()),
-            QuantityTotals::ofUnits(array_map(static fn (QuoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $quote->getLines()), $names),
+            QuantityTotals::ofUnits(\array_map(static fn (QuoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $quote->getLines()), $names),
             $printing->print->exemptionReference,
             $names,
             $printing->print->amountInWords ? AmountInWords::of($totals->total, $this->words->of($quote->getCompany()->getCurrency()), $printing->language) : null,

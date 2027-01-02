@@ -153,7 +153,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
             'company' => $this->company->getId()->toRfc4122(), 'low' => $ids[0], 'middle' => $ids[1], 'high' => $ids[2], 'place' => $this->place(), 'actor' => $this->sellerId, 'signal' => Signal::draw(),
         ]);
 
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         $held = $this->em()->getConnection()->fetchAllKeyValue('SELECT product_id, sum(quantity) FROM stock_movement WHERE company_id = ? AND product_id <> ? GROUP BY product_id HAVING sum(quantity) <> 0', [$this->company->getId()->toRfc4122(), $this->productId]);
         self::assertSame([$ids[2] => '6.000'], $held, 'the three received of each, all on the product kept');
     }
@@ -163,7 +163,7 @@ final class StockMoveRaceTest extends SaleRaceTestCase
     {
         $ids = [$this->product('ART-002'), $this->product('ART-003'), $this->product('ART-004')];
         sort($ids);
-        [$low, $middle, $high] = array_map(Uuid::fromString(...), $ids);
+        [$low, $middle, $high] = \array_map(Uuid::fromString(...), $ids);
         $container = static::getContainer();
         self::assertInstanceOf(TestContainer::class, $container);
         $actor = Uuid::fromString($this->sellerId);
@@ -176,8 +176,8 @@ final class StockMoveRaceTest extends SaleRaceTestCase
             'company' => $this->company->getId()->toRfc4122(), 'low' => $ids[0], 'middle' => $ids[1], 'high' => $ids[2], 'place' => $this->place(), 'actor' => $this->sellerId, 'signal' => Signal::draw(), 'undoing' => $merge->toRfc4122(),
         ]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertStringContainsString(MergeTransacted::class, $outcomes[1]->message, 'refused for the receipt it waited for');
     }
 
@@ -191,8 +191,8 @@ final class StockMoveRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(MergeWhileIssuing::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'invoice' => $invoice, 'kept' => $kept, 'merged' => $merged, 'actor' => $this->sellerId, 'signal' => Signal::draw()]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertSame(['issued', $merged], $this->em()->getConnection()->fetchNumeric('SELECT i.status, l.product_id::text FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id WHERE i.id = ?', [$invoice]), 'what was issued names the product it printed');
     }
 
@@ -210,8 +210,8 @@ final class StockMoveRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(MergeWhileIssuing::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'invoice' => $invoice, 'actor' => $this->sellerId, 'signal' => Signal::draw(), 'undoing' => $merge->toRfc4122()]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertStringContainsString(MergeTransacted::class, $outcomes[1]->message, 'refused for the invoice it waited for');
         self::assertSame(['issued', $kept], $this->em()->getConnection()->fetchNumeric('SELECT i.status, l.product_id::text FROM invoice i JOIN invoice_line l ON l.invoice_id = i.id WHERE i.id = ?', [$invoice]), 'what was issued names the product it printed');
     }

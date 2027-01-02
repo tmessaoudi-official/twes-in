@@ -276,7 +276,7 @@ class Expense implements CompanyOwned
         } else {
             // Taken on each VAT rate's part on its own, as TEJ declares it; the stamp is in none of them.
             $this->withholdingRate = Decimal::format(Decimal::of($rate), 3);
-            $withheld = Decimal::sum(array_map(fn (WithholdingOperation $operation) => Decimal::of($operation->withheld((string) $this->withholdingRate, $currencyScale)), $this->getWithholdingOperations()));
+            $withheld = Decimal::sum(\array_map(fn (WithholdingOperation $operation) => Decimal::of($operation->withheld((string) $this->withholdingRate, $currencyScale)), $this->getWithholdingOperations()));
             $this->withholdingAmount = self::stored($withheld);
         }
 
@@ -570,8 +570,8 @@ class Expense implements CompanyOwned
             'fixed' => self::stored($fixed),
             'taxes' => $rows,
             'written' => self::writtenOf(
-                array_map(static fn (ExpenseAmountLine $line): array => [$line->amountNet, array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122().'@'.Decimal::format(Decimal::of($tax->getRate() ?? '0'), 3), $line->taxes)], $amounts->lines),
-                array_map(static fn (array $row): array => [$row[0]->getId()->toRfc4122(), $row[1], $row[2], $row[3], $row[4]], $rows),
+                \array_map(static fn (ExpenseAmountLine $line): array => [$line->amountNet, \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122().'@'.Decimal::format(Decimal::of($tax->getRate() ?? '0'), 3), $line->taxes)], $amounts->lines),
+                \array_map(static fn (array $row): array => [$row[0]->getId()->toRfc4122(), $row[1], $row[2], $row[3], $row[4]], $rows),
             ),
         ];
     }
@@ -580,8 +580,8 @@ class Expense implements CompanyOwned
     private function written(): string
     {
         return self::writtenOf(
-            array_map(static fn (ExpenseLine $line): array => [$line->getAmountNet(), array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122().'@'.$tax->getRate(), $line->getTaxes())], $this->getLines()),
-            array_map(static fn (ExpenseTax $tax): array => [$tax->getTaxComponent()->getId()->toRfc4122(), $tax->getRate(), $tax->getBase(), $tax->getWorkedOutAmount(), $tax->getAmount()], $this->getTaxes()),
+            \array_map(static fn (ExpenseLine $line): array => [$line->getAmountNet(), \array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122().'@'.$tax->getRate(), $line->getTaxes())], $this->getLines()),
+            \array_map(static fn (ExpenseTax $tax): array => [$tax->getTaxComponent()->getId()->toRfc4122(), $tax->getRate(), $tax->getBase(), $tax->getWorkedOutAmount(), $tax->getAmount()], $this->getTaxes()),
         );
     }
 
@@ -623,9 +623,9 @@ class Expense implements CompanyOwned
             'date' => $this->date->format('Y-m-d'),
             'reference' => $this->reference,
             'description' => $this->description,
-            'lines' => json_encode(array_map(static fn (ExpenseLine $line): array => [$line->getAmountNet(), array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes())], $this->getLines()), \JSON_THROW_ON_ERROR),
-            'documentTaxComponentIds' => json_encode(array_values(array_map(static fn (ExpenseTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), array_filter($this->getTaxes(), static fn (ExpenseTax $tax): bool => null === $tax->getRate()))), \JSON_THROW_ON_ERROR),
-            'printedTaxes' => json_encode(array_values(array_map(static fn (ExpenseTax $tax): array => [$tax->getCode(), $tax->getAmount()], array_filter($this->getTaxes(), static fn (ExpenseTax $tax): bool => null !== $tax->getRate() && $tax->isPrinted()))), \JSON_THROW_ON_ERROR),
+            'lines' => json_encode(\array_map(static fn (ExpenseLine $line): array => [$line->getAmountNet(), \array_map(static fn (ExpenseLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes())], $this->getLines()), \JSON_THROW_ON_ERROR),
+            'documentTaxComponentIds' => json_encode(array_values(\array_map(static fn (ExpenseTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), array_filter($this->getTaxes(), static fn (ExpenseTax $tax): bool => null === $tax->getRate()))), \JSON_THROW_ON_ERROR),
+            'printedTaxes' => json_encode(array_values(\array_map(static fn (ExpenseTax $tax): array => [$tax->getCode(), $tax->getAmount()], array_filter($this->getTaxes(), static fn (ExpenseTax $tax): bool => null !== $tax->getRate() && $tax->isPrinted()))), \JSON_THROW_ON_ERROR),
             'vendorId' => $this->vendor?->getId()->toRfc4122(),
             'payee' => $this->payee,
             'categoryId' => $this->category?->getId()->toRfc4122(),
@@ -821,8 +821,8 @@ class Expense implements CompanyOwned
     public function getWithheldByOperation(int $currencyScale): array
     {
         $operations = $this->getWithholdingOperations();
-        $withheld = array_map(fn (WithholdingOperation $operation): string => $operation->withheld($this->withholdingRate ?? '0', $currencyScale), $operations);
-        $off = Decimal::of($this->withholdingAmount ?? '0')->sub(Decimal::sum(array_map(Decimal::of(...), $withheld)));
+        $withheld = \array_map(fn (WithholdingOperation $operation): string => $operation->withheld($this->withholdingRate ?? '0', $currencyScale), $operations);
+        $off = Decimal::of($this->withholdingAmount ?? '0')->sub(Decimal::sum(\array_map(Decimal::of(...), $withheld)));
         if ([] === $operations || 0 === $off->compare(0)) {
             return $withheld;
         }

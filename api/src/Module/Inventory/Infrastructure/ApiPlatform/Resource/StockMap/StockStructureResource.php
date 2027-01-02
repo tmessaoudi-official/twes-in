@@ -133,7 +133,7 @@ final class StockStructureResource
     /** @return list<string> */
     public static function kinds(): array
     {
-        return array_map(static fn (StructureKind $kind): string => $kind->value, StructureKind::cases());
+        return \array_map(static fn (StructureKind $kind): string => $kind->value, StructureKind::cases());
     }
 
     public static function of(VenueStructure $structure): self

@@ -62,7 +62,7 @@ final class ExpiredSessionsTest extends KernelTestCase
     {
         $ids = $this->connection()->fetchFirstColumn("SELECT sess_id FROM sessions WHERE sess_id LIKE 'expired-sessions-test-%' ORDER BY sess_id");
 
-        return array_map(static fn (mixed $id): string => substr(\is_string($id) ? $id : '', \strlen('expired-sessions-test-')), $ids);
+        return \array_map(static fn (mixed $id): string => substr(\is_string($id) ? $id : '', \strlen('expired-sessions-test-')), $ids);
     }
 
     private function expired(): ExpiredSessions

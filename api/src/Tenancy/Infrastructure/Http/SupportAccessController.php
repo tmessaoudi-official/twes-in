@@ -122,7 +122,7 @@ final readonly class SupportAccessController
             // Named, and that account deleted since: it opens to no one, which the page says rather than « every operator ».
             'operatorGone' => true === $grant?->lostItsOperator(),
             // By the name the activity log already shows the owner on each page support reads, and nothing more.
-            'operators' => array_map(self::person(...), $this->support->operators($company, $this->guard->account()->getId())),
+            'operators' => \array_map(self::person(...), $this->support->operators($company, $this->guard->account()->getId())),
             'hours' => $this->support->windows()->offered,
             'defaultHours' => $this->support->windows()->first,
             'reasonMax' => SupportGrant::REASON_MAX,

@@ -36,7 +36,7 @@ final readonly class ProductsForOrders implements OrderProducts
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::product(...), $this->products->pick($company->getId(), $words, $this->shown, ProductKind::Goods));
+        return \array_map(self::product(...), $this->products->pick($company->getId(), $words, $this->shown, ProductKind::Goods));
     }
 
     public function unoffered(Company $company, string $words): array
@@ -46,7 +46,7 @@ final readonly class ProductsForOrders implements OrderProducts
 
     public function ofIds(Company $company, array $ids): array
     {
-        return array_map(self::product(...), $this->products->ofIdsInCompany($ids, $company->getId()));
+        return \array_map(self::product(...), $this->products->ofIdsInCompany($ids, $company->getId()));
     }
 
     public function vendorCodes(Company $company, Uuid $vendorId, array $ids): array

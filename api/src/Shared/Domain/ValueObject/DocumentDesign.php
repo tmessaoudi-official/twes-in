@@ -142,7 +142,7 @@ final readonly class DocumentDesign
 
     private static function luminance(string $colour): float
     {
-        $channels = array_map(static function (int $value): float {
+        $channels = \array_map(static function (int $value): float {
             $channel = $value / 255;
 
             return $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4;
@@ -156,7 +156,7 @@ final readonly class DocumentDesign
     {
         $target = self::channels($to);
 
-        return '#'.implode('', array_map(
+        return '#'.implode('', \array_map(
             static fn (int $value, int $index): string => \sprintf('%02x', (int) round($value + ($target[$index] - $value) * $share)),
             self::channels($from),
             [0, 1, 2],

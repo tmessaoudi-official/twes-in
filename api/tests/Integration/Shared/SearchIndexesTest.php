@@ -142,7 +142,7 @@ final class SearchIndexesTest extends KernelTestCase
                 self::assertIsString($other);
                 $connection->executeStatement('DROP INDEX '.$other);
             }
-            $plan = implode("\n", array_map(static fn (mixed $line): string => \is_string($line) ? $line : '', $connection->fetchFirstColumn('EXPLAIN '.$sql)));
+            $plan = implode("\n", \array_map(static fn (mixed $line): string => \is_string($line) ? $line : '', $connection->fetchFirstColumn('EXPLAIN '.$sql)));
         } finally {
             $connection->rollBack();
         }

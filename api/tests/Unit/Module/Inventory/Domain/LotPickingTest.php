@@ -88,6 +88,6 @@ final class LotPickingTest extends TestCase
      */
     private function taken(array $taken): array
     {
-        return array_map(static fn (array $each): array => [$each[0]->getCode(), $each[1]], $taken);
+        return \array_map(static fn (array $each): array => [$each[0]->getCode(), $each[1]], $taken);
     }
 }

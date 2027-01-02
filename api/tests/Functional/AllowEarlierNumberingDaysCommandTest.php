@@ -115,7 +115,7 @@ final class AllowEarlierNumberingDaysCommandTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchFirstColumn('SELECT changes::text FROM audit_log WHERE company_id = ? AND action = ?', [$company->getId()->toRfc4122(), $action]);
 
-        return array_map(static fn (mixed $changes): array => Rows::row(json_decode(\is_string($changes) ? $changes : '', true)), $rows);
+        return \array_map(static fn (mixed $changes): array => Rows::row(json_decode(\is_string($changes) ? $changes : '', true)), $rows);
     }
 
     /** @param array<string, mixed> $options */

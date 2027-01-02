@@ -39,7 +39,7 @@ final readonly class ProductCheckScopes
      */
     public function of(Company $company, bool $seesCosts): ProductCheckScope
     {
-        $leftOut = array_map(ProductCheckReason::from(...), $this->settings->choices(new SettingContext($company), ProductCheckSettings::LEFT_OUT));
+        $leftOut = \array_map(ProductCheckReason::from(...), $this->settings->choices(new SettingContext($company), ProductCheckSettings::LEFT_OUT));
 
         return new ProductCheckScope(
             keepsStock: $this->modules->isEnabled($company->getId(), self::STOCK_MODULE),

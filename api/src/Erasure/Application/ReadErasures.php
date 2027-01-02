@@ -53,7 +53,7 @@ final readonly class ReadErasures
             $counted += $this->catalogue->shaped($counts, $together);
         }
 
-        return array_map(static fn (string $part, array $counts): array => ['part' => $part, 'counts' => $counts], array_keys($counted), array_values($counted));
+        return \array_map(static fn (string $part, array $counts): array => ['part' => $part, 'counts' => $counts], array_keys($counted), array_values($counted));
     }
 
     /**

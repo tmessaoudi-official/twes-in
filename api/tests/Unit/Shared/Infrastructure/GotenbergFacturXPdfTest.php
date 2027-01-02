@@ -40,7 +40,7 @@ final class GotenbergFacturXPdfTest extends TestCase
             self::assertStringNotContainsString('name="'.$gone.'"', $options['body'], $gone);
         }
         self::assertIsArray($options['headers']);
-        self::assertMatchesRegularExpression('/^Content-Type: multipart\/form-data; boundary=/mi', implode("\n", array_filter($options['headers'], is_string(...))));
+        self::assertMatchesRegularExpression('/^Content-Type: multipart\/form-data; boundary=/mi', implode("\n", array_filter($options['headers'], \is_string(...))));
     }
 
     public function testAFacturXGotenbergCouldNotMakeConformIsRefusedNamingWhatIsLeft(): void

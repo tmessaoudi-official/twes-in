@@ -60,7 +60,7 @@ final class CategoryMergeTest extends ApiTestCase
         self::assertSame(0, $this->integer("SELECT count(*) FROM setting WHERE level = 'product_category' AND level_id IN (?, ?)", [$this->level($screws), $this->level($bolts)]));
         self::assertEqualsCanonicalizing(
             [[$screws, 'product_category.merged'], [$bolts, 'product_category.merged']],
-            array_map(static fn (array $row): array => [$row['entity_id'], $row['action']], $this->em()->getConnection()->fetchAllAssociative("SELECT entity_id::text AS entity_id, action FROM audit_log WHERE action = 'product_category.merged'")),
+            \array_map(static fn (array $row): array => [$row['entity_id'], $row['action']], $this->em()->getConnection()->fetchAllAssociative("SELECT entity_id::text AS entity_id, action FROM audit_log WHERE action = 'product_category.merged'")),
         );
     }
 
@@ -422,7 +422,7 @@ final class CategoryMergeTest extends ApiTestCase
     private function state(array $categories, string $product): array
     {
         $connection = $this->em()->getConnection();
-        $levels = array_map($this->level(...), $categories);
+        $levels = \array_map($this->level(...), $categories);
 
         return [
             'categories' => $connection->fetchAllAssociative('SELECT id::text, name, parent_id::text FROM product_category WHERE id IN (?, ?, ?) ORDER BY id', $categories),
@@ -449,7 +449,7 @@ final class CategoryMergeTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchAllKeyValue("SELECT key, value FROM setting WHERE level = 'product_category' AND level_id = ? ORDER BY key", [$this->level($category)]);
 
-        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : throw new \LogicException('A setting value reads as text.'), array_filter($rows, static fn (mixed $key): bool => \is_string($key), \ARRAY_FILTER_USE_KEY));
+        return \array_map(static fn (mixed $value): string => \is_string($value) ? $value : throw new \LogicException('A setting value reads as text.'), array_filter($rows, static fn (mixed $key): bool => \is_string($key), \ARRAY_FILTER_USE_KEY));
     }
 
     private function aSetting(string $category, string $key, string $value): void

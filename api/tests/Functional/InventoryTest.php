@@ -195,7 +195,7 @@ final class InventoryTest extends ApiTestCase
         self::assertCount(2, $movementIds);
         self::assertEqualsCanonicalizing(
             [[$siteId, '6.000'], [$zoneId, '4.000']],
-            array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
+            \array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
         );
 
         // One part the company does not have: the other part is not written either.
@@ -215,7 +215,7 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([['propertyPath' => 'parts', 'reason' => 'places_required', 'params' => []]], $this->refusals());
         self::assertEqualsCanonicalizing(
             [[$siteId, '6.000'], [$zoneId, '4.000']],
-            array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
+            \array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
             'no refused receipt left anything behind',
         );
     }
@@ -242,7 +242,7 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([null, null, null, null], [$this->json()['vendorId'], $this->json()['vendorName'], $this->json()['supplierReference'], $this->json()['receivedOn']], 'a receipt that names none says none');
 
         $this->getJson($this->path('stock-movements').'?productId='.$this->laptopId);
-        $rows = array_map(static fn (array $row): array => [$row['quantity'], $row['vendorName'], $row['supplierReference'], $row['receivedOn']], $this->jsonList());
+        $rows = \array_map(static fn (array $row): array => [$row['quantity'], $row['vendorName'], $row['supplierReference'], $row['receivedOn']], $this->jsonList());
         self::assertEqualsCanonicalizing([['3.000', 'Sotumag', 'BL-77', $day], ['2.000', 'Sotumag', 'BL-77', $day], ['1.000', null, null, null]], $rows);
     }
 
@@ -291,7 +291,7 @@ final class InventoryTest extends ApiTestCase
 
         $this->getJson($this->path('stock-options/vendors').'?q=sotum');
         self::assertResponseIsSuccessful();
-        self::assertSame([[$sotumag->getId()->toRfc4122(), 'FRN-0001', 'Sotumag']], array_map(static fn (array $row): array => [$row['id'], $row['number'], $row['name']], $this->jsonList()));
+        self::assertSame([[$sotumag->getId()->toRfc4122(), 'FRN-0001', 'Sotumag']], \array_map(static fn (array $row): array => [$row['id'], $row['number'], $row['name']], $this->jsonList()));
 
         $this->getJson($this->path('stock-options/vendors').'?ids[]='.$other->getId()->toRfc4122());
         self::assertSame(['Quincaillerie Ben Salah'], array_column($this->jsonList(), 'name'), 'the vendor a receipt names is read back by id');
@@ -351,7 +351,7 @@ final class InventoryTest extends ApiTestCase
         self::assertCount(2, $this->json()['movementIds']);
         self::assertEqualsCanonicalizing(
             [[$siteId, '5.000'], [$zoneId, '2.000']],
-            array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
+            \array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
         );
 
         foreach ([
@@ -366,7 +366,7 @@ final class InventoryTest extends ApiTestCase
         }
         self::assertEqualsCanonicalizing(
             [[$siteId, '5.000'], [$zoneId, '2.000']],
-            array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
+            \array_map(static fn (array $row): array => [$row['locationId'], $row['quantity']], $this->levels()),
             'no refused count left anything behind',
         );
 
@@ -427,7 +427,7 @@ final class InventoryTest extends ApiTestCase
         // Compared key by key, each side in the same order: a page also carries what Hydra puts on every member, and
         // in which order the serializer writes them is not what this is about.
         ksort($level);
-        $shown = array_map(static function (array $row) use ($level): array {
+        $shown = \array_map(static function (array $row) use ($level): array {
             $row = array_intersect_key($row, $level);
             ksort($row);
 
@@ -621,7 +621,7 @@ final class InventoryTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(['10.000'], array_column($this->levels(), 'quantity'));
         $this->getJson($this->path('stock-movements').'?productId='.$this->laptopId);
-        self::assertSame([['in', 'delivery_note', $noteId], ['out', 'delivery_note', $noteId], ['in', 'receipt', null]], array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
+        self::assertSame([['in', 'delivery_note', $noteId], ['out', 'delivery_note', $noteId], ['in', 'receipt', null]], \array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
 
         $delivered = $this->validatedNote($customerId, '4');
         $this->postJson($this->path('delivery-notes', $delivered).'/deliver', []);
@@ -1042,7 +1042,7 @@ final class InventoryTest extends ApiTestCase
         $direct = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3'], ['productId' => $this->supportId, 'quantity' => '1']]);
         self::assertSame(['7.000'], array_column($this->levels(), 'quantity'), 'the goods leave, the service has no stock to leave');
         $this->getJson($this->path('stock-movements').'?productId='.$this->laptopId);
-        self::assertSame([['out', 'invoice', $direct], ['in', 'receipt', null]], array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
+        self::assertSame([['out', 'invoice', $direct], ['in', 'receipt', null]], \array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
         self::assertEquals(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement WHERE product_id = ?', [$this->supportId]));
 
         $note = $this->validatedNote($customerId, '2');
@@ -1076,7 +1076,7 @@ final class InventoryTest extends ApiTestCase
         $cancelled = $this->validatedNote($customerId, '1');
         $this->postJson($this->path('delivery-notes', $cancelled).'/cancel', null);
         self::assertResponseIsSuccessful();
-        $left = fn (): array => array_map(fn (string $sql): mixed => $this->em()->getConnection()->fetchAllNumeric($sql), [
+        $left = fn (): array => \array_map(fn (string $sql): mixed => $this->em()->getConnection()->fetchAllNumeric($sql), [
             'SELECT kind, source_type, source_id, quantity FROM stock_movement ORDER BY id',
             'SELECT id, pdf_file_id FROM invoice ORDER BY id',
             'SELECT id, pdf_file_id, invoiced_by_invoice_id FROM delivery_note ORDER BY id',
@@ -1094,8 +1094,8 @@ final class InventoryTest extends ApiTestCase
         self::assertSame(['5.000'], array_column($this->levels(), 'quantity'));
         $dispatcher = static::getContainer()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
-        $listeners = array_merge(...array_map(static fn (string $event): array => array_map(ListenerNames::of(...), $dispatcher->getListeners($event)), [InvoiceIssued::class, DeliveryNoteValidated::class, DeliveryNoteCancelled::class]));
-        $handed = array_map(static fn (object $message): string => $message instanceof ListenerToRun ? $message->listener : $message::class, $again);
+        $listeners = array_merge(...\array_map(static fn (string $event): array => \array_map(ListenerNames::of(...), $dispatcher->getListeners($event)), [InvoiceIssued::class, DeliveryNoteValidated::class, DeliveryNoteCancelled::class]));
+        $handed = \array_map(static fn (object $message): string => $message instanceof ListenerToRun ? $message->listener : $message::class, $again);
         sort($listeners);
         $handed = array_values(array_unique($handed));
         sort($handed);
@@ -1190,7 +1190,7 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([$receiptId, $splitId], array_column($this->jsonList(), 'subjectId'), 'only the receipts nobody could cost, a split one too, oldest first');
         $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
         self::assertNotNull($unit);
-        self::assertSame([$unit->getName(), $unit->getName()], array_map(static fn (array $row): mixed => \is_array($row['params'] ?? null) ? ($row['params']['unit'] ?? null) : null, $this->jsonList()), 'its quantity says its unit');
+        self::assertSame([$unit->getName(), $unit->getName()], \array_map(static fn (array $row): mixed => \is_array($row['params'] ?? null) ? ($row['params']['unit'] ?? null) : null, $this->jsonList()), 'its quantity says its unit');
         $complete($receiptId, '12x');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $complete($receiptId, '1200');
@@ -1325,7 +1325,7 @@ final class InventoryTest extends ApiTestCase
         $this->getJson($this->path('products', $this->laptopId).'/cost-history');
         self::assertResponseIsSuccessful();
         $history = $this->jsonList();
-        self::assertSame([[null, '1200.0000', 'receipt']], array_map(static fn (array $row): array => [$row['oldCost'] ?? null, $row['newCost'] ?? null, $row['source'] ?? null], $history));
+        self::assertSame([[null, '1200.0000', 'receipt']], \array_map(static fn (array $row): array => [$row['oldCost'] ?? null, $row['newCost'] ?? null, $row['source'] ?? null], $history));
 
         // Audit 2026-10-06, E-13: what is not a plain decimal is no receipt to weigh in, never a server error.
         $this->getJson($this->path('stock-options/receipt-cost').'?productId='.$this->laptopId);
@@ -1387,7 +1387,7 @@ final class InventoryTest extends ApiTestCase
         $second = $creditNote(true, '1');
         self::assertSame(['8.000'], array_column($this->levels(), 'quantity'));
         $this->getJson($this->path('stock-movements').'?productId='.$this->laptopId);
-        self::assertSame([['in', 'credit_note', $second], ['out', 'invoice', $direct], ['in', 'receipt', null]], array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
+        self::assertSame([['in', 'credit_note', $second], ['out', 'invoice', $direct], ['in', 'receipt', null]], \array_map(static fn (array $m) => [$m['kind'], $m['sourceType'], $m['sourceId']], $this->jsonList()));
 
         $this->getJson($this->path('invoices', $second));
         self::assertSame([true], array_column($this->arrayAt($this->json(), 'lines'), 'returned'));
@@ -1511,14 +1511,14 @@ final class InventoryTest extends ApiTestCase
 
         $this->getJson($this->path('stock-move-failures').'?document='.$noteId);
         self::assertResponseIsSuccessful();
-        self::assertSame([[$failureId, 'delivery_note', $noteId]], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['move'] ?? null, $row['documentId'] ?? null], $this->jsonList()));
+        self::assertSame([[$failureId, 'delivery_note', $noteId]], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['move'] ?? null, $row['documentId'] ?? null], $this->jsonList()));
         $this->getJson($this->path('watch/stock.move_failed'));
         self::assertResponseIsSuccessful();
-        self::assertSame([[$noteId, 'delivery_note']], array_map(fn (array $row): array => [$row['subjectId'] ?? null, $this->section($row, 'params')['move'] ?? null], $this->jsonList()), 'on « À surveiller » until moved again');
+        self::assertSame([[$noteId, 'delivery_note']], \array_map(fn (array $row): array => [$row['subjectId'] ?? null, $this->section($row, 'params')['move'] ?? null], $this->jsonList()), 'on « À surveiller » until moved again');
         // Dated by the company's day: half past eleven in the evening UTC is the next day in Tunis.
         $connection->executeStatement("UPDATE stock_move_failure SET failed_at = '2026-01-15 23:30:00'");
         $this->getJson($this->path('watch/stock.move_failed'));
-        self::assertSame(['2026-01-16'], array_map(fn (array $row): mixed => $this->section($row, 'params')['date'] ?? null, $this->jsonList()));
+        self::assertSame(['2026-01-16'], \array_map(fn (array $row): mixed => $this->section($row, 'params')['date'] ?? null, $this->jsonList()));
 
         $this->postJson($this->path('stock-move-failures', $failureId).'/replay', null);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
@@ -1915,7 +1915,7 @@ final class InventoryTest extends ApiTestCase
         $this->postJson($this->path('stock-movements'), [...$receipt, 'quantity' => '1', 'lotCode' => 'L2611', 'lotExpiresOn' => '31/03/2027']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a date is a date');
 
-        $levels = array_map(static fn (array $row): array => [$row['lotCode'], $row['lotExpiresOn'], $row['quantity']], $this->levels());
+        $levels = \array_map(static fn (array $row): array => [$row['lotCode'], $row['lotExpiresOn'], $row['quantity']], $this->levels());
         sort($levels);
         self::assertSame([['L2609', '2027-03-31', '7.000'], ['L2610', null, '3.000']], $levels);
         self::assertEquals(2, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_lot'), 'a refused receipt opened no lot');
@@ -1947,7 +1947,7 @@ final class InventoryTest extends ApiTestCase
 
         self::assertSame(['LATER' => '2.000', 'SOON' => '2.000'], $this->levelsByLot(), 'the lot handed over, not the first to expire');
         $this->getJson($this->path('stock-movements').'?lot=LATER');
-        self::assertSame([['out', $noteId], ['in', null]], array_map(static fn (array $m): array => [$m['kind'], $m['sourceId']], $this->jsonList()), 'the recall search names the note that took it');
+        self::assertSame([['out', $noteId], ['in', null]], \array_map(static fn (array $m): array => [$m['kind'], $m['sourceId']], $this->jsonList()), 'the recall search names the note that took it');
 
         $unitId = $this->em()->getConnection()->fetchOne("SELECT id FROM unit WHERE code = 'C62' AND company_id = ?", [$this->company->getId()->toRfc4122()]);
         self::assertIsString($unitId);
@@ -2207,7 +2207,7 @@ final class InventoryTest extends ApiTestCase
     /** @return list<mixed> what each line of the document just read says of it, null where it says nothing */
     private function ofLines(string $field): array
     {
-        return array_map(static fn (mixed $line): mixed => \is_array($line) ? ($line[$field] ?? null) : null, array_values($this->arrayAt($this->json(), 'lines')));
+        return \array_map(static fn (mixed $line): mixed => \is_array($line) ? ($line[$field] ?? null) : null, array_values($this->arrayAt($this->json(), 'lines')));
     }
 
     private function customer(): string
@@ -2271,7 +2271,7 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([$rack, $site], array_column($this->jsonList(), 'locationId'));
 
         $this->getJson($this->path('stock-levels'));
-        $levels = array_map(static fn (array $row) => [$row['locationId'], $row['quantity']], $this->jsonList());
+        $levels = \array_map(static fn (array $row) => [$row['locationId'], $row['quantity']], $this->jsonList());
         usort($levels, static fn (array $a, array $b) => $a[1] <=> $b[1]);
         self::assertSame([[$rack, '4.000'], [$site, '6.000']], $levels, 'ten are still there, in two places');
 
@@ -2312,7 +2312,7 @@ final class InventoryTest extends ApiTestCase
         $this->getJson($this->path('stock-levels'));
         self::assertSame(['7.000'], array_column($this->jsonList(), 'quantity'));
         $this->getJson($this->path('stock-movements').'?sourceType=loss');
-        self::assertSame([['broken', 'Dropped at the counter']], array_map(static fn (array $row) => [$row['reason'], $row['note']], $this->jsonList()));
+        self::assertSame([['broken', 'Dropped at the counter']], \array_map(static fn (array $row) => [$row['reason'], $row['note']], $this->jsonList()));
 
         foreach ([
             'reason' => [['quantity' => '1'], null],
@@ -2395,7 +2395,7 @@ final class InventoryTest extends ApiTestCase
         $today = self::dayAsDate($this->company());
         $day = static fn (string $shift): string => $today->modify($shift)->format('Y-m-d');
         // Newest first: what each movement is, by the source and the quantity it wrote.
-        $read = fn (): array => array_map(fn (array $row): string => $this->stringAt($row, 'sourceType').' '.$this->stringAt($row, 'quantity'), $this->jsonList());
+        $read = fn (): array => \array_map(fn (array $row): string => $this->stringAt($row, 'sourceType').' '.$this->stringAt($row, 'quantity'), $this->jsonList());
 
         foreach ([
             'kind[]=in&kind[]=adjustment' => ['count -2.000', 'receipt 5.000', 'receipt 10.000'],
@@ -2473,7 +2473,7 @@ final class InventoryTest extends ApiTestCase
         ] as $query => $rows) {
             $this->getJson($this->path('stock-levels').'?'.$query);
             self::assertResponseIsSuccessful($query);
-            self::assertSame($rows, array_map($key, $this->jsonList()), $query);
+            self::assertSame($rows, \array_map($key, $this->jsonList()), $query);
         }
 
         $this->getJson($this->path('stock-levels').'?locationId=not-an-id');
@@ -2521,7 +2521,7 @@ final class InventoryTest extends ApiTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
         }
         $rows = function (): array {
-            $keys = array_map(fn (array $row): string => $this->stringAt($row, 'productReference').'@'.$this->stringAt($row, 'locationCode').(\is_string($row['lotCode'] ?? null) ? '#'.$row['lotCode'] : ''), $this->jsonList());
+            $keys = \array_map(fn (array $row): string => $this->stringAt($row, 'productReference').'@'.$this->stringAt($row, 'locationCode').(\is_string($row['lotCode'] ?? null) ? '#'.$row['lotCode'] : ''), $this->jsonList());
             sort($keys);
 
             return $keys;
@@ -2569,7 +2569,7 @@ final class InventoryTest extends ApiTestCase
     /** @return list<list<mixed>> */
     private function locationRows(): array
     {
-        return array_map(static fn (array $row) => [$row['parentId'], $row['establishmentId'], $row['kind'], $row['code'], $row['name'], $row['isDefault'], $row['childCount'], $row['movementCount']], $this->jsonList());
+        return \array_map(static fn (array $row) => [$row['parentId'], $row['establishmentId'], $row['kind'], $row['code'], $row['name'], $row['isDefault'], $row['childCount'], $row['movementCount']], $this->jsonList());
     }
 
     /**

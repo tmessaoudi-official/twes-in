@@ -207,13 +207,13 @@ final class ContactRemovalTest extends ApiTestCase
     /** @return list<string> the customer's contacts, by the order they were added in */
     private function contacts(?Customer $customer = null): array
     {
-        return array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM contact WHERE customer_id = ? ORDER BY id', [($customer ?? $this->customer)->getId()->toRfc4122()]));
+        return \array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM contact WHERE customer_id = ? ORDER BY id', [($customer ?? $this->customer)->getId()->toRfc4122()]));
     }
 
     /** @return list<string> */
     private function mains(?Customer $customer = null): array
     {
-        return array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM contact WHERE customer_id = ? AND is_primary ORDER BY id', [($customer ?? $this->customer)->getId()->toRfc4122()]));
+        return \array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM contact WHERE customer_id = ? AND is_primary ORDER BY id', [($customer ?? $this->customer)->getId()->toRfc4122()]));
     }
 
     private function version(string $contact): int

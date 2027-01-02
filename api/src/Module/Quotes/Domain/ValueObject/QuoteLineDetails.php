@@ -89,7 +89,7 @@ final readonly class QuoteLineDetails
             $this->unit->getId()->toRfc4122(),
             $this->unitPriceNet,
             $this->discountRate,
-            array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $this->taxes),
+            \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $this->taxes),
             $this->discountAmount,
         ];
     }

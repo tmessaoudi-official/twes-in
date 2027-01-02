@@ -194,7 +194,7 @@ class PurchaseOrder implements CompanyOwned
             $changed[] = 'vendorId';
         }
         $changed = [...$changed, ...$header->differencesFrom($this->getHeader())];
-        $linesChanged = array_map(static fn (PurchaseOrderLineDetails $line): array => $line->values(), $lines) !== array_map(static fn (PurchaseOrderLine $line): array => $line->values(), $this->getLines());
+        $linesChanged = \array_map(static fn (PurchaseOrderLineDetails $line): array => $line->values(), $lines) !== \array_map(static fn (PurchaseOrderLine $line): array => $line->values(), $this->getLines());
         if ($linesChanged) {
             $changed[] = 'lines';
         }
@@ -417,7 +417,7 @@ class PurchaseOrder implements CompanyOwned
     {
         $receipts = array_filter($this->receipts->toArray(), static fn (GoodsReceipt $receipt): bool => null === $receipt->getCancelledAt());
         usort($receipts, static fn (GoodsReceipt $a, GoodsReceipt $b): int => [$a->getReceivedOn(), $a->getCreatedAt(), $a->getId()->toRfc4122()] <=> [$b->getReceivedOn(), $b->getCreatedAt(), $b->getId()->toRfc4122()]);
-        $names = array_values(array_unique(array_filter(array_map(static fn (GoodsReceipt $receipt): ?string => $receipt->receiver()?->name, $receipts), static fn (?string $name): bool => null !== $name)));
+        $names = array_values(array_unique(array_filter(\array_map(static fn (GoodsReceipt $receipt): ?string => $receipt->receiver()?->name, $receipts), static fn (?string $name): bool => null !== $name)));
 
         return [] === $names ? null : implode(', ', $names);
     }

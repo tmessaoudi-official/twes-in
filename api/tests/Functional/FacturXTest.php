@@ -223,7 +223,7 @@ final class FacturXTest extends ApiTestCase
     {
         $body = [...array_intersect_key($draft, array_flip(['customerId', 'establishmentId', 'supplyDate', 'paymentTermsDays', 'customerReference', 'notesPrinted', 'notesInternal', 'discountAmount', 'operationCategory', 'documentTaxComponentIds', 'lines', 'version'])), ...$changes];
         self::assertIsArray($body['lines']);
-        $body['lines'] = array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId', 'creditedLineId'])) : [], $body['lines']);
+        $body['lines'] = \array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId', 'creditedLineId'])) : [], $body['lines']);
         $this->sendJson('PUT', $this->path($this->stringAt($draft, 'id')), $body);
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
     }
@@ -474,7 +474,7 @@ final class FacturXTest extends ApiTestCase
         $document = new \DOMDocument();
         $document->loadXML($xml);
         $valid = $document->schemaValidate(rtrim($directory, '/').'/Factur-X_EN16931.xsd');
-        $errors = array_map(static fn (\LibXMLError $error): string => trim($error->message), libxml_get_errors());
+        $errors = \array_map(static fn (\LibXMLError $error): string => trim($error->message), libxml_get_errors());
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
         self::assertSame([true, []], [$valid, $errors]);

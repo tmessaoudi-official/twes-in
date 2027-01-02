@@ -97,8 +97,8 @@ final class InvoiceChainTest extends ApiTestCase
         $this->pastFiscalGuard('a change after issue the chain must show', "UPDATE invoice_line SET description = 'Autre chose' WHERE invoice_id = ?", [$second]);
 
         $breaks = $this->breaks();
-        self::assertSame([ChainBreak::HASH, ChainBreak::HASH], array_map(static fn (ChainBreak $break): string => $break->reason, $breaks));
-        self::assertSame([$this->numberOf($first), $this->numberOf($second)], array_map(static fn (ChainBreak $break): ?string => $break->number, $breaks));
+        self::assertSame([ChainBreak::HASH, ChainBreak::HASH], \array_map(static fn (ChainBreak $break): string => $break->reason, $breaks));
+        self::assertSame([$this->numberOf($first), $this->numberOf($second)], \array_map(static fn (ChainBreak $break): ?string => $break->number, $breaks));
     }
 
     public function testADocumentTakenOutOfTheMiddleOfTheChainShows(): void
@@ -113,7 +113,7 @@ final class InvoiceChainTest extends ApiTestCase
         // The second one's place, emptied: the third one no longer follows what is before it.
         $this->pastFiscalGuard('a change after issue the chain must show', 'UPDATE invoice SET chain_position = 99 WHERE id = ?', [$second]);
 
-        $reasons = array_map(static fn (ChainBreak $break): string => $break->reason, $this->breaks());
+        $reasons = \array_map(static fn (ChainBreak $break): string => $break->reason, $this->breaks());
         self::assertContains(ChainBreak::POSITION, $reasons);
         self::assertContains(ChainBreak::LINK, $reasons);
     }

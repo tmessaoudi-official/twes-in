@@ -68,7 +68,7 @@ final readonly class ProductExport implements DeclaresExport
         }
 
         foreach ($this->products->each($company, $query) as $product) {
-            yield array_map(static fn (string $column): string => ProductInFile::cell($product, $column, $codes), $columns);
+            yield \array_map(static fn (string $column): string => ProductInFile::cell($product, $column, $codes), $columns);
         }
     }
 }

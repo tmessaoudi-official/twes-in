@@ -68,7 +68,7 @@ final readonly class SessionCompanyProofs implements CompanyProofs
     {
         $ids = array_filter(array_keys($this->all()), static fn (string $id): bool => Uuid::isValid($id));
 
-        return array_values(array_map(static fn (string $id): Uuid => Uuid::fromString($id), $ids));
+        return array_values(\array_map(static fn (string $id): Uuid => Uuid::fromString($id), $ids));
     }
 
     /**

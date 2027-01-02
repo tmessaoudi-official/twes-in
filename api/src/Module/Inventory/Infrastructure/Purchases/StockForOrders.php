@@ -56,7 +56,7 @@ final readonly class StockForOrders implements StockIntake
         if (null === $named) {
             throw new \LogicException('A receipt against an order always names its vendor and its day.');
         }
-        $goods = array_map(static fn (IntakeLine $line): OrderedGoods => new OrderedGoods(
+        $goods = \array_map(static fn (IntakeLine $line): OrderedGoods => new OrderedGoods(
             $line->sourceId,
             $line->productId,
             $line->unitId,

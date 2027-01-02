@@ -35,7 +35,7 @@ final readonly class OpenPromotions
      */
     public function among(Company $company, array $productIds, \DateTimeImmutable $on): array
     {
-        $wanted = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds));
+        $wanted = array_flip(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds));
         $products = $quantities = $dates = [];
         // No customer and no group asked for, so `applicable` answers exactly the lists made for everyone.
         foreach ($this->lists->applicable($company->getId(), $on, null, null) as $list) {

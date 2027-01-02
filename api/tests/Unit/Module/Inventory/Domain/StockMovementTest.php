@@ -380,6 +380,6 @@ final class StockMovementTest extends TestCase
 
     public function testTheReasonsTheApiListsAreTheReasonsALossKnows(): void
     {
-        self::assertSame(array_map(static fn (StockLossReason $reason) => $reason->value, StockLossReason::cases()), StockMovementResource::REASONS);
+        self::assertSame(\array_map(static fn (StockLossReason $reason) => $reason->value, StockLossReason::cases()), StockMovementResource::REASONS);
     }
 }

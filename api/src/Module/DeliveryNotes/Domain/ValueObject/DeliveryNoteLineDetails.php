@@ -89,7 +89,7 @@ final readonly class DeliveryNoteLineDetails
             $this->quantity,
             $this->unit->getId()->toRfc4122(),
             $this->unitPriceNet,
-            array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $this->taxes),
+            \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $this->taxes),
             $this->lotCode,
             $this->sourceQuoteLineId?->toRfc4122(),
             $this->sourceInvoiceLineId?->toRfc4122(),

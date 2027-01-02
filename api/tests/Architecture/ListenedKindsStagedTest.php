@@ -183,7 +183,7 @@ final class ListenedKindsStagedTest extends KernelTestCase
         }
         ksort($kinds);
 
-        return self::$listened = ['kinds' => array_map(array_values(...), $kinds), 'handed' => array_values($handed)];
+        return self::$listened = ['kinds' => \array_map(array_values(...), $kinds), 'handed' => array_values($handed)];
     }
 
     /**

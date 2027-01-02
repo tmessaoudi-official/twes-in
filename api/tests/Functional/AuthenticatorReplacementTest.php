@@ -256,7 +256,7 @@ final class AuthenticatorReplacementTest extends ApiTestCase
             [$email],
         );
 
-        return array_map(static fn (mixed $hash): string => \is_string($hash) ? $hash : '', $rows);
+        return \array_map(static fn (mixed $hash): string => \is_string($hash) ? $hash : '', $rows);
     }
 
     private function signOut(): void

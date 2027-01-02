@@ -59,7 +59,7 @@ final class RegisteredSettingsTest extends KernelTestCase
                 $handed[] = $path;
                 $keys = [...$keys, ...self::keyConstantsIn($source)];
             }
-            foreach (array_filter($keys, is_string(...)) as $key) {
+            foreach (array_filter($keys, \is_string(...)) as $key) {
                 ++$read;
                 if (null === $catalog->definitionOf($key)) {
                     $unknown[] = "$path reads $key";
@@ -111,7 +111,7 @@ final class RegisteredSettingsTest extends KernelTestCase
         if (0 === preg_match_all('/\bReadSetting \$(\w+)/', $source, $readers)) {
             return [];
         }
-        $methods = array_values(array_filter(array_map(static fn (\ReflectionMethod $method): string => $method->getName(), new \ReflectionClass(ReadSetting::class)->getMethods(\ReflectionMethod::IS_PUBLIC)), static fn (string $name): bool => '__construct' !== $name));
+        $methods = array_values(array_filter(\array_map(static fn (\ReflectionMethod $method): string => $method->getName(), new \ReflectionClass(ReadSetting::class)->getMethods(\ReflectionMethod::IS_PUBLIC)), static fn (string $name): bool => '__construct' !== $name));
         $tokens = array_values(array_filter(\PhpToken::tokenize($source), static fn (\PhpToken $token): bool => !$token->isIgnorable()));
         $keys = [];
         foreach ($tokens as $at => $token) {
@@ -192,7 +192,7 @@ final class RegisteredSettingsTest extends KernelTestCase
         // `self::` in a settings class names its own keys; anywhere else it names something else.
         $own = 1 === preg_match('/\bclass \w+Settings\b/', $source) ? 'self|' : '';
         preg_match_all('/\b('.$own.'\w+Settings)::([A-Z][A-Z_]*)\b/', $source, $named, \PREG_SET_ORDER);
-        $values = array_map(static fn (array $each): ?string => self::constant($each[1], $each[2], $source), $named);
+        $values = \array_map(static fn (array $each): ?string => self::constant($each[1], $each[2], $source), $named);
 
         // A constant that is a choice or a prefix is no key: a key is words joined by dots.
         return array_values(array_unique(array_filter($values, static fn (?string $value): bool => null !== $value && 1 === preg_match('/^[a-z_]+(\.[a-z_]+)+$/D', $value))));

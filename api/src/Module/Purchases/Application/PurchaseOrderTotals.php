@@ -38,6 +38,6 @@ final readonly class PurchaseOrderTotals
 
         return new self($nets, [] === $nets || \count($priced) !== \count($nets)
             ? null
-            : Decimal::format(Decimal::sum(array_map(static fn (string $net): \BcMath\Number => Decimal::of($net), $priced)), $scale));
+            : Decimal::format(Decimal::sum(\array_map(static fn (string $net): \BcMath\Number => Decimal::of($net), $priced)), $scale));
     }
 }

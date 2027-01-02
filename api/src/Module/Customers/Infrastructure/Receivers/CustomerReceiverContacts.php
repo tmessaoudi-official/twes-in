@@ -37,7 +37,7 @@ final readonly class CustomerReceiverContacts implements ReceiverContacts
     {
         $holder = $this->holder($company, $customerId);
 
-        return null === $holder ? [] : array_map(static fn (Contact $contact): ReceiverContact => new ReceiverContact($contact->getId(), self::name($contact)), $this->contacts->ofCustomer($holder));
+        return null === $holder ? [] : \array_map(static fn (Contact $contact): ReceiverContact => new ReceiverContact($contact->getId(), self::name($contact)), $this->contacts->ofCustomer($holder));
     }
 
     public function nameOf(Company $company, Uuid $customerId, Uuid $contactId): ?string

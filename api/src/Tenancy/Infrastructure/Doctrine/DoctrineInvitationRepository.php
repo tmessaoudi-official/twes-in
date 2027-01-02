@@ -135,7 +135,7 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
             ->andWhere('i.expiresAt >= :since')
             ->orderBy('i.createdAt', \SortDirection::Ascending)
             ->addOrderBy('i.id', \SortDirection::Ascending)
-            ->setParameter('companies', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
+            ->setParameter('companies', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
             ->setParameter('since', $expiredSince, Types::DATETIME_IMMUTABLE)
             ->getQuery()
             ->getResult();

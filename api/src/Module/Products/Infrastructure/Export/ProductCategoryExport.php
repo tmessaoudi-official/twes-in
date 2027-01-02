@@ -69,7 +69,7 @@ final readonly class ProductCategoryExport implements DeclaresExport
     private static function branch(array $under, string $parent, array $columns): \Generator
     {
         foreach ($under[$parent] ?? [] as $category) {
-            yield array_map(static fn (string $column): string => match ($column) {
+            yield \array_map(static fn (string $column): string => match ($column) {
                 'name' => $category->getName(),
                 'parent' => $category->getParent()?->getName() ?? '',
                 default => throw new \LogicException(\sprintf('The categories file has no column "%s".', $column)),

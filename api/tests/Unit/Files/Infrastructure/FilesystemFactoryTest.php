@@ -72,7 +72,7 @@ final class FilesystemFactoryTest extends TestCase
         self::assertSame($bytes, $storage->read('companies/c1/f1'));
 
         $object = 'https://s3.example.test/receipts/companies/c1/f1';
-        self::assertSame([['HEAD', $object], ['PUT', $object], ['GET', $object]], array_map(static fn (array $request): array => [$request[0], $request[1]], $sent));
+        self::assertSame([['HEAD', $object], ['PUT', $object], ['GET', $object]], \array_map(static fn (array $request): array => [$request[0], $request[1]], $sent));
         self::assertSame($bytes, $sent[1][2]);
         self::assertSame(['HEAD' => 10.0, 'PUT' => 60.0, 'GET' => 10.0], $waited, 'a silent bucket is given up on in seconds; a file going up a slow line keeps its minute');
         self::assertDirectoryDoesNotExist($this->directory);

@@ -48,7 +48,7 @@ final class PasswordRuleTest extends ApiTestCase
     public function testEveryWayOfChoosingAPasswordAsksTheOnePolicy(): void
     {
         foreach ([ChangePassword::class, ResetPassword::class, CompleteSignup::class, AcceptInvitation::class] as $class) {
-            $types = array_map(
+            $types = \array_map(
                 static fn (\ReflectionParameter $parameter): string => $parameter->getType() instanceof \ReflectionNamedType ? $parameter->getType()->getName() : '',
                 (new \ReflectionMethod($class, '__construct'))->getParameters(),
             );

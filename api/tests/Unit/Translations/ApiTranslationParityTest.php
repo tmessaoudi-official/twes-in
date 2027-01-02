@@ -24,7 +24,7 @@ final class ApiTranslationParityTest extends TestCase
     public function testEveryDomainHasTheSameKeysInEveryLanguageTheCatalogueShips(): void
     {
         $languages = ShippedLanguages::catalogue();
-        $domains = array_map(static fn (string $path): string => basename($path, '.fr.yaml'), glob(self::DIRECTORY.'/*.fr.yaml') ?: []);
+        $domains = \array_map(static fn (string $path): string => basename($path, '.fr.yaml'), glob(self::DIRECTORY.'/*.fr.yaml') ?: []);
         self::assertContains('pdf', $domains);
         self::assertSame('fr', $languages->default());
 

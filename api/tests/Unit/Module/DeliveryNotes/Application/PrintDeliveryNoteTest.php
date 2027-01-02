@@ -142,7 +142,7 @@ final class PrintDeliveryNoteTest extends TestCase
         $this->print->pdf($this->company, $this->draft()->getId());
 
         [$several, $one] = $this->template->pages;
-        self::assertSame(['6'], array_map(static fn ($each) => $each->quantity, $several->quantities));
+        self::assertSame(['6'], \array_map(static fn ($each) => $each->quantity, $several->quantities));
         self::assertSame([], $one->quantities, 'one line already says it');
     }
 
@@ -305,7 +305,7 @@ final class PrintDeliveryNoteTest extends TestCase
 
         $this->print->pdf($this->company, $this->draft(lineCount: 2)->getId());
 
-        self::assertSame(['وحدة'], array_map(static fn (QuantityTotal $each): string => $each->unitName, $this->template->pages[0]->quantities));
+        self::assertSame(['وحدة'], \array_map(static fn (QuantityTotal $each): string => $each->unitName, $this->template->pages[0]->quantities));
         self::assertSame('معلوم الطابع الجبائي', $this->template->pages[0]->names->taxes['TIMBRE'] ?? null);
     }
 
@@ -432,7 +432,7 @@ final class PrintDeliveryNoteTest extends TestCase
     private function validated(DeliveryNotePrint $print = new DeliveryNotePrint('fr', true, true, new PrintSettings('', 'auto', 'auto')), string $number = 'BL-2026-00001'): DeliveryNote
     {
         $note = $this->draft();
-        $note->validate($number, new \DateTimeImmutable('2026-09-15'), $print, $this->names->now($this->company, $print->language, array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines())), $this->clock->now());
+        $note->validate($number, new \DateTimeImmutable('2026-09-15'), $print, $this->names->now($this->company, $print->language, \array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines())), $this->clock->now());
         $note->releaseEvents();
 
         return $note;

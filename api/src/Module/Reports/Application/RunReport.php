@@ -91,11 +91,11 @@ final readonly class RunReport
                 continue;
             }
             if (ReportColumnKind::Count === $column->kind) {
-                $totals[$column->key] = array_sum(array_map(static fn (ReportRow $row): int => \is_int($row->cells[$column->key] ?? null) ? $row->cells[$column->key] : 0, $rows));
+                $totals[$column->key] = array_sum(\array_map(static fn (ReportRow $row): int => \is_int($row->cells[$column->key] ?? null) ? $row->cells[$column->key] : 0, $rows));
                 continue;
             }
-            $figures = array_values(array_filter(array_map(static fn (ReportRow $row): mixed => $row->cells[$column->key] ?? null, $rows), \is_string(...)));
-            $scale = max([0, ...array_map(static fn (string $figure): int => false === ($point = strpos($figure, '.')) ? 0 : \strlen($figure) - $point - 1, $figures)]);
+            $figures = array_values(array_filter(\array_map(static fn (ReportRow $row): mixed => $row->cells[$column->key] ?? null, $rows), \is_string(...)));
+            $scale = max([0, ...\array_map(static fn (string $figure): int => false === ($point = strpos($figure, '.')) ? 0 : \strlen($figure) - $point - 1, $figures)]);
             $sum = '0';
             foreach ($figures as $figure) {
                 if (!is_numeric($figure)) {

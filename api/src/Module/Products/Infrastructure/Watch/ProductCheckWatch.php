@@ -45,7 +45,7 @@ final readonly class ProductCheckWatch implements DeclaresWatch
         private ProductCheckScopes $scopes,
         #[Autowire(param: 'app.watch.product_check_left_out')] array $leftOut,
     ) {
-        $this->leftOut = array_map(ProductCheckReason::from(...), $leftOut);
+        $this->leftOut = \array_map(ProductCheckReason::from(...), $leftOut);
     }
 
     public function key(): string
@@ -83,13 +83,13 @@ final readonly class ProductCheckWatch implements DeclaresWatch
         $scope = $this->scopes->of($company, false);
         $page = $this->read($kind, $company, $request);
 
-        return new Page(array_map(static function (Product $product) use ($scope): WatchItem {
+        return new Page(\array_map(static function (Product $product) use ($scope): WatchItem {
             $mark = $product->getCheckMark();
 
             return new WatchItem(self::TO_CHECK, $product->getId()->toRfc4122(), [
                 'product' => $product->getDetails()->name,
                 'reference' => $product->getReference(),
-                'reasons' => implode(',', array_map(static fn (ProductCheckReason $reason): string => $reason->value, $product->checkReasons($scope))),
+                'reasons' => implode(',', \array_map(static fn (ProductCheckReason $reason): string => $reason->value, $product->checkReasons($scope))),
                 'marked' => $mark->marked ? 1 : 0,
                 'note' => $mark->note ?? '',
             ]);

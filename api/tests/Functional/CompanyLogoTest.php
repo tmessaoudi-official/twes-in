@@ -147,7 +147,7 @@ final class CompanyLogoTest extends ApiTestCase
         $restorePath = $this->path().'/'.$this->stringAt($removed, 'id').'/restore';
         self::assertSame(
             [['id' => $removed['id'], 'kind' => 'company_logo', 'name' => 'logo.png', 'parentId' => $this->company->getId()->toRfc4122(), 'parentLabel' => 'Acme', 'restorePath' => $restorePath]],
-            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->bin()),
+            \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->bin()),
         );
         $this->postJson($restorePath, null);
         self::assertResponseIsSuccessful();
@@ -283,7 +283,7 @@ final class CompanyLogoTest extends ApiTestCase
     {
         $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE action LIKE 'company.logo%' AND company_id = :company ORDER BY action", ['company' => $this->company->getId()->toRfc4122()]);
 
-        return array_map(static fn (mixed $action): string => \is_string($action) ? $action : self::fail('an action is a string'), $actions);
+        return \array_map(static fn (mixed $action): string => \is_string($action) ? $action : self::fail('an action is a string'), $actions);
     }
 
     private function path(): string

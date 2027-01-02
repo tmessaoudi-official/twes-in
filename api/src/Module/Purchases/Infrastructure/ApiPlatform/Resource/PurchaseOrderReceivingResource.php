@@ -91,7 +91,7 @@ final class PurchaseOrderReceivingResource
         $resource = new self();
         $resource->purchaseOrderId = $purchaseOrderId;
         $resource->asksCostBasis = $asksCostBasis;
-        $resource->places = array_map(static fn (ReceivingPlace $place): array => [
+        $resource->places = \array_map(static fn (ReceivingPlace $place): array => [
             'id' => $place->id->toRfc4122(),
             'parentId' => $place->parentId?->toRfc4122(),
             'code' => $place->code,

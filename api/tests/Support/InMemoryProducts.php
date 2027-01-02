@@ -66,7 +66,7 @@ final class InMemoryProducts implements ProductRepository
             return (InMemorySearch::finds($search->text, $p->getReference(), [$details->name]) || self::holds($p, $search->text))
                 && ([] === $search->kinds || \in_array($details->kind, $search->kinds, true))
                 && ([] === $search->trackings || \in_array($p->getTracking(), $search->trackings, true))
-                && ([] === $search->categories || \in_array($p->getCategory()?->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->categories), true))
+                && ([] === $search->categories || \in_array($p->getCategory()?->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->categories), true))
                 && (null === $search->active || $p->isActive() === $search->active);
         }));
 
@@ -102,7 +102,7 @@ final class InMemoryProducts implements ProductRepository
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (Product $product): bool => \in_array($product->getId()->toRfc4122(), $wanted, true)));
     }

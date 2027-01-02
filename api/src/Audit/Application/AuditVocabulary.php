@@ -71,7 +71,7 @@ final class AuditVocabulary
                 }
             }
             ksort($scopes);
-            $this->kinds = array_map(static function (array $named): array {
+            $this->kinds = \array_map(static function (array $named): array {
                 sort($named);
 
                 return $named;

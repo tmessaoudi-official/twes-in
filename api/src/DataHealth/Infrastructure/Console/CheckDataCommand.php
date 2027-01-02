@@ -45,7 +45,7 @@ final class CheckDataCommand extends Command
         } else {
             $runs = true === $input->getOption('quietly') ? $this->checks->runQuietly() : $this->checks->handle();
         }
-        $io->table(['Check', 'Found', 'Seconds'], array_map(
+        $io->table(['Check', 'Found', 'Seconds'], \array_map(
             static fn (CheckRun $run): array => [$run->check, \count($run->findings), \sprintf('%.2f', $run->seconds)],
             $runs,
         ));

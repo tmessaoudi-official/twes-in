@@ -96,8 +96,8 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
                 foreach ($keys as $key) {
                     // Each value filled in reads in its own direction (MentionExtension).
                     $text = strtr(htmlspecialchars($translator->trans($key, [], 'fiscal', 'fr'), \ENT_QUOTES), array_combine(
-                        array_map(static fn (string $name): string => "%$name%", array_keys($parameters[$key] ?? [])),
-                        array_map(static fn (string $value): string => '<bdi>'.htmlspecialchars($value, \ENT_QUOTES).'</bdi>', array_values($parameters[$key] ?? [])),
+                        \array_map(static fn (string $name): string => "%$name%", array_keys($parameters[$key] ?? [])),
+                        \array_map(static fn (string $value): string => '<bdi>'.htmlspecialchars($value, \ENT_QUOTES).'</bdi>', array_values($parameters[$key] ?? [])),
                     ));
                     self::assertStringContainsString('<p class="mention">'.$text.'</p>', $html, "$key in the $layout->value layout");
                 }

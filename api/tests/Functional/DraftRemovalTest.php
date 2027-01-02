@@ -96,7 +96,7 @@ final class DraftRemovalTest extends ApiTestCase
         // Put back in steps, a step a table: the draft, then its lines and taxes, then its lines' taxes once their lines stand.
         self::assertSame(
             ['invoice' => 0, 'invoice_line' => 1, 'invoice_line_tax' => 2, 'invoice_tax' => 1],
-            array_map(static fn (mixed $step): int => \is_int($step) ? $step : throw new \LogicException('A step reads as an integer.'), $this->em()->getConnection()->fetchAllKeyValue('SELECT DISTINCT table_name, step FROM record_removal_row WHERE removal_id = ? ORDER BY table_name', [$this->stringAt($removal, 'id')])),
+            \array_map(static fn (mixed $step): int => \is_int($step) ? $step : throw new \LogicException('A step reads as an integer.'), $this->em()->getConnection()->fetchAllKeyValue('SELECT DISTINCT table_name, step FROM record_removal_row WHERE removal_id = ? ORDER BY table_name', [$this->stringAt($removal, 'id')])),
         );
 
         $this->postJson($this->path('record-removals/'.$this->stringAt($removal, 'id').'/restore'), null);

@@ -106,11 +106,11 @@ final readonly class DeliverQuotes
     public function left(Company $company, Uuid $quoteId): array
     {
         $quote = $this->quotes->ofId($company, $quoteId, false) ?? throw new DeliveredQuoteNotFound();
-        $ids = array_map(static fn (QuoteLineToDeliver $line): Uuid => $line->id, $quote->lines);
+        $ids = \array_map(static fn (QuoteLineToDeliver $line): Uuid => $line->id, $quote->lines);
         $onNotes = $this->notes->quoteLineQuantities($company->getId(), $ids);
         $delivered = $this->notes->quoteLineQuantities($company->getId(), $ids, deliveredOnly: true);
 
-        return array_map(static function (QuoteLineToDeliver $line) use ($onNotes, $delivered): array {
+        return \array_map(static function (QuoteLineToDeliver $line) use ($onNotes, $delivered): array {
             $key = $line->id->toRfc4122();
             $taken = Decimal::of($onNotes[$key] ?? '0');
 
@@ -128,7 +128,7 @@ final readonly class DeliverQuotes
     /** @return array<string, \BcMath\Number> what is left of each line, by quote line id */
     private function leftOf(Company $company, QuoteToDeliver $quote): array
     {
-        $taken = $this->notes->quoteLineQuantities($company->getId(), array_map(static fn (QuoteLineToDeliver $line): Uuid => $line->id, $quote->lines));
+        $taken = $this->notes->quoteLineQuantities($company->getId(), \array_map(static fn (QuoteLineToDeliver $line): Uuid => $line->id, $quote->lines));
         $left = [];
         foreach ($quote->lines as $line) {
             $left[$line->id->toRfc4122()] = QuoteDelivery::left($line, $taken);

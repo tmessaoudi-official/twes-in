@@ -28,7 +28,7 @@ final class SealInvoiceChainsTest extends TestCase
     /** The start runs it over every company: one row it cannot read once left the books of every later one unchained. */
     public function testASeriesThatCannotBeSealedKeepsNoneOfTheOthersWaitingAndFailsTheRun(): void
     {
-        $series = array_map(static fn (): ChainSeries => new ChainSeries(Uuid::v7(), Uuid::v7(), InvoiceType::Invoice), [0, 1, 2]);
+        $series = \array_map(static fn (): ChainSeries => new ChainSeries(Uuid::v7(), Uuid::v7(), InvoiceType::Invoice), [0, 1, 2]);
         $read = [];
         $chains = self::createStub(InvoiceChainStore::class);
         $chains->method('series')->willReturn($series);

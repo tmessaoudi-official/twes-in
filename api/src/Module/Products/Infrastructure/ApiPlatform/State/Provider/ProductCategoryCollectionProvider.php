@@ -36,7 +36,7 @@ final readonly class ProductCategoryCollectionProvider implements ProviderInterf
         // The two counts of every category read once for the list, not once per row.
         ['children' => $children, 'products' => $products] = $this->manage->counts($company);
 
-        return array_map(static function (ProductCategory $category) use ($children, $products, $cleared): ProductCategoryResource {
+        return \array_map(static function (ProductCategory $category) use ($children, $products, $cleared): ProductCategoryResource {
             $id = $category->getId()->toRfc4122();
 
             return ProductCategoryResource::of($category, $products[$id] ?? 0, $children[$id] ?? 0, $cleared);

@@ -27,7 +27,7 @@ final readonly class TranslatedDoubtedNumbers implements DoubtedNumberWords
 
     public function line(PresetIdentifier $identifier, string $value, array $parts): string
     {
-        $named = array_map(function (string $part): string {
+        $named = \array_map(function (string $part): string {
             $key = "doubt.part.$part";
             $words = $this->translator->trans($key, [], self::DOMAIN);
 

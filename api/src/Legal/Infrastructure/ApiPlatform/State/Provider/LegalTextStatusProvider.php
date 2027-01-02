@@ -25,6 +25,6 @@ final readonly class LegalTextStatusProvider implements ProviderInterface
     /** @return list<LegalTextStatusResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        return array_map(static fn (LegalTextStatus $status) => LegalTextStatusResource::of($status), $this->manage->overview());
+        return \array_map(static fn (LegalTextStatus $status) => LegalTextStatusResource::of($status), $this->manage->overview());
     }
 }

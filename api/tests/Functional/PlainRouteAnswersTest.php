@@ -131,7 +131,7 @@ final class PlainRouteAnswersTest extends ApiTestCase
             default => 'object',
         };
         if ([] !== $types && !\in_array($type, $types, true)) {
-            return ["$where: $type, said ".implode('|', array_filter($types, is_string(...)))];
+            return ["$where: $type, said ".implode('|', array_filter($types, \is_string(...)))];
         }
         if (!\is_array($answer)) {
             return [];

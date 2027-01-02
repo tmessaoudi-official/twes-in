@@ -96,6 +96,6 @@ class ExpenseLine implements CompanyOwned
     /** @return list<string> */
     public function getTaxCodes(): array
     {
-        return array_map(static fn (ExpenseLineTax $tax): string => $tax->getCode(), $this->getTaxes());
+        return \array_map(static fn (ExpenseLineTax $tax): string => $tax->getCode(), $this->getTaxes());
     }
 }

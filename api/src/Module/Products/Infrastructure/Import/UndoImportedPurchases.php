@@ -33,7 +33,7 @@ final readonly class UndoImportedPurchases implements UndoesImportedRows
 
     public function undo(Company $company, array $created, ?Uuid $actorUserId): array
     {
-        $ids = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $created['product_cost_change'] ?? []);
+        $ids = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $created['product_cost_change'] ?? []);
         if ([] !== $ids) {
             $this->connection->executeStatement(
                 'DELETE FROM product_cost_change WHERE company_id = :company AND source = :purchase AND id = ANY(CAST(:ids AS uuid[]))',

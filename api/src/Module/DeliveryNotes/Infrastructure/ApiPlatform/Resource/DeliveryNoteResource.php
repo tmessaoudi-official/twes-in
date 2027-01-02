@@ -533,7 +533,7 @@ final class DeliveryNoteResource
         $resource->number = $note->getNumber();
         $resource->status = $note->getStatus()->value;
         $resource->invoicedByInvoiceId = $note->getInvoicedByInvoiceId()?->toRfc4122();
-        $resource->invoices = array_map(static fn (CarryingInvoice $invoice): array => ['invoiceId' => $invoice->id->toRfc4122(), 'number' => $invoice->number, 'status' => $invoice->status], $invoices);
+        $resource->invoices = \array_map(static fn (CarryingInvoice $invoice): array => ['invoiceId' => $invoice->id->toRfc4122(), 'number' => $invoice->number, 'status' => $invoice->status], $invoices);
         $resource->quote = $quote;
         $resource->invoice = $invoice;
         $resource->customerId = $note->getCustomer()->getId()->toRfc4122();
@@ -550,7 +550,7 @@ final class DeliveryNoteResource
         $resource->notesInternal = $header->notesInternal;
         $resource->receivedBy = null === $header->receivedBy ? null : ['name' => $header->receivedBy->name, 'contactId' => $header->receivedBy->contactId?->toRfc4122()];
         $resource->receiverRule = $receiverRule?->value;
-        $resource->lines = array_map(static fn (DeliveryNoteLine $line, LineTotals $figures): array => [
+        $resource->lines = \array_map(static fn (DeliveryNoteLine $line, LineTotals $figures): array => [
             'productId' => $line->getProduct()?->getId()->toRfc4122(),
             'productReference' => $line->getProduct()?->getReference(),
             'productName' => $line->getProduct()?->getDetails()->name,
@@ -559,7 +559,7 @@ final class DeliveryNoteResource
             'quantity' => $line->getQuantity(),
             'unitId' => $line->getUnit()->getId()->toRfc4122(),
             'unitPriceNet' => $line->getUnitPriceNet(),
-            'taxComponentIds' => array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
+            'taxComponentIds' => \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $line->getTaxes()),
             'lotCode' => $line->getLotCode(),
             'sourceQuoteLineId' => $line->getSourceQuoteLineId()?->toRfc4122(),
             'sourceInvoiceLineId' => $line->getSourceInvoiceLineId()?->toRfc4122(),
@@ -569,7 +569,7 @@ final class DeliveryNoteResource
         ], $note->getLines(), $totals->lines);
         $resource->taxBasis = $note->getTaxBasis()->value;
         $resource->subtotalNet = $totals->subtotalNet;
-        $resource->taxes = array_map(static fn (TaxTotal $tax): array => [
+        $resource->taxes = \array_map(static fn (TaxTotal $tax): array => [
             'code' => $tax->code,
             'rate' => Decimal::format(Decimal::of($tax->rate->percentage()), 3),
             'base' => $tax->base,
@@ -593,7 +593,7 @@ final class DeliveryNoteResource
                 self::text($line, 'quantity') ?? '',
                 self::uuid(self::text($line, 'unitId')),
                 self::text($line, 'unitPriceNet'),
-                \is_array($taxIds) ? array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $taxIds)) : null,
+                \is_array($taxIds) ? array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : ''), $taxIds)) : null,
                 self::text($line, 'lotCode'),
                 self::uuid(self::text($line, 'sourceQuoteLineId')),
                 self::uuid(self::text($line, 'sourceInvoiceLineId')),

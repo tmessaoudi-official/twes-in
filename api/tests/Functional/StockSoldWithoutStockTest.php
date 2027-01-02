@@ -219,7 +219,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->exportFile($this->company().'/exports/stock-movements.csv');
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         $marked = [];
         foreach (\array_slice($lines, 1) as $line) {
             $row = array_combine($header, str_getcsv($line, escape: ''));
@@ -319,7 +319,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
             $this->getJson($this->company().'/stock-movements?productId='.$this->visId.'&withoutStock=yes');
             self::assertResponseIsSuccessful();
 
-            return array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
+            return \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
         };
         self::assertSame([$sale], $listed());
 
@@ -396,7 +396,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->getJson($this->company().'/stock-movements?withoutStock='.$answer);
         self::assertResponseIsSuccessful();
 
-        return array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
+        return \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
     }
 
     /** @return array<string, bool> each movement's own word on it, by id */
@@ -419,7 +419,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $this->getJson($this->company().'/stock-levels?negative=yes');
         self::assertResponseIsSuccessful();
 
-        return array_map(fn (array $row): array => [$this->stringAt($row, 'productId'), \is_string($row['lotCode'] ?? null) ? $row['lotCode'] : null, $this->stringAt($row, 'quantity')], $this->jsonList());
+        return \array_map(fn (array $row): array => [$this->stringAt($row, 'productId'), \is_string($row['lotCode'] ?? null) ? $row['lotCode'] : null, $this->stringAt($row, 'quantity')], $this->jsonList());
     }
 
     /** @param list<string> $permissions */

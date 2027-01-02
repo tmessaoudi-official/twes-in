@@ -67,13 +67,13 @@ final readonly class VendorCheckWatch implements DeclaresWatch
     {
         $page = $this->read($kind, $company, $request);
 
-        return new Page(array_map(static function (Vendor $vendor): WatchItem {
+        return new Page(\array_map(static function (Vendor $vendor): WatchItem {
             $mark = $vendor->getCheckMark();
 
             return new WatchItem(self::TO_CHECK, $vendor->getId()->toRfc4122(), [
                 'vendor' => $vendor->getProfile()->name,
                 'number' => $vendor->getNumber(),
-                'reasons' => implode(',', array_map(static fn (VendorCheckReason $reason): string => $reason->value, $vendor->checkReasons())),
+                'reasons' => implode(',', \array_map(static fn (VendorCheckReason $reason): string => $reason->value, $vendor->checkReasons())),
                 'marked' => $mark->marked ? 1 : 0,
                 'note' => $mark->note ?? '',
             ]);

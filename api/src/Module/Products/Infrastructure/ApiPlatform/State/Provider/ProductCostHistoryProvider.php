@@ -33,7 +33,7 @@ final readonly class ProductCostHistoryProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::COST_READ);
 
         try {
-            return array_map(static fn (ProductCostChange $change): ProductCostChangeResource => ProductCostChangeResource::of($change), $this->manage->costHistoryOf($company, CompanyPath::identifier($uriVariables, 'productId')));
+            return \array_map(static fn (ProductCostChange $change): ProductCostChangeResource => ProductCostChangeResource::of($change), $this->manage->costHistoryOf($company, CompanyPath::identifier($uriVariables, 'productId')));
         } catch (ProductNotFound $absent) {
             throw new NotFoundHttpException('No such product.', $absent);
         }

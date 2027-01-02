@@ -30,7 +30,7 @@ final readonly class MemberCollectionProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), MemberPermission::READ);
 
-        return array_map(
+        return \array_map(
             static fn (MemberView $view) => MemberResource::of($view),
             $this->listMembers->for($company->getId(), $this->guard->account()->getId()),
         );

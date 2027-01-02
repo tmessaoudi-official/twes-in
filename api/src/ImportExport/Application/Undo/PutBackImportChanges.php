@@ -57,7 +57,7 @@ final readonly class PutBackImportChanges
         $labelled = [];
         foreach ($changed as $table => $rows) {
             $subject = $subjects[$table] ?? throw new \LogicException(\sprintf('An import changed rows of %s, which is no record.', $table));
-            $labels = $this->store->labels($company->getId(), $subject, array_map(static fn (array $row): Uuid => $row['id'], $rows));
+            $labels = $this->store->labels($company->getId(), $subject, \array_map(static fn (array $row): Uuid => $row['id'], $rows));
             foreach ($forward ? $rows : array_reverse($rows) as $row) {
                 $label = $labels[$row['id']->toRfc4122()] ?? implode(' ', array_intersect_key($row['identity'], array_flip($import->identityColumns())));
                 $labelled[$table][] = ['id' => $row['id'], 'label' => $label, 'identity' => $row['identity'], 'changes' => $row['changes']];
@@ -193,7 +193,7 @@ final readonly class PutBackImportChanges
      */
     private static function atFault(RowRejected $rejected, array $columns, array $beside): array
     {
-        $named = array_map(static fn (RowRejected $fault): ?string => $fault->column, $rejected->all());
+        $named = \array_map(static fn (RowRejected $fault): ?string => $fault->column, $rejected->all());
         $atFault = array_values(array_intersect($columns, $named));
         if ([] === $atFault) {
             $atFault = array_values(array_filter($columns, static fn (string $column): bool => \in_array($beside[$column] ?? '', $named, true)));

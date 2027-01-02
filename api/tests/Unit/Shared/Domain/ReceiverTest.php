@@ -56,6 +56,6 @@ final class ReceiverTest extends TestCase
         self::assertNull(ReceiverRule::Optional->refusal($sami));
         self::assertNull(ReceiverRule::Off->refusal(null));
         self::assertSame('receiver_off', ReceiverRule::Off->refusal($sami)?->reason);
-        self::assertSame(['off', 'optional', 'required'], array_map(static fn (ReceiverRule $rule): string => $rule->value, ReceiverRule::cases()));
+        self::assertSame(['off', 'optional', 'required'], \array_map(static fn (ReceiverRule $rule): string => $rule->value, ReceiverRule::cases()));
     }
 }

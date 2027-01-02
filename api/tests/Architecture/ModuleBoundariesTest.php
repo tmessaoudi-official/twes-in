@@ -207,7 +207,7 @@ final class ModuleBoundariesTest extends TestCase
         if ($class->isInterface() || $class->isEnum() || $class->isSubclassOf(\Throwable::class)) {
             return true;
         }
-        $public = array_map(static fn (\ReflectionMethod $method): string => $method->getName(), $class->getMethods(\ReflectionMethod::IS_PUBLIC));
+        $public = \array_map(static fn (\ReflectionMethod $method): string => $method->getName(), $class->getMethods(\ReflectionMethod::IS_PUBLIC));
 
         return $class->isReadOnly() && ['__construct'] === $public;
     }

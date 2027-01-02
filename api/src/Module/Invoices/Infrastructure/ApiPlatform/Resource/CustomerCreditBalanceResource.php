@@ -85,7 +85,7 @@ final class CustomerCreditBalanceResource
         $resource->customerId = $customerId;
         $resource->balance = $balance;
         $resource->currency = $currency;
-        $resource->entries = array_map(static fn (CustomerCreditEntry $entry): array => [
+        $resource->entries = \array_map(static fn (CustomerCreditEntry $entry): array => [
             'id' => $entry->getId()->toRfc4122(),
             'date' => $entry->getDate()->format('Y-m-d'),
             'kind' => $entry->getKind()->value,

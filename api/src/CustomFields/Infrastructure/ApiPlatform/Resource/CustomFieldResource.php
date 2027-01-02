@@ -154,12 +154,12 @@ final class CustomFieldResource
     /** @return list<string> */
     public static function entities(): array
     {
-        return array_map(static fn (CustomFieldEntity $entity) => $entity->value, CustomFieldEntity::cases());
+        return \array_map(static fn (CustomFieldEntity $entity) => $entity->value, CustomFieldEntity::cases());
     }
 
     /** @return list<string> */
     public static function types(): array
     {
-        return array_map(static fn (CustomFieldType $type) => $type->value, CustomFieldType::cases());
+        return \array_map(static fn (CustomFieldType $type) => $type->value, CustomFieldType::cases());
     }
 }

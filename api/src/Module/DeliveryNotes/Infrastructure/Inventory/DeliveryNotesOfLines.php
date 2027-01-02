@@ -34,12 +34,12 @@ final readonly class DeliveryNotesOfLines implements SourceDeliveryNotes
             ->join('l.deliveryNote', 'n')
             ->where('l.id IN (:lines)')
             ->andWhere('n.company = :company')
-            ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
+            ->setParameter('lines', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery()
             ->getArrayResult();
 
-        return array_map(static fn (array $row): Uuid => $row['id'], $rows);
+        return \array_map(static fn (array $row): Uuid => $row['id'], $rows);
     }
 
     public function linesOf(Uuid $deliveryNoteId, Uuid $companyId): array
@@ -56,6 +56,6 @@ final readonly class DeliveryNotesOfLines implements SourceDeliveryNotes
             ->getQuery()
             ->getArrayResult();
 
-        return array_map(static fn (array $row): Uuid => $row['id'], $rows);
+        return \array_map(static fn (array $row): Uuid => $row['id'], $rows);
     }
 }

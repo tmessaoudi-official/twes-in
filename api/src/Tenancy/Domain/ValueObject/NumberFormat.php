@@ -122,7 +122,7 @@ final readonly class NumberFormat
         // From the month's first day: a month added to a 31st would skip the next one.
         $first = $day->modify('first day of this month');
         if (!$this->printsYear()) {
-            return $this->printsMonth() ? [$day, ...array_map(static fn (int $months): \DateTimeImmutable => $first->modify("+$months months"), range(1, 11))] : $days;
+            return $this->printsMonth() ? [$day, ...\array_map(static fn (int $months): \DateTimeImmutable => $first->modify("+$months months"), range(1, 11))] : $days;
         }
         [$next, $step] = $this->printsMonth() ? [$first->modify('+1 month'), '+1 month'] : [$first->modify('first day of january next year'), '+1 year'];
         for ($until = $furthest?->format('Y-m') ?? ''; $next->format('Y-m') <= $until; $next = $next->modify($step)) {
@@ -166,7 +166,7 @@ final readonly class NumberFormat
     {
         $one = self::shape($this->pattern, $code);
         $two = self::shape($other->pattern, $otherCode);
-        $alphabet = array_unique([...str_split('0123456789'), ...array_filter(array_column([...$one, ...$two], 0), is_string(...))]);
+        $alphabet = array_unique([...str_split('0123456789'), ...array_filter(array_column([...$one, ...$two], 0), \is_string(...))]);
         $pending = [[[0, 0], [0, 0]]];
         $seen = [];
         while ([] !== $pending) {

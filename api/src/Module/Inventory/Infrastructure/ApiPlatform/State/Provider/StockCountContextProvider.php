@@ -35,14 +35,14 @@ final readonly class StockCountContextProvider implements ProviderInterface
         $asked = $this->asked->of($operation, 'productIds');
 
         $resource = new StockCountContextResource();
-        $resource->items = array_map(static fn (array $row): array => [
+        $resource->items = \array_map(static fn (array $row): array => [
             'productId' => $row['product']->getId()->toRfc4122(),
-            'places' => array_map(static fn (StockLevel $level): array => [
+            'places' => \array_map(static fn (StockLevel $level): array => [
                 'locationId' => $level->locationId->toRfc4122(),
                 'lotCode' => $level->lotCode,
                 'quantity' => $level->quantity,
             ], $row['levels']),
-            'homeLocationIds' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $row['homes']),
+            'homeLocationIds' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $row['homes']),
         ], $this->context->of($company, $asked));
 
         return $resource;

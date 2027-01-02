@@ -104,7 +104,7 @@ final readonly class ExpensesBySupplierReport implements DeclaresReport
         $from = $period->from->format('Y-m-d');
         $to = $period->to->format('Y-m-d');
 
-        return array_map(static function (array $row) use ($from, $to): ReportRow {
+        return \array_map(static function (array $row) use ($from, $to): ReportRow {
             $vendor = null === $row['vendor_id'] ? null : self::text($row['vendor_id']);
             $payee = null === $row['payee_key'] ? null : self::text($row['payee_key']);
             $key = null !== $vendor ? $vendor : (null !== $payee ? 'payee:'.$payee : 'none');
@@ -151,7 +151,7 @@ final readonly class ExpensesBySupplierReport implements DeclaresReport
             ['limit' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'expense',
             self::text($row['id']),
             null === $row['reference'] ? null : self::text($row['reference']),

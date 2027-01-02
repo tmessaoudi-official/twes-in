@@ -75,7 +75,7 @@ final readonly class RecurringExpenseTaxUses implements DeclaresTaxUses
         }
         $carrying = array_flip($this->models->carrying(
             $company,
-            array_values(array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_unique($models))),
+            array_values(\array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_unique($models))),
             new TaxUses($uses->components),
         ));
 

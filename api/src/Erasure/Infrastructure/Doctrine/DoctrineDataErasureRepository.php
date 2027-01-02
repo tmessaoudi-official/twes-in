@@ -59,7 +59,7 @@ final readonly class DoctrineDataErasureRepository implements DataErasureReposit
             $query->andWhere('e.company = :company')->setParameter('company', $companyId, 'uuid');
         }
 
-        return array_values(array_map(static fn (mixed $row): Uuid => \is_array($row) && $row['id'] instanceof Uuid ? $row['id'] : throw new \LogicException('An erasure id reads as a Uuid.'), $query->getQuery()->getArrayResult()));
+        return array_values(\array_map(static fn (mixed $row): Uuid => \is_array($row) && $row['id'] instanceof Uuid ? $row['id'] : throw new \LogicException('An erasure id reads as a Uuid.'), $query->getQuery()->getArrayResult()));
     }
 
     public function lockedOfId(Uuid $id): ?DataErasure

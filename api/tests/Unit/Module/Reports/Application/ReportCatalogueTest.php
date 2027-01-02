@@ -41,7 +41,7 @@ final class ReportCatalogueTest extends TestCase
     {
         $catalogue = new ReportCatalogue([self::report('zeta'), self::report('aged-balance'), self::report('alpha'), self::report('takings')], $this->modules);
 
-        self::assertSame(['takings', 'aged-balance', 'alpha', 'zeta'], array_map(static fn (DeclaresReport $report): string => $report->key(), $catalogue->offered($this->context())));
+        self::assertSame(['takings', 'aged-balance', 'alpha', 'zeta'], \array_map(static fn (DeclaresReport $report): string => $report->key(), $catalogue->offered($this->context())));
     }
 
     public function testTheReportsModuleSwitchedOffOffersNothing(): void
@@ -58,7 +58,7 @@ final class ReportCatalogueTest extends TestCase
         $catalogue = new ReportCatalogue([self::report('takings', module: InvoicesModule::KEY), self::report('core', module: null)], $this->modules);
         $this->states->save(ModuleState::of($this->company, InvoicesModule::KEY, false, new \DateTimeImmutable()));
 
-        self::assertSame(['core'], array_map(static fn (DeclaresReport $report): string => $report->key(), $catalogue->offered($this->context())));
+        self::assertSame(['core'], \array_map(static fn (DeclaresReport $report): string => $report->key(), $catalogue->offered($this->context())));
     }
 
     public function testAReportWhosePermissionTheRoleLacksIsTheSameAbsenceAsNone(): void

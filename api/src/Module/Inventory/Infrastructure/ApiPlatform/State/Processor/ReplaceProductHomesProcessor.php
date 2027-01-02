@@ -43,7 +43,7 @@ final readonly class ReplaceProductHomesProcessor implements ProcessorInterface
                 $company,
                 CompanyPath::identifier($uriVariables, 'productId'),
                 CompanyPath::identifier($uriVariables, 'establishmentId'),
-                array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->locationIds),
+                \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->locationIds),
                 $this->guard->account()->getId(),
                 $data->version,
             );

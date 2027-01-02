@@ -49,7 +49,7 @@ final readonly class DoctrineInvoiceReminderRepository implements InvoiceReminde
         }
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
             'SELECT invoice_id, MAX(stage) AS stage FROM invoice_reminder WHERE company_id = :company AND invoice_id IN (:invoices) GROUP BY invoice_id',
-            ['company' => $companyId->toRfc4122(), 'invoices' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)],
+            ['company' => $companyId->toRfc4122(), 'invoices' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)],
             ['invoices' => ArrayParameterType::STRING],
         );
         $highest = [];
@@ -98,10 +98,10 @@ final readonly class DoctrineInvoiceReminderRepository implements InvoiceReminde
         }
         $ids = $this->entityManager->getConnection()->fetchFirstColumn(
             'SELECT DISTINCT late_fee_invoice_id FROM invoice_reminder WHERE company_id = :company AND late_fee_invoice_id IN (:invoices)',
-            ['company' => $companyId->toRfc4122(), 'invoices' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)],
+            ['company' => $companyId->toRfc4122(), 'invoices' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)],
             ['invoices' => ArrayParameterType::STRING],
         );
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \UnexpectedValueException('A late fee id came back in a shape it is never written in.'), $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : throw new \UnexpectedValueException('A late fee id came back in a shape it is never written in.'), $ids);
     }
 }

@@ -336,7 +336,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertSame(1, $this->transactions->committed);
         self::assertSame(
             [['delivery_note.validated', ['number' => 'BL-2026-09-00001'], $actor], ['delivery_note.delivered', ['deliveryDate' => '2026-09-15'], $actor]],
-            array_map(static fn ($entry): array => [$entry->action, $entry->changes, $entry->actorUserId], $this->audit->entries),
+            \array_map(static fn ($entry): array => [$entry->action, $entry->changes, $entry->actorUserId], $this->audit->entries),
         );
         self::assertInstanceOf(DeliveryNoteValidated::class, $this->events->published[0]);
         self::assertNotContains(false, $this->events->whileInTransaction, 'published inside the transaction, stored with the change (the outbox)');
@@ -372,7 +372,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
 
         $corrected = $this->workflow->correctReceiver($this->company, $delivered->getId(), new ReceiverChoice(name: 'Sami Trabelsy'), $actor);
         self::assertSame('Sami Trabelsy', $corrected->getHeader()->receivedBy?->name);
-        self::assertSame([['Sami Trabelsi', $actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $corrected->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
+        self::assertSame([['Sami Trabelsi', $actor->toRfc4122()]], \array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $corrected->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $last = array_last($this->audit->entries);
         self::assertNotNull($last);
         self::assertSame([DeliveryNoteWorkflow::RECEIVER_CORRECTED, ['fields' => ['receivedBy']], $actor], [$last->action, $last->changes, $last->actorUserId]);
@@ -435,7 +435,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
 
         self::assertSame([DeliveryNoteStatus::Draft, null], [$empty->getStatus(), $empty->getNumber()]);
         self::assertSame(DeliveryNoteStatus::Validated, $validated->getStatus());
-        self::assertSame(['delivery_note.validated'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['delivery_note.validated'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testARequestThatReadTheNoteBeforeAnotherChangedItIsRefusedOnceItHoldsTheNote(): void
@@ -461,7 +461,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         }
 
         self::assertSame([DeliveryNoteStatus::Cancelled, 'BL-2026-09-00001'], [$note->getStatus(), $note->getNumber()]);
-        self::assertSame(['delivery_note.validated', 'delivery_note.cancelled'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['delivery_note.validated', 'delivery_note.cancelled'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
         self::assertCount(2, $this->events->published, 'the note was announced validated once and cancelled once, so its stock moved once each way');
         self::assertSame('BL-2026-09-00002', $this->workflow->validate($this->company, $this->draft()->getId(), null)->getNumber(), 'the refused attempt took no number');
     }

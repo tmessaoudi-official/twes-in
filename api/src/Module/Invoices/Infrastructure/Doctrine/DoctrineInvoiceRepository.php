@@ -82,7 +82,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
     {
         // The chips narrow by status themselves, so whatever statuses the search carried are left aside.
         $statusFree = $search->withoutStatus();
-        $statuses = array_map(static fn (InvoiceStatus $status): string => $status->value, InvoiceStatus::cases());
+        $statuses = \array_map(static fn (InvoiceStatus $status): string => $status->value, InvoiceStatus::cases());
         $counts = array_fill_keys($statuses, 0);
         /** @var list<array{status: InvoiceStatus, n: int|string}> $rows the column is mapped to the enum */
         $rows = $this->filtered($companyId, $statusFree)
@@ -126,7 +126,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->orderBy('i.dueDate')->addOrderBy('numberLength')->addOrderBy('i.number')
             ->getQuery()->getArrayResult();
 
-        return array_values(array_map(static function (mixed $row): array {
+        return array_values(\array_map(static function (mixed $row): array {
             if (!\is_array($row) || !($row['invoiceId'] ?? null) instanceof Uuid || !($row['customerId'] ?? null) instanceof Uuid || !($row['dueDate'] ?? null) instanceof \DateTimeImmutable
                 || !\is_string($row['number'] ?? null) || !\is_string($row['customerName'] ?? null) || !is_numeric($row['amountDue'] ?? null)
                 || !(null === ($row['keptId'] ?? null) || $row['keptId'] instanceof Uuid) || !(null === ($row['keptName'] ?? null) || \is_string($row['keptName']))) {
@@ -150,7 +150,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         $words = TypedText::trimmed($search->text ?? '');
         if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->customersNamed) {
             $query->andWhere(self::MATCHES_WORDS_OR_CUSTOMERS)->setParameter('text', SearchText::escapeLike($words))
-                ->setParameter('customersNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
+                ->setParameter('customersNamed', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
         } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
@@ -160,7 +160,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         $status = [];
         if ([] !== $search->statuses) {
             $status[] = 'i.status IN (:statuses)';
-            $query->setParameter('statuses', array_map(static fn (InvoiceStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $query->setParameter('statuses', \array_map(static fn (InvoiceStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
         }
         if (null !== $search->overdueOn) {
             $status[] = '(i.documentType = :overdueType AND '.InvoiceRules::OPEN_DQL.' AND i.dueDate IS NOT NULL AND i.dueDate < :overdueOn)';
@@ -172,7 +172,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             $query->andWhere('('.implode(' OR ', $status).')');
         }
         if ([] !== $search->documentTypes) {
-            $kinds = array_map(static fn (InvoiceKind $kind): string => match ($kind) {
+            $kinds = \array_map(static fn (InvoiceKind $kind): string => match ($kind) {
                 InvoiceKind::Invoice => '(i.documentType = :kindInvoice AND i.deposit = false)',
                 InvoiceKind::Deposit => '(i.documentType = :kindInvoice AND i.deposit = true)',
                 InvoiceKind::CreditNote => 'i.documentType = :kindCreditNote',
@@ -188,11 +188,11 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
             $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
-                ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
+                ->setParameter('customerIds', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         if ([] !== $search->ids) {
             $query->andWhere('i.id IN (:ids)')
-                ->setParameter('ids', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->ids), ArrayParameterType::STRING);
+                ->setParameter('ids', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->ids), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'i.issueDate', 'issued', $search->issueDate);
         Intervals::days($query, 'i.dueDate', 'due', $search->dueDate);
@@ -215,7 +215,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $invoices) {
             return;
         }
-        $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
+        $ids = \array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
         foreach ([
             'SELECT i, l, lt, p FROM '.Invoice::class.' i LEFT JOIN i.lines l LEFT JOIN l.taxes lt LEFT JOIN l.product p WHERE i.id IN (:ids)',
             'SELECT i, t FROM '.Invoice::class.' i LEFT JOIN i.documentTaxes t WHERE i.id IN (:ids)',
@@ -249,7 +249,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->where('i.company = :company')
             ->andWhere('i.id IN (:ids)')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('ids', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
 
@@ -271,7 +271,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             $rows = $this->entityManager->createQueryBuilder()
                 ->select('i.id', 'i.number')->from(Invoice::class, 'i')
                 ->where('i.company = :company')->setParameter('company', $companyId, 'uuid')
-                ->andWhere('i.id IN (:ids)')->setParameter('ids', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $some), ArrayParameterType::STRING)
+                ->andWhere('i.id IN (:ids)')->setParameter('ids', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $some), ArrayParameterType::STRING)
                 ->andWhere('i.status <> :cancelled')->setParameter('cancelled', InvoiceStatus::Cancelled->value)
                 ->andWhere('NOT EXISTS (SELECT n.id FROM '.Invoice::class.' n WHERE n.correctsInvoice = i)')
                 ->getQuery()->getArrayResult();
@@ -358,7 +358,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->where('i.id IN (SELECT IDENTITY(l.invoice) FROM '.InvoiceLine::class.' l WHERE l.id IN (:ids))')
             ->andWhere('i.company = :company')
             ->orderBy('i.id')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery();
         if ($locked) {
@@ -381,7 +381,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $invoices) {
             return;
         }
-        $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
+        $ids = \array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
         foreach ([
             'SELECT i, l, lt, p, u FROM '.Invoice::class.' i LEFT JOIN i.lines l LEFT JOIN l.taxes lt LEFT JOIN l.product p LEFT JOIN l.unit u WHERE i.id IN (:ids)',
             // A discount on the whole is shared by totalling the invoice, which reads its document taxes.
@@ -403,7 +403,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $invoices) {
             return;
         }
-        $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
+        $ids = \array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
         foreach ([
             'SELECT i, l FROM '.Invoice::class.' i LEFT JOIN i.lines l WHERE i.id IN (:ids)',
             'SELECT i, c, cl FROM '.Invoice::class.' i LEFT JOIN i.corrections c LEFT JOIN c.lines cl WHERE i.id IN (:ids)',
@@ -447,7 +447,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->orderBy('i.createdAt')
             ->addOrderBy('i.id')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('quotes', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
+            ->setParameter('quotes', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
         $invoices = Rows::entities($invoices, Invoice::class);
@@ -474,7 +474,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('type', InvoiceType::Invoice->value)
             ->setParameter('unissued', InvoiceRules::UNISSUED_STATUSES, ArrayParameterType::STRING)
-            ->setParameter('quotes', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
+            ->setParameter('quotes', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
         $invoices = Rows::entities($invoices, Invoice::class);
@@ -505,7 +505,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('type', InvoiceType::Invoice->value)
             ->setParameter('cancelled', InvoiceStatus::Cancelled->value)
-            ->setParameter('lines', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds), ArrayParameterType::STRING)
+            ->setParameter('lines', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
         $invoices = Rows::entities($invoices, Invoice::class);
@@ -562,7 +562,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ['unissued' => ArrayParameterType::STRING],
         );
 
-        return array_map(Uuid::fromString(...), Rows::texts($ids));
+        return \array_map(Uuid::fromString(...), Rows::texts($ids));
     }
 
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array
@@ -570,7 +570,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ([] === $deliveryNoteLineIds) {
             return [];
         }
-        $lineIds = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
+        $lineIds = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
         $creditedWhole = $this->creditedWholeCarrying($companyId, $lineIds);
         $excluded = $issuedOnly ? InvoiceRules::UNISSUED_STATUSES : [InvoiceRules::CANCELLED];
         $query = $this->entityManager->createQueryBuilder()
@@ -587,7 +587,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('excluded', $excluded, ArrayParameterType::STRING)
             ->setParameter('lines', $lineIds, ArrayParameterType::STRING);
         if ([] !== $creditedWhole) {
-            $query->andWhere('i.id NOT IN (:creditedWhole)')->setParameter('creditedWhole', array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $creditedWhole), ArrayParameterType::STRING);
+            $query->andWhere('i.id NOT IN (:creditedWhole)')->setParameter('creditedWhole', \array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $creditedWhole), ArrayParameterType::STRING);
         }
         if (null !== $except) {
             $query->andWhere('i.id <> :except')->setParameter('except', $except, 'uuid');

@@ -189,7 +189,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $build = new \ReflectionMethod(Kernel::class, 'build');
         $build->invoke(new Kernel('test', false), $container);
 
-        $added = array_map(static fn (CompilerPassInterface $pass): string => $pass::class, $container->getCompilerPassConfig()->getPasses());
+        $added = \array_map(static fn (CompilerPassInterface $pass): string => $pass::class, $container->getCompilerPassConfig()->getPasses());
         foreach (self::passes() as $pass) {
             self::assertContains($pass::class, $added);
         }
@@ -724,7 +724,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.')));
+        $names = array_values(array_filter(\array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.')));
         $shipped = [];
         foreach ($names as $name) {
             self::assertArrayHasKey($name, $file['parameters']);

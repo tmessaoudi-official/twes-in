@@ -42,7 +42,7 @@ final readonly class ReadAvailability
             return [];
         }
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             'productId' => $row['product']->getId()->toRfc4122(),
             'inStock' => 1 === new Number($row['onHand'])->compare(0),
         ], $this->onHand->at($company, $establishment, $productIds));

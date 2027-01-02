@@ -26,7 +26,7 @@ enum IdentifierCheck: string
     {
         return match ($this) {
             self::Luhn => self::luhn($value),
-            self::DigitSumFive => ctype_digit($value) && 0 === array_sum(array_map('intval', str_split($value))) % 5,
+            self::DigitSumFive => ctype_digit($value) && 0 === array_sum(\array_map('intval', str_split($value))) % 5,
             self::FrenchVatKey => self::frenchVatKey($value),
         };
     }

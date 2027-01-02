@@ -93,6 +93,6 @@ final class SettingChangesResource
     /** @return list<SettingChange> */
     public function input(): array
     {
-        return array_map(static fn (SettingChangeRow $row): SettingChange => $row->change(), $this->changes);
+        return \array_map(static fn (SettingChangeRow $row): SettingChange => $row->change(), $this->changes);
     }
 }

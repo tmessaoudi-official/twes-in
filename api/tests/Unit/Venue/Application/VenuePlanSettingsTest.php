@@ -32,7 +32,7 @@ final class VenuePlanSettingsTest extends TestCase
 
     public function testEachShapeOfThePaletteHasASizeTheCompanySets(): void
     {
-        $keys = array_map(
+        $keys = \array_map(
             static fn (SettingDefinition $definition) => $definition->key,
             $this->catalog->ofChain(SettingChain::Venue),
         );

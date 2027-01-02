@@ -29,7 +29,7 @@ final class NamesOnly
      */
     public static function found(array $changes): array
     {
-        return array_map(static fn (array $keys): string => implode('.', $keys), self::heldAt($changes));
+        return \array_map(static fn (array $keys): string => implode('.', $keys), self::heldAt($changes));
     }
 
     /**

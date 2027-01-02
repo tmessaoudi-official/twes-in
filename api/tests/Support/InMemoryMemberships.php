@@ -71,19 +71,19 @@ final class InMemoryMemberships implements MembershipRepository
 
     public function ofUsers(array $userIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds);
 
         return array_values(array_filter($this->memberships, static fn (Membership $m) => \in_array($m->getUser()->getId()->toRfc4122(), $wanted, true)));
     }
 
     public function companyIdsOf(Uuid $userId): array
     {
-        return array_map(static fn (Membership $m): Uuid => $m->getCompany()->getId(), $this->ofUsers([$userId]));
+        return \array_map(static fn (Membership $m): Uuid => $m->getCompany()->getId(), $this->ofUsers([$userId]));
     }
 
     public function ownersOfCompanies(array $companyIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds);
 
         return array_values(array_filter($this->memberships, static fn (Membership $m) => Role::OWNER === $m->getRole()->getName() && \in_array($m->getCompany()->getId()->toRfc4122(), $wanted, true)));
     }
@@ -113,7 +113,7 @@ final class InMemoryMemberships implements MembershipRepository
     public function holdersOfRole(Uuid $companyId, Uuid $roleId, int $limit): array
     {
         $held = array_filter($this->ofCompany($companyId), static fn (Membership $m): bool => $m->getRole()->getId()->equals($roleId));
-        $emails = array_map(static fn (Membership $m): string => (string) $m->getUser()->getEmail(), array_values($held));
+        $emails = \array_map(static fn (Membership $m): string => (string) $m->getUser()->getEmail(), array_values($held));
 
         return \array_slice($emails, 0, $limit);
     }

@@ -77,7 +77,7 @@ final class ProductExportTest extends ApiTestCase
         }
         self::assertNotContains('home_location', $header, 'where goods lie is the stock list\'s to say');
         self::assertCount(3, $lines, 'the header and the two products');
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'reference');
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'reference');
         $goods = $rows['ART-001'];
         self::assertSame(['Portable 14"', 'goods', 'C62', '1250.0000', self::COST, 'TVA19', 'yes'], [$goods['name'], $goods['kind'], $goods['unit_code'], $goods['unit_price_net'], $goods['cost_price'], $goods['default_tax_codes'], $goods['active']]);
         self::assertSame(['service', '', 'no'], [$rows['SRV-001']['kind'], $rows['SRV-001']['cost_price'], $rows['SRV-001']['active']]);
@@ -165,7 +165,7 @@ final class ProductExportTest extends ApiTestCase
      */
     private function header(array $lines): array
     {
-        return array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        return \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
     }
 
     /**
@@ -208,7 +208,7 @@ final class ProductExportTest extends ApiTestCase
 
         $lines = $this->csv('/exports/products.csv');
         $header = $this->header($lines);
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'reference');
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'reference');
         self::assertSame(['F-001', ''], [$rows['SRV-001']['supplier_number'] ?? null, $rows['SRV-001']['supplier_code'] ?? null]);
 
         $this->importFile($this->path().'/import-jobs/products', 'products.csv', implode("\n", $lines)."\n", ['mode' => 'upsert', 'dryRun' => '1']);

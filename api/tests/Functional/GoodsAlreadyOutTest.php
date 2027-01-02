@@ -124,7 +124,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
 
         // The first sale's stock move, made late, runs again the return that had found no sale.
         $issued = static::getContainer()->get(IssuedInvoices::class)->creditNotesOf($this->company->getId(), Uuid::fromString($first));
-        self::assertContains($credit, array_map(static fn (InvoiceIssued $each): string => $each->invoiceId->toRfc4122(), $issued));
+        self::assertContains($credit, \array_map(static fn (InvoiceIssued $each): string => $each->invoiceId->toRfc4122(), $issued));
     }
 
     public function testGoodsThatCameBackAreTakenOutByTheCopy(): void
@@ -154,7 +154,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertSame([true, '4.000'], [$this->line($copy)['alreadyOut'], $this->line($copy)['alreadyOutQuantity']]);
         $this->issued($copy);
         self::assertSame('4', $this->onHand(), 'the two that came back leave again');
-        self::assertSame([['6', '2.000']], array_map(static fn (array $each): array => ['6', $each['quantity']], $this->listOf($this->json(), 'deliveries')), 'and are what is left to deliver');
+        self::assertSame([['6', '2.000']], \array_map(static fn (array $each): array => ['6', $each['quantity']], $this->listOf($this->json(), 'deliveries')), 'and are what is left to deliver');
 
         // Everything it bills comes back: what it took out, and what the first had.
         $this->credited($copy, [['6', true]]);
@@ -404,7 +404,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         $connection = $this->em()->getConnection();
         $earlier = static fn (): array => $connection->fetchAllKeyValue('SELECT id::text, earlier_invoice_ids::text FROM quote ORDER BY id');
         $kept = $earlier();
-        self::assertEqualsCanonicalizing([basename($quote) => json_encode([$first, $second], \JSON_THROW_ON_ERROR), basename($once) => '[]'], array_map(static fn (mixed $ids): string => str_replace(' ', '', Rows::text($ids)), $kept));
+        self::assertEqualsCanonicalizing([basename($quote) => json_encode([$first, $second], \JSON_THROW_ON_ERROR), basename($once) => '[]'], \array_map(static fn (mixed $ids): string => str_replace(' ', '', Rows::text($ids)), $kept));
         self::assertSame($third, $connection->fetchOne('SELECT invoice_id::text FROM quote WHERE id = ?', [basename($quote)]));
         $connection->executeStatement("UPDATE quote SET earlier_invoice_ids = '[]'");
 
@@ -513,13 +513,13 @@ final class GoodsAlreadyOutTest extends ApiTestCase
         self::assertSame(['6.000', '0.000'], array_column($this->listOf($this->json(), 'lines'), 'alreadyOut'));
         $this->postJson($quote.'/delivery-notes', []);
         self::assertResponseIsSuccessful();
-        self::assertSame([['Pose', '1.000']], array_map(static fn (array $line): array => [$line['description'], $line['quantity']], $this->listOf($this->json(), 'lines')), 'the service is left, the goods are not');
+        self::assertSame([['Pose', '1.000']], \array_map(static fn (array $line): array => [$line['description'], $line['quantity']], $this->listOf($this->json(), 'lines')), 'the service is left, the goods are not');
         $this->validated($this->stringAt($this->json(), 'id'));
         self::assertSame('14', $this->onHand());
 
         // Its goods alone: nothing is left, and it is said why.
         $this->getJson($quote.'/left');
-        self::assertSame([['6.000', '0.000'], ['0.000', '0.000']], array_map(static fn (array $line): array => [$line['alreadyOut'], $line['left']], $this->listOf($this->json(), 'lines')));
+        self::assertSame([['6.000', '0.000'], ['0.000', '0.000']], \array_map(static fn (array $line): array => [$line['alreadyOut'], $line['left']], $this->listOf($this->json(), 'lines')));
         $this->postJson($quote.'/delivery-notes', []);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('quote_goods_already_out', $this->refusalOf('')[0]);
@@ -622,7 +622,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
 
         $lines = $this->lines($copy = $this->duplicate($first));
         $source = $this->line($first)['sourceDeliveryNoteLineId'];
-        self::assertSame([['4.000', $source, '66.667'], ['2.000', null, '33.333']], array_map(static fn (array $line): array => [$line['quantity'], $line['sourceDeliveryNoteLineId'], $line['discountAmount']], $lines));
+        self::assertSame([['4.000', $source, '66.667'], ['2.000', null, '33.333']], \array_map(static fn (array $line): array => [$line['quantity'], $line['sourceDeliveryNoteLineId'], $line['discountAmount']], $lines));
         $this->issued($copy);
         self::assertSame('4', $this->onHand(), 'the two that came back leave again');
     }
@@ -732,7 +732,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     /** @param list<array<string, mixed>> $lines */
     private function revised(string $id, array $lines): void
     {
-        $this->sendJson('PUT', $this->path('invoices', $id), ['version' => $this->storedVersion('invoice', $id), ...$this->invoice(array_map(static fn (array $line): array => array_intersect_key($line, array_flip(self::SENT_BACK)), $lines))]);
+        $this->sendJson('PUT', $this->path('invoices', $id), ['version' => $this->storedVersion('invoice', $id), ...$this->invoice(\array_map(static fn (array $line): array => array_intersect_key($line, array_flip(self::SENT_BACK)), $lines))]);
     }
 
     /** An open draft of a service, drafted from nothing. */
@@ -757,7 +757,7 @@ final class GoodsAlreadyOutTest extends ApiTestCase
     private function keeping(string $id, int ...$kept): string
     {
         $lines = $this->lines($id);
-        $this->revised($id, array_map(static fn (int $index): array => $lines[$index], array_values($kept)));
+        $this->revised($id, \array_map(static fn (int $index): array => $lines[$index], array_values($kept)));
         self::assertResponseIsSuccessful();
 
         return $id;

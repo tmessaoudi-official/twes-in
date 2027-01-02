@@ -152,7 +152,7 @@ final readonly class ReportFile implements DeclaresMadeFile
         unset($parameters[self::REPORT], $parameters[self::ASKED_ON]);
 
         // Recorded as before it was made by the worker: the report by its key, its parameters by name.
-        return ['subject' => 'report:'.$report, 'filters' => array_map(strval(...), array_keys($parameters))];
+        return ['subject' => 'report:'.$report, 'filters' => \array_map(\strval(...), array_keys($parameters))];
     }
 
     /** The report the file names, or null when there is none this person may read, which the caller answers as absent. */
@@ -239,25 +239,25 @@ final readonly class ReportFile implements DeclaresMadeFile
         $compared = null !== $result->comparison;
         $counted = array_values(array_filter($result->columns, static fn (ReportColumn $column): bool => $column->kind->counts()));
 
-        $header = array_map($heading, $result->columns);
+        $header = \array_map($heading, $result->columns);
         if ($compared) {
-            array_push($header, ...array_map($previousHeading, $counted));
+            array_push($header, ...\array_map($previousHeading, $counted));
         }
         yield $header;
 
         foreach ($result->rows as ['row' => $row, 'previous' => $previous]) {
-            $line = array_map(static fn (ReportColumn $column): string => $cell($column, $row->cells[$column->key] ?? null), $result->columns);
+            $line = \array_map(static fn (ReportColumn $column): string => $cell($column, $row->cells[$column->key] ?? null), $result->columns);
             if ($compared) {
-                array_push($line, ...array_map(static fn (ReportColumn $column): string => $cell($column, $previous[$column->key] ?? null), $counted));
+                array_push($line, ...\array_map(static fn (ReportColumn $column): string => $cell($column, $previous[$column->key] ?? null), $counted));
             }
             yield $line;
         }
 
-        $totals = array_map(static fn (ReportColumn $column): string => $cell($column, $result->totals[$column->key] ?? null), $result->columns);
+        $totals = \array_map(static fn (ReportColumn $column): string => $cell($column, $result->totals[$column->key] ?? null), $result->columns);
         // The first column names the line: it is a label or a day, which no total adds up.
         $totals[0] = $totalLine;
         if ($compared) {
-            array_push($totals, ...array_map(static fn (ReportColumn $column): string => $cell($column, $result->previousTotals[$column->key] ?? null), $counted));
+            array_push($totals, ...\array_map(static fn (ReportColumn $column): string => $cell($column, $result->previousTotals[$column->key] ?? null), $counted));
         }
         yield $totals;
     }
@@ -274,7 +274,7 @@ final readonly class ReportFile implements DeclaresMadeFile
             return $column->key;
         }
 
-        return $column->key.'('.implode(',', array_map(static fn (string $name, int $value): string => $name.'='.$value, array_keys($column->params), $column->params)).')';
+        return $column->key.'('.implode(',', \array_map(static fn (string $name, int $value): string => $name.'='.$value, array_keys($column->params), $column->params)).')';
     }
 
     private static function cell(string|int|null $value): string

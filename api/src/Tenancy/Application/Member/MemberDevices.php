@@ -27,7 +27,9 @@ final readonly class MemberDevices
     /**
      * What refuses it, said before the proof of who is at the screen is asked: nobody proves themselves only to be told no.
      *
-     * @throws OwnerOnly|OwnMembership|NotAMember
+     * @throws OwnerOnly
+     * @throws OwnMembership
+     * @throws NotAMember
      */
     public function assertMay(Uuid $companyId, Uuid $userId, Uuid $actorUserId): void
     {
@@ -46,7 +48,9 @@ final readonly class MemberDevices
     /**
      * @return list<MemberSession>
      *
-     * @throws OwnerOnly|OwnMembership|NotAMember
+     * @throws OwnerOnly
+     * @throws OwnMembership
+     * @throws NotAMember
      */
     public function of(Uuid $companyId, Uuid $userId, Uuid $actorUserId): array
     {
@@ -58,7 +62,9 @@ final readonly class MemberDevices
     /**
      * Ends the session named, or every one the owner is shown; how many ended, 0 when the one named is not among them.
      *
-     * @throws OwnerOnly|OwnMembership|NotAMember
+     * @throws OwnerOnly
+     * @throws OwnMembership
+     * @throws NotAMember
      */
     public function end(Uuid $companyId, Uuid $userId, ?Uuid $sessionId, Uuid $actorUserId): int
     {

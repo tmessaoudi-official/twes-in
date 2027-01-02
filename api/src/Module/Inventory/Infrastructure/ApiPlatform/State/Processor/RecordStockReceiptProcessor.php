@@ -36,7 +36,7 @@ final readonly class RecordStockReceiptProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::WRITE);
         // As for one receipt: a writer who cannot read costs neither types one nor applies one.
         $sees = $this->guard->may($company, ProductPermission::COST_READ);
-        $parts = array_map(
+        $parts = \array_map(
             static fn (array $part): array => ['locationId' => Uuid::fromString($part['locationId']), 'quantity' => $part['quantity']],
             $data->parts,
         );
@@ -61,8 +61,8 @@ final readonly class RecordStockReceiptProcessor implements ProcessorInterface
         $data->vendorId = $movements[0]->getVendor()?->getId()->toRfc4122();
         $data->supplierReference = $movements[0]->getSupplierReference();
         $data->receivedOn = $movements[0]->getReceivedOn()?->format('Y-m-d');
-        $data->movementIds = array_map(static fn ($movement): string => $movement->getId()->toRfc4122(), $movements);
-        $data->parts = array_map(
+        $data->movementIds = \array_map(static fn ($movement): string => $movement->getId()->toRfc4122(), $movements);
+        $data->parts = \array_map(
             static fn ($movement): array => ['locationId' => $movement->getLocation()->getId()->toRfc4122(), 'quantity' => $movement->getQuantity()],
             $movements,
         );

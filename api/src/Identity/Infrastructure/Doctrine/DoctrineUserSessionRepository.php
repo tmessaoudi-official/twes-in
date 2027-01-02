@@ -90,7 +90,7 @@ final readonly class DoctrineUserSessionRepository implements UserSessionReposit
                     SELECT COALESCE(jsonb_agg(company), '[]') FROM jsonb_array_elements(CAST(:entered AS jsonb)) AS company
                      WHERE NOT companies @> jsonb_build_array(company))
               WHERE id = :id AND revoked_at IS NULL",
-            ['id' => $session->getId()->toRfc4122(), 'entered' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds)],
+            ['id' => $session->getId()->toRfc4122(), 'entered' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds)],
             ['entered' => Types::JSON],
         );
         $this->entityManager->refresh($session);

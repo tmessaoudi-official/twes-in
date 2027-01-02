@@ -127,7 +127,7 @@ final class StockMapStepTest extends ApiTestCase
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         $after = $this->rows($this->json(), 'drawings');
-        self::assertSame([[$r1, 'R2', '4.000']], array_map(static fn (array $one): array => [$one['id'], $one['locationCode'], $one['x']], $after));
+        self::assertSame([[$r1, 'R2', '4.000']], \array_map(static fn (array $one): array => [$one['id'], $one['locationCode'], $one['x']], $after));
         self::assertGreaterThan($read[$r1], $this->intAt($after[0] ?? self::fail('a drawing'), 'version'));
         $this->getJson($this->path('stock-locations'));
         self::assertContains($r1Place, array_column($this->jsonList(), 'id'), 'the place left undrawn is still a place');
@@ -359,7 +359,7 @@ final class StockMapStepTest extends ApiTestCase
             self::assertSame([$field], array_column($this->refusals(), 'propertyPath'), $field.', refused as a violation on its entry');
             // A piece's refusal says why, so the editor of the piece it opens reads more than « Valeur refusée. ».
             if (isset($refused[2])) {
-                self::assertSame([[$refused[2], $refused[3] ?? []]], array_map(static fn (array $one): array => [$one['reason'], $one['params']], $this->refusals()), $field);
+                self::assertSame([[$refused[2], $refused[3] ?? []]], \array_map(static fn (array $one): array => [$one['reason'], $one['params']], $this->refusals()), $field);
             }
         }
 
@@ -534,10 +534,10 @@ final class StockMapStepTest extends ApiTestCase
     private function floorAsItStands(): array
     {
         $this->getJson($this->path('stock-floors', $this->ground).'/drawings');
-        $drawings = array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y'], $one['width'], $one['depth'], $one['rotation'], $one['height']], $this->jsonList());
+        $drawings = \array_map(static fn (array $one): array => [$one['locationCode'], $one['x'], $one['y'], $one['width'], $one['depth'], $one['rotation'], $one['height']], $this->jsonList());
         sort($drawings);
         $this->getJson($this->path('stock-floors', $this->ground).'/structures');
-        $pieces = array_map(static fn (array $one): array => [$one['kind'], $one['name'], $one['x'], $one['y'], $one['width'], $one['depth'], $one['rotation'], $one['height']], $this->jsonList());
+        $pieces = \array_map(static fn (array $one): array => [$one['kind'], $one['name'], $one['x'], $one['y'], $one['width'], $one['depth'], $one['rotation'], $one['height']], $this->jsonList());
         sort($pieces);
 
         return [$drawings, $pieces];
@@ -548,7 +548,7 @@ final class StockMapStepTest extends ApiTestCase
     {
         $this->getJson($this->path('stock-floors', $this->ground).'/structures');
 
-        return array_map(static fn (array $one): array => [$one['kind'], $one['name'], $one['version']], $this->jsonList());
+        return \array_map(static fn (array $one): array => [$one['kind'], $one['name'], $one['version']], $this->jsonList());
     }
 
     /** @return list<mixed> every place's code, sorted */
@@ -588,7 +588,7 @@ final class StockMapStepTest extends ApiTestCase
      */
     private function rows(array $body, string $key): array
     {
-        return array_values(array_map(fn (mixed $row): array => $this->section(['row' => $row], 'row'), $this->arrayAt($body, $key)));
+        return array_values(\array_map(fn (mixed $row): array => $this->section(['row' => $row], 'row'), $this->arrayAt($body, $key)));
     }
 
     /**
@@ -600,7 +600,7 @@ final class StockMapStepTest extends ApiTestCase
      */
     private function ids(array $body, string $key): array
     {
-        return array_values(array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail("$key holds ids"), $this->arrayAt($body, $key)));
+        return array_values(\array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail("$key holds ids"), $this->arrayAt($body, $key)));
     }
 
     private function auditCount(): int

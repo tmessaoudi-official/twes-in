@@ -145,7 +145,7 @@ final class CustomerCheckTest extends ApiTestCase
      */
     private static function numbers(array $customers): array
     {
-        $numbers = array_map(static fn (Customer $customer): string => $customer->getNumber(), $customers);
+        $numbers = \array_map(static fn (Customer $customer): string => $customer->getNumber(), $customers);
         sort($numbers);
 
         return $numbers;

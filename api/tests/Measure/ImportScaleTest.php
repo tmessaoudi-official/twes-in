@@ -64,7 +64,7 @@ final class ImportScaleTest extends ApiTestCase
 
         $this->committed('vendors', self::csv(['number', 'name'], [[self::VENDOR, 'Aciers du Sud']]));
         if (\in_array($subject, ['product-vendors', 'purchase-history', 'opening-stock'], true)) {
-            $this->committed('products', self::csv(['reference', 'name', 'kind', 'unit_price_net'], array_map(static fn (int $i): array => [self::reference($i), 'Article '.$i, 'goods', '1.000'], range(1, $rows))));
+            $this->committed('products', self::csv(['reference', 'name', 'kind', 'unit_price_net'], \array_map(static fn (int $i): array => [self::reference($i), 'Article '.$i, 'goods', '1.000'], range(1, $rows))));
         }
 
         $file = 'rejected' === $mode ? $this->refusedFile($subject, $rows) : $this->file($subject, $rows);
@@ -162,22 +162,22 @@ final class ImportScaleTest extends ApiTestCase
         $range = range(1, $rows);
 
         return match ($subject) {
-            'product-categories' => self::csv(['name', 'parent'], array_map(static fn (int $i): array => [1 === $i ? 'Quincaillerie' : 'Rayon '.$i, 1 === $i ? '' : 'Quincaillerie'], $range)),
+            'product-categories' => self::csv(['name', 'parent'], \array_map(static fn (int $i): array => [1 === $i ? 'Quincaillerie' : 'Rayon '.$i, 1 === $i ? '' : 'Quincaillerie'], $range)),
             'products' => self::csv(
                 ['reference', 'name', 'kind', 'tracking', 'unit_code', 'unit_price_net', 'cost_price', 'barcode', 'pack_barcode', 'pack_quantity', 'supplier_number', 'supplier_code', 'active', 'home_location', 'reorder_point', 'stock_add', 'location'],
-                array_map(static fn (int $i): array => [self::reference($i), 'Vis 6x40 zinguée '.$i, 'goods', 'none', 'H87', '0.4500', '0.2200', self::gtin('619'.str_pad((string) $i, 9, '0', \STR_PAD_LEFT)), self::gtin('1619'.str_pad((string) $i, 9, '0', \STR_PAD_LEFT)), '12', self::VENDOR, 'SF-'.$i, 'yes', self::PLACE, '12', '24', self::PLACE], $range),
+                \array_map(static fn (int $i): array => [self::reference($i), 'Vis 6x40 zinguée '.$i, 'goods', 'none', 'H87', '0.4500', '0.2200', self::gtin('619'.str_pad((string) $i, 9, '0', \STR_PAD_LEFT)), self::gtin('1619'.str_pad((string) $i, 9, '0', \STR_PAD_LEFT)), '12', self::VENDOR, 'SF-'.$i, 'yes', self::PLACE, '12', '24', self::PLACE], $range),
             ),
             'customers' => self::csv(
                 ['number', 'kind', 'name', 'legal_name', 'email', 'phone', 'website', 'billing_line1', 'billing_line2', 'billing_postal_code', 'billing_city', 'billing_country_code', 'default_discount_rate', 'payment_terms_days', 'credit_limit', 'document_language', 'active'],
-                array_map(static fn (int $i): array => ['CLI-'.$i, 'company', 'Boulangerie Mercier '.$i, 'Mercier '.$i.' SARL', 'contact'.$i.'@mercier.fr', '+33 1 23 45 67 89', 'https://mercier.fr', '12 rue des Lilas', 'Bâtiment C', '75011', 'Paris', 'FR', '5.000', '30', '5000', 'fr', 'yes'], $range),
+                \array_map(static fn (int $i): array => ['CLI-'.$i, 'company', 'Boulangerie Mercier '.$i, 'Mercier '.$i.' SARL', 'contact'.$i.'@mercier.fr', '+33 1 23 45 67 89', 'https://mercier.fr', '12 rue des Lilas', 'Bâtiment C', '75011', 'Paris', 'FR', '5.000', '30', '5000', 'fr', 'yes'], $range),
             ),
             'vendors' => self::csv(
                 ['number', 'name', 'legal_name', 'email', 'phone', 'website', 'line1', 'postal_code', 'city', 'country_code', 'iban', 'bic', 'payment_terms_days', 'active'],
-                array_map(static fn (int $i): array => ['FRN-V'.$i, 'Aciers du Sud '.$i, 'Aciers du Sud '.$i.' SARL', 'compta'.$i.'@aciers.tn', '+216 71 000 000', 'https://aciers.tn', '12 rue de la Fonderie', '2033', 'Megrine', 'TN', 'TN5910006035183598478831', 'BIATTNTT', '30', 'yes'], $range),
+                \array_map(static fn (int $i): array => ['FRN-V'.$i, 'Aciers du Sud '.$i, 'Aciers du Sud '.$i.' SARL', 'compta'.$i.'@aciers.tn', '+216 71 000 000', 'https://aciers.tn', '12 rue de la Fonderie', '2033', 'Megrine', 'TN', 'TN5910006035183598478831', 'BIATTNTT', '30', 'yes'], $range),
             ),
-            'product-vendors' => self::csv(['product_reference', 'vendor_number', 'vendor_code'], array_map(static fn (int $i): array => [self::reference($i), self::VENDOR, 'SF-'.$i], $range)),
-            'purchase-history' => self::csv(['product_reference', 'vendor_number', 'date', 'invoice_number', 'quantity', 'unit_cost'], array_map(static fn (int $i): array => [self::reference($i), self::VENDOR, '2025-06-10', 'FA-2025-'.$i, '72', '1.6882'], $range)),
-            'opening-stock' => self::csv(['reference', 'location_code', 'stock_add', 'unit_cost'], array_map(static fn (int $i): array => [self::reference($i), self::PLACE, '24', '0.2200'], $range)),
+            'product-vendors' => self::csv(['product_reference', 'vendor_number', 'vendor_code'], \array_map(static fn (int $i): array => [self::reference($i), self::VENDOR, 'SF-'.$i], $range)),
+            'purchase-history' => self::csv(['product_reference', 'vendor_number', 'date', 'invoice_number', 'quantity', 'unit_cost'], \array_map(static fn (int $i): array => [self::reference($i), self::VENDOR, '2025-06-10', 'FA-2025-'.$i, '72', '1.6882'], $range)),
+            'opening-stock' => self::csv(['reference', 'location_code', 'stock_add', 'unit_cost'], \array_map(static fn (int $i): array => [self::reference($i), self::PLACE, '24', '0.2200'], $range)),
             default => throw new \LogicException('No file is made for '.$subject.'.'),
         };
     }
@@ -186,16 +186,16 @@ final class ImportScaleTest extends ApiTestCase
     private function refusedFile(string $subject, int $rows): string
     {
         $lines = explode("\n", rtrim($this->file($subject, $rows), "\n"));
-        $header = array_map(static fn (?string $cell): string => (string) $cell, str_getcsv((string) array_shift($lines), ',', '"', ''));
+        $header = \array_map(static fn (?string $cell): string => (string) $cell, str_getcsv((string) array_shift($lines), ',', '"', ''));
         $required = ['product-categories' => 'name', 'products' => 'name', 'customers' => 'name', 'vendors' => 'name', 'product-vendors' => 'vendor_number', 'purchase-history' => 'unit_cost', 'opening-stock' => 'reference'][$subject];
         $at = array_search($required, $header, true);
         self::assertIsInt($at);
 
-        return self::csv($header, array_map(static function (string $line) use ($at): array {
+        return self::csv($header, \array_map(static function (string $line) use ($at): array {
             $cells = str_getcsv($line, ',', '"', '');
             $cells[$at] = '';
 
-            return array_values(array_map(static fn (?string $cell): string => (string) $cell, $cells));
+            return array_values(\array_map(static fn (?string $cell): string => (string) $cell, $cells));
         }, $lines));
     }
 

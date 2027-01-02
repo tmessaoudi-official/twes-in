@@ -69,7 +69,7 @@ final class ProductSubstitutesTest extends ApiTestCase
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/product-substitution-groups');
 
         self::assertResponseIsSuccessful();
-        self::assertSame([['Clavier AZERTY', 2], ['Clavier QWERTY', 1]], array_map(static fn (array $row): array => [$row['name'], $row['products']], $this->jsonList()));
+        self::assertSame([['Clavier AZERTY', 2], ['Clavier QWERTY', 1]], \array_map(static fn (array $row): array => [$row['name'], $row['products']], $this->jsonList()));
     }
 
     public function testAProductsGroupIsWrittenAndReadBackThroughItsOwnResource(): void

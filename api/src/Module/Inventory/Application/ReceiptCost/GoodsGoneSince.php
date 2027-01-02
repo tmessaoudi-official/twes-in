@@ -42,7 +42,7 @@ final readonly class GoodsGoneSince
         }
         $undone = self::importsUndone($since);
 
-        return array_map(function (StockMovement $later) use ($places, $undone): LaterMovement {
+        return \array_map(function (StockMovement $later) use ($places, $undone): LaterMovement {
             $id = $later->getId()->toRfc4122();
             $taken = match (true) {
                 null !== $later->getReverses() => [$later->getReverses()],

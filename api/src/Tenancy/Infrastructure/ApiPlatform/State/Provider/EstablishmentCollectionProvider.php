@@ -39,6 +39,6 @@ final readonly class EstablishmentCollectionProvider implements ProviderInterfac
         $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier($uriVariables, 'companyId'), [CompanyProfileResource::READ_PERMISSION, self::SCREEN_PERMISSION]);
         $pattern = $this->manage->codePattern($company);
 
-        return array_map(fn (Establishment $establishment) => EstablishmentResource::of($establishment, $pattern, $this->manage->isCodeLocked($company, $establishment), $this->manage->contactsToCheck($company, $establishment)), $this->manage->list($company));
+        return \array_map(fn (Establishment $establishment) => EstablishmentResource::of($establishment, $pattern, $this->manage->isCodeLocked($company, $establishment), $this->manage->contactsToCheck($company, $establishment)), $this->manage->list($company));
     }
 }

@@ -33,7 +33,7 @@ final readonly class ImportSubject
     /** @return list<string> the template's header row, and what a file's own header is matched against */
     public function keys(): array
     {
-        return array_map(static fn (ImportColumn $column): string => $column->key, $this->columns);
+        return \array_map(static fn (ImportColumn $column): string => $column->key, $this->columns);
     }
 
     /**
@@ -45,7 +45,7 @@ final readonly class ImportSubject
      */
     public function ticked(array $named): array
     {
-        $offered = array_map(static fn (ImportSwitch $switch): string => $switch->key, array_filter($this->switches, static fn (ImportSwitch $switch): bool => [] === $switch->choices));
+        $offered = \array_map(static fn (ImportSwitch $switch): string => $switch->key, array_filter($this->switches, static fn (ImportSwitch $switch): bool => [] === $switch->choices));
 
         return array_values(array_intersect($offered, $named));
     }

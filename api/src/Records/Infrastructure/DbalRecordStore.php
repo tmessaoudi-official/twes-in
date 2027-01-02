@@ -87,13 +87,13 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
      */
     private function labelled(Uuid $companyId, RecordSubject $subject, array $ids, string $lock): array
     {
-        $columns = array_map(fn (string $column): string => \sprintf('CAST(s.%s AS text)', $this->name($column)), $subject->labelColumns);
+        $columns = \array_map(fn (string $column): string => \sprintf('CAST(s.%s AS text)', $this->name($column)), $subject->labelColumns);
         $join = '';
         if (null !== $subject->labelTable && null !== $subject->labelKey) {
-            $columns = [...$columns, ...array_map(fn (string $column): string => \sprintf('CAST(l.%s AS text)', $this->name($column)), $subject->labelTableColumns)];
+            $columns = [...$columns, ...\array_map(fn (string $column): string => \sprintf('CAST(l.%s AS text)', $this->name($column)), $subject->labelTableColumns)];
             $join = \sprintf(' LEFT JOIN %s l ON l.company_id = s.company_id AND l.id = s.%s', $this->name($subject->labelTable), $this->name($subject->labelKey));
             if (null !== $subject->labelNextTable && null !== $subject->labelNextKey) {
-                $columns = [...$columns, ...array_map(fn (string $column): string => \sprintf('CAST(n.%s AS text)', $this->name($column)), $subject->labelNextColumns)];
+                $columns = [...$columns, ...\array_map(fn (string $column): string => \sprintf('CAST(n.%s AS text)', $this->name($column)), $subject->labelNextColumns)];
                 $join .= \sprintf(' LEFT JOIN %s n ON n.company_id = s.company_id AND n.id = l.%s', $this->name($subject->labelNextTable), $this->name($subject->labelNextKey));
             }
         }
@@ -202,12 +202,12 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
                 if (self::RECORD_STEP === $step) {
                     $records = $table;
                 }
-                $columns = array_map(fn (mixed $column): string => $this->name(self::text($column)), $this->connection->fetchFirstColumn(
+                $columns = \array_map(fn (mixed $column): string => $this->name(self::text($column)), $this->connection->fetchFirstColumn(
                     'SELECT c.column_name FROM information_schema.columns c WHERE c.table_schema = current_schema() AND c.table_name = :table AND c.is_generated = \'NEVER\' AND EXISTS (SELECT 1 FROM record_removal_row d CROSS JOIN LATERAL jsonb_object_keys(d.snapshot) AS k(name) WHERE d.removal_id = :removal AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND d.cleared_column IS NULL AND k.name = c.column_name) ORDER BY c.ordinal_position',
                     [...$parameters, 'table' => $table, 'step' => $step],
                 ));
                 $this->connection->executeStatement(
-                    \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM record_removal_row d CROSS JOIN LATERAL jsonb_populate_record(NULL::%1$s, d.snapshot) AS r WHERE d.removal_id = :removal AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND d.cleared_column IS NULL', $this->name($table), implode(', ', $columns), implode(', ', array_map(static fn (string $column): string => 'r.'.$column, $columns))),
+                    \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM record_removal_row d CROSS JOIN LATERAL jsonb_populate_record(NULL::%1$s, d.snapshot) AS r WHERE d.removal_id = :removal AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND d.cleared_column IS NULL', $this->name($table), implode(', ', $columns), implode(', ', \array_map(static fn (string $column): string => 'r.'.$column, $columns))),
                     [...$parameters, 'table' => $table, 'step' => $step],
                 );
             }
@@ -306,7 +306,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
                 }
                 $kept = $this->value($reference, $companyId, $keptId);
                 if ([] !== $reference->twinColumns) {
-                    $twins = implode(' AND ', array_map(fn (string $twin): string => \sprintf('k.%1$s IS NOT DISTINCT FROM d.%1$s', $this->name($twin)), $reference->twinColumns));
+                    $twins = implode(' AND ', \array_map(fn (string $twin): string => \sprintf('k.%1$s IS NOT DISTINCT FROM d.%1$s', $this->name($twin)), $reference->twinColumns));
                     $this->connection->executeStatement(
                         \sprintf('WITH gone AS (DELETE FROM %1$s AS d WHERE %2$s AND EXISTS (SELECT 1 FROM %1$s AS k WHERE k.company_id = d.company_id AND k.%3$s = CAST(:kept AS %4$s) AND %5$s) RETURNING d.*) ', $name, $naming, $column, $type, $twins).\sprintf(self::COPY, self::OWNED_STEP),
                         [...$parameters, 'kept' => $kept, 'removal' => $mergeId->toRfc4122(), 'table' => $reference->table],
@@ -335,13 +335,13 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
     {
         if (MergedAway::Removed === $subject->mergedAway) {
             // One a merge removed has no row to say so: the merge that took it does, until it is undone.
-            return array_map(self::text(...), $this->connection->fetchFirstColumn(
+            return \array_map(self::text(...), $this->connection->fetchFirstColumn(
                 "SELECT DISTINCT i.item->>'id' FROM record_removal r CROSS JOIN LATERAL jsonb_array_elements(r.items) AS i(item) WHERE r.company_id = :company AND r.subject = :subject AND r.kind = :merge AND r.state <> :restored AND i.item->>'id' = ANY(CAST(:ids AS text[])) ORDER BY 1",
                 ['company' => $companyId->toRfc4122(), 'subject' => $subject->table, 'merge' => RemovalKind::Merge->value, 'restored' => RemovalState::Restored->value, 'ids' => self::array($ids)],
             ));
         }
 
-        return array_map(self::text(...), $this->connection->fetchFirstColumn(
+        return \array_map(self::text(...), $this->connection->fetchFirstColumn(
             \sprintf('SELECT id::text FROM %s WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) AND merged_into_id IS NOT NULL ORDER BY id', $this->name($subject->table)),
             ['company' => $companyId->toRfc4122(), 'ids' => self::array($ids)],
         ));
@@ -450,7 +450,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
 
     public function takenByOthers(Uuid $companyId, Uuid $undoneId, Uuid $keptId, string $table, string $link, string $column, string $value): array
     {
-        return array_values(array_unique(array_map(self::text(...), $this->connection->fetchFirstColumn(
+        return array_values(array_unique(\array_map(self::text(...), $this->connection->fetchFirstColumn(
             \sprintf("SELECT t.id::text FROM record_merge_move m JOIN record_removal o ON o.id = m.removal_id AND o.company_id = m.company_id JOIN %1\$s t ON t.id = m.row_id AND t.company_id = m.company_id JOIN record_merge_move l ON l.removal_id = m.removal_id AND l.company_id = m.company_id AND l.table_name = m.table_name AND l.row_id = m.row_id AND l.column_name = :link CROSS JOIN LATERAL jsonb_array_elements(o.items) WITH ORDINALITY AS i(item, place) WHERE m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND m.from_value = :value AND t.%2\$s::text = m.to_value AND t.%3\$s = CAST(:kept AS uuid) AND i.item->>'id' = l.from_value AND o.id <> :undone AND o.kept_id = :kept AND o.kind = :merge AND o.state = :pending ORDER BY o.removed_at, o.id, i.place, t.id", $this->name($table), $this->name($column), $this->name($link)),
             ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'kept' => $keptId->toRfc4122(), 'table' => $table, 'link' => $link, 'column' => $column, 'value' => $value, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value],
         ))));
@@ -462,7 +462,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
             return [];
         }
 
-        return array_map(self::text(...), $this->connection->fetchFirstColumn(
+        return \array_map(self::text(...), $this->connection->fetchFirstColumn(
             'SELECT DISTINCT removal_id::text FROM record_removal_row WHERE company_id = :company AND table_name = :table AND cleared_column IS NULL AND snapshot->>:kind = ANY(CAST(:withheld AS text[]))',
             ['company' => $companyId->toRfc4122(), 'table' => $subject->table, 'kind' => $subject->kindColumn, 'withheld' => self::texts($subject->withheldKinds)],
         ));
@@ -598,13 +598,13 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         $id = RecordLink::CompanyPath === $reference->link ? "split_part(r.snapshot->>:column, '/', 2)" : 'r.snapshot->>:column';
         foreach (self::COPIES as $copies => $ofARow) {
             [$moving, $parameters] = $this->copiesMoving($companyId, $takenBy, $reference, $copies);
-            $named = [...$named, ...array_map(self::text(...), $this->connection->fetchFirstColumn(
+            $named = [...$named, ...\array_map(self::text(...), $this->connection->fetchFirstColumn(
                 \sprintf('SELECT DISTINCT %s FROM %s r WHERE %s AND r.snapshot->>:column IS NOT NULL ORDER BY 1', $id, $copies, $moving),
                 $parameters,
             ))];
         }
 
-        return array_map(Uuid::fromString(...), $named);
+        return \array_map(Uuid::fromString(...), $named);
     }
 
     public function mergedInto(Uuid $companyId, RecordSubject $subject, Uuid $id): ?FollowedMerge
@@ -701,7 +701,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
             ['company' => $companyId->toRfc4122(), 'undone' => $undoneId->toRfc4122(), 'table' => $reference->table, 'subject' => (string) $reference->subject, 'merge' => RemovalKind::Merge->value, 'pending' => RemovalState::Pending->value, 'parted' => self::texts($parted)],
         );
 
-        return array_map(static fn (array $row): PartedTwin => new PartedTwin($reference, Uuid::fromString(self::text($row['copy'])), Uuid::fromString(self::text($row['merge'])), Uuid::fromString(self::text($row['kept'])), null === $row['rank'] ? null : self::text($row['rank'])), $rows);
+        return \array_map(static fn (array $row): PartedTwin => new PartedTwin($reference, Uuid::fromString(self::text($row['copy'])), Uuid::fromString(self::text($row['merge'])), Uuid::fromString(self::text($row['kept'])), null === $row['rank'] ? null : self::text($row['rank'])), $rows);
     }
 
     public function standApart(Uuid $companyId, PartedTwin $parted): void
@@ -748,7 +748,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
     /** Whether a row, given as jsonb, says of its other record what the copy `r` does. */
     private static function twins(RecordReference $reference, string $row): string
     {
-        return implode(' AND ', array_map(static fn (string $twin): string => \sprintf("%1\$s->'%2\$s' IS NOT DISTINCT FROM r.snapshot->'%2\$s'", $row, $twin), $reference->twinColumns));
+        return implode(' AND ', \array_map(static fn (string $twin): string => \sprintf("%1\$s->'%2\$s' IS NOT DISTINCT FROM r.snapshot->'%2\$s'", $row, $twin), $reference->twinColumns));
     }
 
     /**
@@ -810,7 +810,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
         $parameters = ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122(), 'table' => $table, 'column' => $column];
         $noted = 'm.removal_id = CAST(:merge AS uuid) AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND m.snapshot IS NOT NULL';
         // A copy in the bin still naming the record kept is one changed since: every other was taken back.
-        $renamed = array_map(self::text(...), $this->connection->fetchFirstColumn(
+        $renamed = \array_map(self::text(...), $this->connection->fetchFirstColumn(
             \sprintf("UPDATE record_removal_row r SET snapshot = jsonb_set(r.snapshot, '{id}', to_jsonb(gen_random_uuid())) FROM record_merge_move m WHERE %s AND r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value RETURNING m.row_id::text", $noted),
             $parameters,
         ));
@@ -841,12 +841,12 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
     /** Writes one row from its copy, with the columns the copy holds that the table still has. */
     private function write(string $table, string $copy): void
     {
-        $columns = array_map(fn (mixed $column): string => $this->name(self::text($column)), $this->connection->fetchFirstColumn(
+        $columns = \array_map(fn (mixed $column): string => $this->name(self::text($column)), $this->connection->fetchFirstColumn(
             "SELECT c.column_name FROM information_schema.columns c WHERE c.table_schema = current_schema() AND c.table_name = :table AND c.is_generated = 'NEVER' AND c.column_name IN (SELECT jsonb_object_keys(CAST(:copy AS jsonb))) ORDER BY c.ordinal_position",
             ['table' => $table, 'copy' => $copy],
         ));
         $this->connection->executeStatement(
-            \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM jsonb_populate_record(NULL::%1$s, CAST(:copy AS jsonb)) AS r', $this->name($table), implode(', ', $columns), implode(', ', array_map(static fn (string $column): string => 'r.'.$column, $columns))),
+            \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM jsonb_populate_record(NULL::%1$s, CAST(:copy AS jsonb)) AS r', $this->name($table), implode(', ', $columns), implode(', ', \array_map(static fn (string $column): string => 'r.'.$column, $columns))),
             ['copy' => $copy],
         );
     }
@@ -976,7 +976,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
             RecordLink::CompanyPath => ['text', \sprintf("split_part(%s, '/', 2)", $column)],
             RecordLink::IdList => self::unread($reference),
         };
-        $values = '{'.implode(',', array_map(fn (Uuid $id): string => $this->value($reference, $companyId, $id), $ids)).'}';
+        $values = '{'.implode(',', \array_map(fn (Uuid $id): string => $this->value($reference, $companyId, $id), $ids)).'}';
         $condition = \sprintf('company_id = :company AND %s = ANY(CAST(:ids AS %s[]))', $column, $cast);
         if (null !== $reference->belowTable && null !== $reference->belowColumn) {
             // The row names one belonging to the record, which names the record.
@@ -1108,7 +1108,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
     {
         ksort($counts);
 
-        return array_map(static fn (string $table, int $count): array => ['table' => $table, 'count' => $count], array_keys($counts), array_values($counts));
+        return \array_map(static fn (string $table, int $count): array => ['table' => $table, 'count' => $count], array_keys($counts), array_values($counts));
     }
 
     /**
@@ -1118,13 +1118,13 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges, Copie
      */
     private static function texts(array $values): string
     {
-        return '{'.implode(',', array_map(static fn (string $value): string => '"'.addcslashes($value, '"\\').'"', $values)).'}';
+        return '{'.implode(',', \array_map(static fn (string $value): string => '"'.addcslashes($value, '"\\').'"', $values)).'}';
     }
 
     /** @param list<Uuid> $ids */
     private static function array(array $ids): string
     {
-        return '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)).'}';
+        return '{'.implode(',', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)).'}';
     }
 
     /**

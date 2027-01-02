@@ -67,7 +67,7 @@ final readonly class StockDrawingChangesProcessor implements ProcessorInterface
         $newPlaces = [];
         foreach ($data->newPlaces as $at => $entry) {
             $kind = StockLocationKind::tryFrom(self::text($entry, 'kind', "newPlaces[$at]", null))
-                ?? throw self::notOneOf("newPlaces[$at].kind", array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
+                ?? throw self::notOneOf("newPlaces[$at].kind", \array_map(static fn (StockLocationKind $each): string => $each->value, StockLocationKind::cases()));
             $newPlaces[] = [$kind, self::text($entry, 'code', "newPlaces[$at]", null), self::text($entry, 'name', "newPlaces[$at]", null), self::rect($entry, "newPlaces[$at]")];
         }
         $structureBuilds = [];
@@ -105,21 +105,21 @@ final readonly class StockDrawingChangesProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }
 
-        $data->drawings = array_map(
+        $data->drawings = \array_map(
             static fn (StockLocation $location): StockDrawingResource => StockDrawingResource::ofDrawn($location),
             $done->drawings,
         );
-        $data->structures = array_map(
+        $data->structures = \array_map(
             static fn (VenueStructure $structure): array => get_object_vars(StockStructureResource::of($structure)),
             $done->structures,
         );
         $data->created = [
-            'draws' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $done->drawn),
-            'newPlaces' => array_map(
+            'draws' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $done->drawn),
+            'newPlaces' => \array_map(
                 static fn (array $made): array => ['drawingId' => $made[0]->toRfc4122(), 'locationId' => $made[1]->toRfc4122()],
                 $done->newPlaces,
             ),
-            'structureBuilds' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $done->built),
+            'structureBuilds' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $done->built),
         ];
         $data->floorVersion = $done->floor->getVersion();
 
@@ -161,7 +161,7 @@ final readonly class StockDrawingChangesProcessor implements ProcessorInterface
     private static function structureKind(mixed $entry, string $at): StructureKind
     {
         return StructureKind::tryFrom(self::text($entry, 'kind', $at, null))
-            ?? throw self::notOneOf("$at.kind", array_map(static fn (StructureKind $each): string => $each->value, StructureKind::cases()));
+            ?? throw self::notOneOf("$at.kind", \array_map(static fn (StructureKind $each): string => $each->value, StructureKind::cases()));
     }
 
     /** A distance as the floor form takes it, its rules left to VenueArea::size(). */

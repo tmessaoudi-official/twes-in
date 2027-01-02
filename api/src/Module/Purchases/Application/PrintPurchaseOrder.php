@@ -59,7 +59,7 @@ final readonly class PrintPurchaseOrder
         $buyer = $order->getBuyerSnapshot() ?? SellerSnapshot::of($order->getCompany(), $order->getEstablishment());
         $printing = $order->getPrintSettings() ?? PurchaseOrderPrinting::today($this->settings, $order);
         $language = $printing->language;
-        $units = array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
+        $units = \array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
         // No print of a sent order is kept, so each is a reprint: it names things as it was sent unless the company keeps
         // the names live, and takes the look it was sent in unless the company reprints in today's.
         $kept = $order->getPrintedNames();
@@ -81,7 +81,7 @@ final readonly class PrintPurchaseOrder
             $printing->print->dateFormat,
             $printing->print->numberFormat,
             null === $order->getPrintSettings() ? $printing->print->design : DocumentFormats::reprintDesign($this->settings, $company, $printing->print->design),
-            QuantityTotals::ofUnits(array_map(static fn (PurchaseOrderLine $line): array => [$line->getUnit(), $line->getQuantity()], $order->getLines()), $names),
+            QuantityTotals::ofUnits(\array_map(static fn (PurchaseOrderLine $line): array => [$line->getUnit(), $line->getQuantity()], $order->getLines()), $names),
             $names,
             $prices,
             $printing->print->printedNotes,

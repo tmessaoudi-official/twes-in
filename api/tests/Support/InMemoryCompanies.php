@@ -88,7 +88,7 @@ final class InMemoryCompanies implements CompanyRepository
         $found = array_values(array_filter($this->companies, static fn (Company $company): bool => ([] === $search->statuses || \in_array($statusOf($company), $search->statuses, true))
             && ([] === $search->countryCodes || \in_array($company->getCountryCode(), $search->countryCodes, true))
             && (null === $search->text || '' === trim($search->text) || str_contains(mb_strtolower($company->getName()), mb_strtolower(trim($search->text))))
-            && !\in_array($company->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), true)));
+            && !\in_array($company->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), true)));
         usort($found, static fn (Company $a, Company $b): int => $a->getName() <=> $b->getName());
 
         return new Page(\array_slice($found, $page->offset(), $page->size), \count($found), $page);

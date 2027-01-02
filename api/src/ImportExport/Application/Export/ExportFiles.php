@@ -77,7 +77,7 @@ final readonly class ExportFiles
         }
         // Read from the declaration: the export's own module was checked before a row was read.
         $imported = $this->imports->declaration($subject)->subjectFor($company)->columns;
-        $codes = array_map(static fn (ImportColumn $column): string => $column->key, array_filter($imported, static fn (ImportColumn $column): bool => $column->code));
+        $codes = \array_map(static fn (ImportColumn $column): string => $column->key, array_filter($imported, static fn (ImportColumn $column): bool => $column->code));
 
         return array_keys(array_intersect($columns, $codes));
     }

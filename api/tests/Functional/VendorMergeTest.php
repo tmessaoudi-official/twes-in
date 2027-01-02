@@ -254,7 +254,7 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame(RecordChangedProblem::TYPE, $this->json()['type'] ?? null);
 
         $connection = $this->em()->getConnection();
-        self::assertSame([0, 0, 0], array_map(static fn (string $table): mixed => $connection->fetchOne(\sprintf('SELECT count(*) FROM %s WHERE %s = ?', ...explode(':', $table)), [$merged]), ['expense:vendor_id', 'stock_movement:vendor_id', 'product_barcode:supplier_id']));
+        self::assertSame([0, 0, 0], \array_map(static fn (string $table): mixed => $connection->fetchOne(\sprintf('SELECT count(*) FROM %s WHERE %s = ?', ...explode(':', $table)), [$merged]), ['expense:vendor_id', 'stock_movement:vendor_id', 'product_barcode:supplier_id']));
         self::assertSame(['Sotumag Sfax', false], [$connection->fetchOne('SELECT name FROM vendor WHERE id = ?', [$merged]), $connection->fetchOne('SELECT is_active FROM vendor WHERE id = ?', [$merged])]);
     }
 
@@ -437,9 +437,9 @@ final class VendorMergeTest extends ApiTestCase
                 }
             }
         }
-        $this->aProductEach(array_merge(...array_map(static fn (int $bought): array => ["K$bought", "X$bought"], range(1, 15))));
+        $this->aProductEach(array_merge(...\array_map(static fn (int $bought): array => ["K$bought", "X$bought"], range(1, 15))));
         $vendorsMerged = [['vendor', 'kept', 'gone']];
-        $productsMerged = array_map(static fn (int $bought): array => ['product', "K$bought", "X$bought"], range(1, 15));
+        $productsMerged = \array_map(static fn (int $bought): array => ['product', "K$bought", "X$bought"], range(1, 15));
 
         $this->assertEachUndoLeavesTheOthersAlone($vendors, $links, $vendorFirst ? [...$vendorsMerged, ...$productsMerged] : [...$productsMerged, ...$vendorsMerged], match (true) {
             $undoneVendorFirst => $vendorFirst ? range(0, 15) : [15, ...range(0, 14)],
@@ -593,7 +593,7 @@ final class VendorMergeTest extends ApiTestCase
 
         foreach ([$kept, $merged] as $asked) {
             $this->getJson($this->path('expenses?vendorId='.$asked));
-            self::assertSame([[$recorded, $merged, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+            self::assertSame([[$recorded, $merged, 'Sotumag']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
         }
         // Sorted by the name shown: « Sotumag » before « Sotumag Gabès », where the name recorded, « Sotumag Sfax », comes after.
         $this->getJson($this->path('expenses?order[vendor]=asc'));
@@ -601,7 +601,7 @@ final class VendorMergeTest extends ApiTestCase
         $draft = $this->anOrder($kept);
         foreach ([$kept, $merged] as $asked) {
             $this->getJson($this->path('purchase-orders?vendorId='.$asked));
-            self::assertEqualsCanonicalizing([[$order, 'Sotumag'], [$draft, 'Sotumag']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+            self::assertEqualsCanonicalizing([[$order, 'Sotumag'], [$draft, 'Sotumag']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
         }
         $this->getJson($this->path('stock-movements'));
         self::assertSame(['Sotumag'], array_values(array_filter(array_column($this->jsonList(), 'vendorName'))));
@@ -678,14 +678,14 @@ final class VendorMergeTest extends ApiTestCase
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), 'vendors.merged_names_on_screens', SettingLevel::Company, 'recorded', null);
 
         $this->getJson($this->path('expenses?vendorId='.$kept));
-        self::assertSame([[$recorded, $merged, 'Sotumag Sfax']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        self::assertSame([[$recorded, $merged, 'Sotumag Sfax']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorId'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
         $this->getJson($this->path("expenses/$recorded"));
         self::assertSame('Sotumag Sfax', $this->json()['vendorName'] ?? null);
         // Sorted by the name shown: « Sotumag Gabès » before « Sotumag Sfax ».
         $this->getJson($this->path('expenses?order[vendor]=asc'));
         self::assertSame([$elsewhere, $recorded], array_column($this->jsonList(), 'id'));
         $this->getJson($this->path('purchase-orders?vendorId='.$kept));
-        self::assertSame([[$order, 'Sotumag Sfax']], array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
+        self::assertSame([[$order, 'Sotumag Sfax']], \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList()));
         $this->getJson($this->path("purchase-orders/$order"));
         self::assertSame('Sotumag Sfax', $this->json()['vendorName'] ?? null);
         $this->getJson($this->path('stock-movements'));
@@ -764,7 +764,7 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame([[$sfax, 'Sotumag'], [$sud, 'Atlas Visserie']], $this->ordersByVendor('desc'));
         self::assertSame([$sfax => 'Sotumag', $sud => 'Atlas Visserie'], $this->lateOrderVendors());
         // The vendors the sort names, read as the ids the port is asked for: a text in their place stops the closure.
-        $vendors = array_map(static fn (Uuid $id): string => $id->toRfc4122(), static::getContainer()->get(PurchaseOrderRepository::class)->vendorIds($this->company->getId()));
+        $vendors = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), static::getContainer()->get(PurchaseOrderRepository::class)->vendorIds($this->company->getId()));
         self::assertSame(self::sorted([$merged, $renamed]), self::sorted($vendors));
 
         $company = $this->em()->find(Company::class, $this->company->getId());
@@ -821,7 +821,7 @@ final class VendorMergeTest extends ApiTestCase
         $this->getJson($this->path('purchase-orders?q='.rawurlencode($words)));
         self::assertResponseIsSuccessful();
 
-        return self::sorted(array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
+        return self::sorted(\array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
     }
 
     /** How many orders the list's status chips count for these words, all statuses together. */
@@ -851,7 +851,7 @@ final class VendorMergeTest extends ApiTestCase
         $this->getJson($this->path("purchase-orders?order[vendor]=$direction"));
         self::assertResponseIsSuccessful();
 
-        return array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList());
+        return \array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList());
     }
 
     /** @return array<string, mixed> the vendor each late order names, by order */
@@ -963,7 +963,7 @@ final class VendorMergeTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->postJson($this->path('record-removals/'.$this->stringAt($earlier, 'id').'/restore'), null);
         self::assertResponseIsSuccessful();
-        self::assertSame([null, null], array_map(fn (string $id): mixed => $this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM vendor WHERE id = ?', [$id]), [$middle, $first]));
+        self::assertSame([null, null], \array_map(fn (string $id): mixed => $this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM vendor WHERE id = ?', [$id]), [$middle, $first]));
     }
 
     /** Before anything runs, the screen says what each vendor would hand over and what would stay with it. */
@@ -1025,7 +1025,7 @@ final class VendorMergeTest extends ApiTestCase
     /** @return list<array{0: string, 1: string}> product and vendor of each link, in order */
     private function supplied(): array
     {
-        return array_map(
+        return \array_map(
             static fn (array $row): array => [\is_string($row['product_id']) ? $row['product_id'] : '', \is_string($row['vendor_id']) ? $row['vendor_id'] : ''],
             $this->em()->getConnection()->fetchAllAssociative('SELECT product_id::text AS product_id, vendor_id::text AS vendor_id FROM product_vendor WHERE company_id = ? ORDER BY product_id, vendor_id', [$this->companyId()]),
         );
@@ -1214,10 +1214,10 @@ final class VendorMergeTest extends ApiTestCase
         $this->exportFile($this->path('exports/expenses.csv'));
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", (string) $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
         $column = array_search('vendor', $header, true);
         self::assertIsInt($column);
-        $vendors = array_map(static fn (string $line): string => (string) (str_getcsv($line, escape: '')[$column] ?? ''), \array_slice($lines, 1));
+        $vendors = \array_map(static fn (string $line): string => (string) (str_getcsv($line, escape: '')[$column] ?? ''), \array_slice($lines, 1));
         sort($vendors);
 
         return $vendors;

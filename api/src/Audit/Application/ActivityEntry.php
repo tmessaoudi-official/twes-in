@@ -43,9 +43,9 @@ final readonly class ActivityEntry
     {
         $listed = $changes['fields'] ?? null;
         if (\is_array($listed) && array_is_list($listed)) {
-            return array_values(array_filter($listed, is_string(...)));
+            return array_values(array_filter($listed, \is_string(...)));
         }
 
-        return array_values(array_filter(array_keys($changes), is_string(...)));
+        return array_values(array_filter(array_keys($changes), \is_string(...)));
     }
 }

@@ -349,7 +349,7 @@ final class ProductResource
         $resource->substitutionGroup = $details->substitutionGroup;
         $resource->barcodes = ProductBarcodeRow::listOf($product, $withCosts);
         $resource->defaultTaxComponentIds = $product->getDefaultTaxComponentIds();
-        $resource->vendors = array_map(static fn ($vendor): array => ['id' => $vendor->getId()->toRfc4122(), 'number' => $vendor->getNumber(), 'name' => $vendor->getProfile()->name], $product->getVendors());
+        $resource->vendors = \array_map(static fn ($vendor): array => ['id' => $vendor->getId()->toRfc4122(), 'number' => $vendor->getNumber(), 'name' => $vendor->getProfile()->name], $product->getVendors());
         $resource->vendorIds = array_column($resource->vendors, 'id');
         $resource->customFields = $product->getCustomFields();
         $resource->isActive = $product->isActive();
@@ -358,7 +358,7 @@ final class ProductResource
         $resource->toCheck = $mark->marked;
         $resource->checkNote = $mark->note;
         $resource->zeroPriceIntended = $product->isZeroPriceIntended();
-        $resource->checkReasons = array_map(static fn (ProductCheckReason $reason): string => $reason->value, $product->checkReasons($scope));
+        $resource->checkReasons = \array_map(static fn (ProductCheckReason $reason): string => $reason->value, $product->checkReasons($scope));
         $kept = $product->getMergedInto();
         $resource->mergedInto = null === $kept ? null : ['id' => $kept->getId()->toRfc4122(), 'reference' => $kept->getReference(), 'name' => $kept->getDetails()->name];
 
@@ -373,13 +373,13 @@ final class ProductResource
             new ProductDetails($this->name, $this->description, ProductKind::from($this->kind), $this->unitPriceNet, $seesCosts ? $this->costPrice : null, $this->substitutionGroup),
             Uuid::fromString($this->unitId),
             null === $this->categoryId ? null : Uuid::fromString($this->categoryId),
-            array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->defaultTaxComponentIds),
+            \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->defaultTaxComponentIds),
             $this->isActive,
             $this->customFields,
             tracking: null === $this->tracking ? null : ProductTracking::from($this->tracking),
             seesCosts: $seesCosts,
             check: new ProductCheckInput(new CheckMark($this->toCheck, $this->checkNote), $this->zeroPriceIntended),
-            vendorIds: null === $this->vendorIds ? null : array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->vendorIds),
+            vendorIds: null === $this->vendorIds ? null : \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->vendorIds),
             unitNamed: true,
         );
     }

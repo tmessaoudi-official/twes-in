@@ -98,7 +98,7 @@ final readonly class LetRemovedPhotosGo implements DeclaresAuditActions
             if (null === $photo || null === $removedAt || $removedAt >= $before) {
                 return null;
             }
-            $files = array_map(static fn (PhotoSize $size): Uuid => $photo->file($size)->getId(), PhotoSize::cases());
+            $files = \array_map(static fn (PhotoSize $size): Uuid => $photo->file($size)->getId(), PhotoSize::cases());
             $productId = $photo->getProduct()->getId();
             $this->photos->delete($photo);
             $this->audit->record(new AuditEntry(ManageProducts::ENTITY_TYPE, $productId, self::LET_GO, null, ['fields' => ['photos']], $company));

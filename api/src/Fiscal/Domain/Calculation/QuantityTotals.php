@@ -27,7 +27,7 @@ final class QuantityTotals
      */
     public static function ofUnits(array $lines, PrintedNames $names): array
     {
-        return self::of(array_map(static fn (array $line): array => [
+        return self::of(\array_map(static fn (array $line): array => [
             'unit' => $line[0]->getId()->toRfc4122(),
             'name' => $names->unit($line[0]),
             'decimals' => $line[0]->getDecimals(),
@@ -52,7 +52,7 @@ final class QuantityTotals
             $byUnit[$line['unit']]['quantities'][] = Decimal::of($line['quantity']);
         }
 
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (array $unit): QuantityTotal => new QuantityTotal($unit['name'], $unit['decimals'], Decimal::format(Decimal::sum($unit['quantities']), $unit['decimals'])),
             $byUnit,
         ));

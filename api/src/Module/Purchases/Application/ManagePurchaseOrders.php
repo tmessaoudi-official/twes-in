@@ -148,14 +148,14 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
             $original = $this->get($company, $id);
             $vendorId = $original->getVendorId();
             $products = [];
-            foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $original->getLines())) as $product) {
+            foreach ($this->products->ofIds($company, \array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $original->getLines())) as $product) {
                 $products[$product->id->toRfc4122()] = $product;
             }
             $input = new PurchaseOrderInput(
                 $this->vendors->standingFor($company, [$vendorId])[$vendorId->toRfc4122()]->id ?? $vendorId,
                 $original->getEstablishment()->getId(),
                 new PurchaseOrderHeader(null, $original->getHeader()->remarksPrinted, $original->getHeader()->notesInternal),
-                array_map(static fn (PurchaseOrderLine $line): PurchaseOrderLineInput => new PurchaseOrderLineInput(
+                \array_map(static fn (PurchaseOrderLine $line): PurchaseOrderLineInput => new PurchaseOrderLineInput(
                     $products[$line->getProductId()->toRfc4122()]->keptId ?? $line->getProductId(),
                     $line->getQuantity(),
                     $line->getDescription(),
@@ -229,7 +229,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         }
 
         $products = [];
-        foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLineInput $line): Uuid => $line->productId, $input->lines)) as $product) {
+        foreach ($this->products->ofIds($company, \array_map(static fn (PurchaseOrderLineInput $line): Uuid => $line->productId, $input->lines)) as $product) {
             $products[$product->id->toRfc4122()] = $product;
         }
         $kept = null === $current ? [] : self::keptLines($current, $input->lines);
@@ -315,7 +315,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
     /** @return array<string, string> the vendor's own code for the order's products, as the vendor it names has them */
     private function vendorCodes(Company $company, PurchaseOrder $order): array
     {
-        return $this->products->vendorCodes($company, $order->getVendorId(), array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines()));
+        return $this->products->vendorCodes($company, $order->getVendorId(), \array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines()));
     }
 
     /** @param array<string, mixed> $changes */

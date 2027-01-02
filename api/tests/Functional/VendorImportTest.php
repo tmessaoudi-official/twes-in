@@ -80,7 +80,7 @@ final class VendorImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -101,7 +101,7 @@ final class VendorImportTest extends ApiTestCase
         $this->import("number,name,email,iban,payment_terms_days,expense_category,active\nFRN-0020,Tout faux,pas-un-courriel,TN00 1234,bientôt,Inconnue,peut-être\n", dryRun: true);
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -156,7 +156,7 @@ final class VendorImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -320,8 +320,8 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         self::assertResponseIsSuccessful();
         $exported = $this->client->getInternalResponse()->getContent();
         $lines = array_values(array_filter(explode("\n", $exported), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'number');
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'number');
         self::assertSame(['Fournitures', ''], [$rows['FRN-0001']['expense_category'] ?? null, $rows['FRN-0002']['expense_category'] ?? null]);
 
         // The vendor's own category is kept under its name though it is archived now, as the vendor form keeps it.
@@ -401,7 +401,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         $this->import("number,name,to_check\nFRN-0009,Sotupa,".str_repeat('a', CheckMark::NOTE_MAX + 1)."\n", dryRun: true);
         $rejected = $this->json()['rejected'] ?? null;
         self::assertIsArray($rejected);
-        self::assertSame([[2, 'to_check', 'invalid_text', ['max' => CheckMark::NOTE_MAX]]], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
+        self::assertSame([[2, 'to_check', 'invalid_text', ['max' => CheckMark::NOTE_MAX]]], \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
 
         $this->import("number,name,to_check,name_doubtful\nFRN-0009,Sotupa,RIB à demander,oui\n");
         $this->assertImportStands();

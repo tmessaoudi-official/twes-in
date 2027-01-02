@@ -148,7 +148,7 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertSame(['2500.000', '60.000'], array_column($lines, 'net'));
         // FODEC 1 % of 2500 enters the VAT base of its line: VAT 19 % of (2525 + 60).
         $taxes = $this->arrayAt($note, 'taxes');
-        self::assertSame([['FODEC', '25.000'], ['TVA19', '491.150']], array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')));
+        self::assertSame([['FODEC', '25.000'], ['TVA19', '491.150']], \array_map(null, array_column($taxes, 'code'), array_column($taxes, 'amount')));
         self::assertSame(['2560.000', '516.150', '3076.150'], [$note['subtotalNet'], $note['totalTax'], $note['total']]);
 
         $this->getJson($this->path($this->stringAt($note, 'id')));
@@ -615,7 +615,7 @@ final class DeliveryNotesTest extends ApiTestCase
             $this->getJson($this->companyPath().'/delivery-note-options/customers/'.$customerId.'/receivers');
             self::assertResponseIsSuccessful();
 
-            return array_map(static fn (array $row): array => [$row['contactId'] ?? null, $row['name'] ?? null], $this->jsonList());
+            return \array_map(static fn (array $row): array => [$row['contactId'] ?? null, $row['name'] ?? null], $this->jsonList());
         };
         self::assertSame([[$ahmed, 'Ahmed Ben Salah']], $receivers($this->customerId), 'the contacts a note offers, by name');
 
@@ -992,7 +992,7 @@ final class DeliveryNotesTest extends ApiTestCase
         foreach (['customerId', 'establishmentId', 'deliveryAddressLine1', 'deliveryCity', 'deliveryCountryCode', 'customerReference', 'remarksPrinted', 'notesInternal', 'subtotalNet', 'totalTax', 'total'] as $field) {
             self::assertSame($delivered[$field], $copy[$field], $field.' is copied');
         }
-        $fields = static fn (array $lines): array => array_map(static fn (mixed $line): array => \is_array($line) ? [$line['productId'], $line['description'], $line['quantity'], $line['unitId'], $line['unitPriceNet'], $line['taxComponentIds']] : [], $lines);
+        $fields = static fn (array $lines): array => \array_map(static fn (mixed $line): array => \is_array($line) ? [$line['productId'], $line['description'], $line['quantity'], $line['unitId'], $line['unitPriceNet'], $line['taxComponentIds']] : [], $lines);
         self::assertSame($fields($this->arrayAt($delivered, 'lines')), $fields($this->arrayAt($copy, 'lines')), 'every line as stated, its price kept rather than read again from the product');
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'delivery_note.created' AND entity_id = ? AND changes->>'duplicateOfDeliveryNoteId' = ?", [$copy['id'], $original]), 'audited as made from the note copied');
         $this->getJson($this->path($original));
@@ -1219,7 +1219,7 @@ final class DeliveryNotesTest extends ApiTestCase
             $this->getJson($this->path().'?'.$query);
             self::assertResponseIsSuccessful($query);
             // A draft's number is null, so it is named rather than read as an empty column.
-            $shown = array_map(
+            $shown = \array_map(
                 static fn (array $row): string => \is_string($row['number'] ?? null) ? $row['number'] : self::DRAFT,
                 $this->jsonList(),
             );

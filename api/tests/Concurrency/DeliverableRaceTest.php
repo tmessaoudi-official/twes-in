@@ -47,7 +47,7 @@ final class DeliverableRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(CreditOrDeliverInvoice::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'actor' => $this->sellerId, 'creditNote' => $creditId, 'note' => $noteId, 'lingerMs' => 600, 'signal' => random_int(1, 2_147_483_647)]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         self::assertSame(Outcome::OK, $outcomes[0]->kind, "the credit note is issued\n$described");
         self::assertSame(Outcome::ERROR, $outcomes[1]->kind, "the note validated after it is refused\n$described");
         self::assertStringContainsString('left to deliver', $outcomes[1]->message, $described);

@@ -70,7 +70,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function statusCounts(Uuid $companyId, InvoiceSearch $search, \DateTimeImmutable $today): array
     {
-        $counts = array_fill_keys([...array_map(static fn (InvoiceStatus $status): string => $status->value, InvoiceStatus::cases()), 'overdue'], 0);
+        $counts = array_fill_keys([...\array_map(static fn (InvoiceStatus $status): string => $status->value, InvoiceStatus::cases()), 'overdue'], 0);
         $mine = $this->ofCompany($companyId);
         foreach ($mine as $invoice) {
             ++$counts[$invoice->getStatus()->value];
@@ -130,7 +130,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        return array_values(array_filter(array_map(fn (Uuid $id): ?Invoice => $this->stored($id, $companyId), $ids)));
+        return array_values(array_filter(\array_map(fn (Uuid $id): ?Invoice => $this->stored($id, $companyId), $ids)));
     }
 
     public function uncorrectedOfIdsInCompany(array $ids, Uuid $companyId): array
@@ -168,7 +168,7 @@ final class InMemoryInvoices implements InvoiceRepository
             static fn (Invoice $invoice): bool => $invoice->getCompany()->getId()->equals($companyId) && null !== $invoice->getNumber() && null === $invoice->getPdfFile(),
         );
 
-        return \array_slice(array_values(array_map(static fn (Invoice $invoice): array => ['id' => $invoice->getId(), 'number' => (string) $invoice->getNumber()], $found)), 0, $limit);
+        return \array_slice(array_values(\array_map(static fn (Invoice $invoice): array => ['id' => $invoice->getId(), 'number' => (string) $invoice->getNumber()], $found)), 0, $limit);
     }
 
     public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Invoice
@@ -185,7 +185,7 @@ final class InMemoryInvoices implements InvoiceRepository
         if ($locked && null !== $this->transactions && !$this->transactions->active()) {
             throw new \LogicException('An invoice is locked inside a transaction.');
         }
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
         $holding = array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => [] !== array_filter($invoice->getLines(), static fn (InvoiceLine $line): bool => \in_array($line->getId()->toRfc4122(), $wanted, true))));
         usort($holding, static fn (Invoice $a, Invoice $b): int => $a->getId()->toRfc4122() <=> $b->getId()->toRfc4122());
 
@@ -194,7 +194,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function carryingDeliveryNoteLines(Uuid $companyId, array $deliveryNoteLineIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => InvoiceType::Invoice === $invoice->getType()
             && InvoiceStatus::Cancelled !== $invoice->getStatus()
@@ -224,12 +224,12 @@ final class InMemoryInvoices implements InvoiceRepository
         unset($sharing[$invoiceId->toRfc4122()]);
         ksort($sharing);
 
-        return array_map(Uuid::fromString(...), array_keys($sharing));
+        return \array_map(Uuid::fromString(...), array_keys($sharing));
     }
 
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $deliveryNoteLineIds);
         $excluded = $issuedOnly ? [InvoiceStatus::Cancelled, InvoiceStatus::Draft] : [InvoiceStatus::Cancelled];
         $quantities = [];
         foreach ($this->ofCompany($companyId) as $invoice) {
@@ -254,7 +254,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function issuedOfQuotes(Uuid $companyId, array $quoteIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => InvoiceType::Invoice === $invoice->getType()
             && !$invoice->isDeposit() && $invoice->getStatus()->isIssued() && \in_array($invoice->getQuoteId()?->toRfc4122(), $wanted, true)));
@@ -262,7 +262,7 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => $invoice->isDeposit() && \in_array($invoice->getQuoteId()?->toRfc4122(), $wanted, true)));
     }

@@ -124,10 +124,10 @@ final class InvoiceDeliveryNotesTest extends TestCase
         self::assertSame([InvoiceStatus::Draft, $this->customer, $first->getEstablishment()], [$invoice->getStatus(), $invoice->getCustomer(), $invoice->getEstablishment()]);
         self::assertSame(['2026-09-15', 'PO-7', null], [$invoice->getHeader()->supplyDate?->format('Y-m-d'), $invoice->getHeader()->customerReference, $invoice->getHeader()->paymentTermsDays], 'supplied the day the last goods were delivered');
         $lines = $invoice->getLines();
-        self::assertEquals(array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines()]), array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $lines));
+        self::assertEquals(\array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines()]), \array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $lines));
         self::assertSame(
             [['Portable 14"', '2.000', '1250.0000', null, ['FODEC', 'TVA19']], ['Transport', '1.000', '30.0000', null, ['TVA19']], ['Pièce', '1.000', '10.0000', null, []]],
-            array_map(static fn (InvoiceLine $line): array => [$line->getDescription(), $line->getQuantity(), $line->getUnitPriceNet(), $line->getDiscountRate(), array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes())], $lines),
+            \array_map(static fn (InvoiceLine $line): array => [$line->getDescription(), $line->getQuantity(), $line->getUnitPriceNet(), $line->getDiscountRate(), \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes())], $lines),
         );
         self::assertSame(1, $this->transactions->committed);
         $entry = $this->audit->entries[0];
@@ -151,7 +151,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
 
         $invoice = $this->drafted($this->invoicing->draftInvoice($this->company, [$tenth->getId(), $ninth->getId()], null));
 
-        self::assertEquals([$ninth->getLines()[0]->getId(), $tenth->getLines()[0]->getId()], array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()));
+        self::assertEquals([$ninth->getLines()[0]->getId(), $tenth->getLines()[0]->getId()], \array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $invoice->getLines()));
     }
 
     public function testWhatCannotBeInvoicedIsRefusedAndDraftsNothing(): void
@@ -243,7 +243,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
                 [$otherCustomers->getId(), InvoicingCheckRow::OTHER_CUSTOMER],
                 [$fromTheBranch->getId(), InvoicingCheckRow::OTHER_ESTABLISHMENT],
             ],
-            array_map(static fn (InvoicingCheckRow $row): array => [$row->id, $row->skipped], $rows),
+            \array_map(static fn (InvoicingCheckRow $row): array => [$row->id, $row->skipped], $rows),
             'each id once, in the order chosen, against the first note that can be invoiced',
         );
         self::assertSame([null, $mine, null], [$rows[2]->note, $rows[1]->note, $rows[3]->note], "another company's note reads as none");
@@ -254,13 +254,13 @@ final class InvoiceDeliveryNotesTest extends TestCase
         self::assertNull($this->invoicing->check($this->company, [$half->getId()])[0]->skipped, 'a line half taken still has its other half to invoice');
 
         $rows = $this->invoicing->check($this->company, [$otherCustomers->getId(), $mine->getId()]);
-        self::assertSame([null, InvoicingCheckRow::OTHER_CUSTOMER], array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $rows), 'the first note that goes in names the customer');
+        self::assertSame([null, InvoicingCheckRow::OTHER_CUSTOMER], \array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $rows), 'the first note that goes in names the customer');
 
         $target = $this->drafted($this->invoicing->draftInvoice($this->company, [$mine->getId()], null));
         $rows = $this->invoicing->check($this->company, [$otherCustomers->getId(), $delivered->getId(), $mine->getId()], $target->getId());
-        self::assertSame([InvoicingCheckRow::OTHER_CUSTOMER, null, InvoicingCheckRow::NOTHING_LEFT], array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $rows), 'a draft named takes the notes of its customer and establishment, and what it holds is taken');
+        self::assertSame([InvoicingCheckRow::OTHER_CUSTOMER, null, InvoicingCheckRow::NOTHING_LEFT], \array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $rows), 'a draft named takes the notes of its customer and establishment, and what it holds is taken');
 
-        foreach (['no note' => [], 'more than a page' => array_map(static fn (): Uuid => Uuid::v7(), range(0, 120))] as $case => $ids) {
+        foreach (['no note' => [], 'more than a page' => \array_map(static fn (): Uuid => Uuid::v7(), range(0, 120))] as $case => $ids) {
             try {
                 $this->invoicing->check($this->company, $ids);
                 self::fail("$case was checked");
@@ -269,7 +269,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
                 self::assertSame(['deliveryNoteIds', 'selection_count', ['max' => 120]], [$refused->field, $refused->reason, $refused->params], $case);
             }
         }
-        self::assertCount(101, $this->invoicing->check($this->company, array_map(static fn (): Uuid => Uuid::v7(), range(0, 100))), "the operator's limit decides, not a page's");
+        self::assertCount(101, $this->invoicing->check($this->company, \array_map(static fn (): Uuid => Uuid::v7(), range(0, 100))), "the operator's limit decides, not a page's");
         try {
             $this->invoicing->check($this->company, [$delivered->getId()], Uuid::v7());
             self::fail('an invoice of no one was a target');
@@ -298,10 +298,10 @@ final class InvoiceDeliveryNotesTest extends TestCase
         self::assertSame([$draft], $this->invoices->invoices, 'the draft itself grows, no second invoice is made');
         self::assertSame(InvoiceStatus::Draft, $draft->getStatus());
         self::assertEquals(
-            array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines()]),
-            array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $draft->getLines()),
+            \array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines()]),
+            \array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $draft->getLines()),
         );
-        self::assertSame([['Pièce', '1.000', 1], ['Câble', '4.000', 2]], array_map(static fn (InvoiceLine $line): array => [$line->getDescription(), $line->getQuantity(), $line->getPosition()], $draft->getLines()));
+        self::assertSame([['Pièce', '1.000', 1], ['Câble', '4.000', 2]], \array_map(static fn (InvoiceLine $line): array => [$line->getDescription(), $line->getQuantity(), $line->getPosition()], $draft->getLines()));
         $entries = $this->audit->entries;
         $entry = array_pop($entries);
         self::assertNotNull($entry, 'the revision was audited');
@@ -320,15 +320,15 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $this->invoicing->addToDraft($this->company, $draft->getId(), [$line->getId()], null, [$lineId => '6']);
         // One line per note line, as a revision of the draft requires (audit 2026-10-06, E-3): the rest joins the line
         // already there, where a second line beside it made a draft its own editor could no longer save.
-        self::assertSame([['10.000', $lineId]], array_map(static fn (InvoiceLine $each): array => [$each->getQuantity(), $each->getSourceDeliveryNoteLineId()?->toRfc4122()], $draft->getLines()));
-        $draft->revise($draft->getEstablishment(), $draft->getCustomer(), $draft->getHeader(), array_map(static fn (InvoiceLine $each): InvoiceLineDetails => new InvoiceLineDetails(
+        self::assertSame([['10.000', $lineId]], \array_map(static fn (InvoiceLine $each): array => [$each->getQuantity(), $each->getSourceDeliveryNoteLineId()?->toRfc4122()], $draft->getLines()));
+        $draft->revise($draft->getEstablishment(), $draft->getCustomer(), $draft->getHeader(), \array_map(static fn (InvoiceLine $each): InvoiceLineDetails => new InvoiceLineDetails(
             $each->getProduct(),
             $each->getDescription(),
             $each->getQuantity(),
             $each->getUnit(),
             $each->getUnitPriceNet(),
             $each->getDiscountRate(),
-            array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $each->getTaxes()),
+            \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $each->getTaxes()),
             $each->getSourceDeliveryNoteLineId(),
         ), $draft->getLines()), [], $this->clock->now());
 
@@ -343,7 +343,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $fromTheBranch = $this->note('BL-2026-00004', establishment: $this->branch());
         $theirs = $this->note('BL-2026-00001', company: $this->globex);
         $fine = $this->note('BL-2026-00003');
-        $before = array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines());
+        $before = \array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines());
         $audited = \count($this->audit->entries);
 
         foreach ([
@@ -364,7 +364,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
             self::fail('another company\'s invoice was added to');
         } catch (InvoiceNotFound) {
         }
-        self::assertSame([$before, $audited], [array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines()), \count($this->audit->entries)]);
+        self::assertSame([$before, $audited], [\array_map(static fn (InvoiceLine $line): string => $line->getDescription(), $draft->getLines()), \count($this->audit->entries)]);
 
         $draft->cancel($this->clock->now());
         try {
@@ -388,7 +388,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $invoice = $this->drafted($this->invoicing->draftInvoice($this->company, [$first->getId(), $second->getId()], null));
         self::asIssued($invoice);
         $invoiceId = $invoice->getId();
-        $lines = array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines(), ...$cancelled->getLines()]);
+        $lines = \array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), [...$first->getLines(), ...$second->getLines(), ...$cancelled->getLines()]);
         $this->clock->modify('+1 hour');
 
         $left = $this->invoicing->markInvoiced($this->company->getId(), $invoiceId, 'FAC-2026-00001', $lines);
@@ -404,7 +404,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
                 ['delivery_note', $first->getId(), 'delivery_note.invoiced', null, ['invoiceId' => $invoiceId->toRfc4122(), 'number' => 'FAC-2026-00001'], $this->company->getId()],
                 ['delivery_note', $second->getId(), 'delivery_note.invoiced', null, ['invoiceId' => $invoiceId->toRfc4122(), 'number' => 'FAC-2026-00001'], $this->company->getId()],
             ],
-            array_map(static fn ($entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->marked()),
+            \array_map(static fn ($entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->marked()),
         );
 
         self::assertSame([], $this->invoicing->markInvoiced($this->company->getId(), $invoiceId, 'FAC-2026-00001', \array_slice($lines, 0, 3)), 'told twice, the invoice marks nothing twice');
@@ -435,8 +435,8 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $second = $this->note('BL-2026-00004');
         $chosen = [$second->getId(), $theirs->getId(), $fromTheBranch->getId(), $first->getId()];
 
-        self::assertSame([null, null, null, null], array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $this->invoicing->check($this->company, $chosen, eachParty: true)), 'no note is left out for its customer or its establishment');
-        $drafts = array_map($this->drafted(...), $this->invoicing->draftInvoices($this->company, $chosen, null, eachParty: true));
+        self::assertSame([null, null, null, null], \array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $this->invoicing->check($this->company, $chosen, eachParty: true)), 'no note is left out for its customer or its establishment');
+        $drafts = \array_map($this->drafted(...), $this->invoicing->draftInvoices($this->company, $chosen, null, eachParty: true));
 
         $lineOf = static fn (DeliveryNote $note): string => $note->getLines()[0]->getId()->toRfc4122();
         self::assertSame(
@@ -445,10 +445,10 @@ final class InvoiceDeliveryNotesTest extends TestCase
                 ['CLI-0002', false, [$lineOf($theirs)]],
                 ['CLI-0001', true, [$lineOf($fromTheBranch)]],
             ],
-            array_map(static fn (Invoice $draft): array => [
+            \array_map(static fn (Invoice $draft): array => [
                 $draft->getCustomer()->getNumber(),
                 $draft->getEstablishment()->getId()->equals($branch->getId()),
-                array_map(static fn (InvoiceLine $line): ?string => $line->getSourceDeliveryNoteLineId()?->toRfc4122(), $draft->getLines()),
+                \array_map(static fn (InvoiceLine $line): ?string => $line->getSourceDeliveryNoteLineId()?->toRfc4122(), $draft->getLines()),
             ], $drafts),
             'one draft per customer and establishment, each holding its notes in their order',
         );

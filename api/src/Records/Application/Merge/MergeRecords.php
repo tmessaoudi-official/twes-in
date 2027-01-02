@@ -86,7 +86,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
         }
         $kept = RemoveRecords::chosen([$keptId], $this->limits)[0];
         $merged = RemoveRecords::chosen($ids, $this->limits);
-        if (\in_array($kept->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged), true)) {
+        if (\in_array($kept->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged), true)) {
             throw new MergeIntoItself('The record kept is among those merged into it.');
         }
 
@@ -142,7 +142,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
                 $company,
                 $subject->table,
                 ['id' => $kept->toRfc4122(), 'label' => $labels[$kept->toRfc4122()]],
-                array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $merged),
+                \array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $merged),
                 $actorUserId,
                 $now,
                 $this->windows->keptFrom($company, $now),
@@ -169,7 +169,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
                 $this->audit->record(new AuditEntry($subject->table, $id, \sprintf(self::MERGED, $subject->table), $actorUserId, [], $company->getId()));
             }
             // The audit tells the subject's screens; those listing what moved hear it here.
-            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, $moving)) as $table) {
+            foreach (array_unique(\array_map(static fn (RecordReference $reference): string => $reference->table, $moving)) as $table) {
                 if ($table !== $subject->table) {
                     $this->liveChanges->stage(new LiveChange($table, null, \sprintf(self::MERGED, $subject->table), $actorUserId, $company->getId()));
                 }

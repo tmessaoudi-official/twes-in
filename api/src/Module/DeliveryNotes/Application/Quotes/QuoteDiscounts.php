@@ -69,8 +69,8 @@ final readonly class QuoteDiscounts
         $billed = [];
         $shared = [];
         foreach ($delivering as $quoteLineId => $noteLines) {
-            $billed[$quoteLineId] = Decimal::sum(array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($taken[$id->toRfc4122()] ?? '0'), $noteLines));
-            $shared[$quoteLineId] = Decimal::sum(array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($given[$id->toRfc4122()] ?? '0'), $noteLines));
+            $billed[$quoteLineId] = Decimal::sum(\array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($taken[$id->toRfc4122()] ?? '0'), $noteLines));
+            $shared[$quoteLineId] = Decimal::sum(\array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($given[$id->toRfc4122()] ?? '0'), $noteLines));
         }
 
         foreach ($parts as [$line, $quantity]) {
@@ -109,7 +109,7 @@ final readonly class QuoteDiscounts
         if ([] === $kept) {
             return [];
         }
-        $lineIds = array_values(array_map(static fn (array $part): Uuid => $part[0]->getId(), $kept));
+        $lineIds = array_values(\array_map(static fn (array $part): Uuid => $part[0]->getId(), $kept));
         $taken = $this->invoiced->taken($company->getId(), $lineIds);
         $given = $this->invoiced->discounts($company->getId(), $lineIds);
         $discounts = [];

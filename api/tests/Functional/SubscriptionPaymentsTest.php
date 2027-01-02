@@ -668,7 +668,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
     /** @return list<string> */
     private function addressesSince(int $mark): array
     {
-        $to = array_map(
+        $to = \array_map(
             static fn (MimeEmail $mail): string => $mail->getTo()[0]->getAddress(),
             array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail)),
         );

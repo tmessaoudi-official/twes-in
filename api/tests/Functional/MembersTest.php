@@ -92,7 +92,7 @@ final class MembersTest extends ApiTestCase
 
         $this->getJson($this->path());
 
-        self::assertSame(['admin@twes.local'], array_map(static fn (array $row) => $row['email'], $this->jsonList()));
+        self::assertSame(['admin@twes.local'], \array_map(static fn (array $row) => $row['email'], $this->jsonList()));
     }
 
     /** One that ran out lately stays listed as expired, until when it ran, and sending it again opens it once more. */
@@ -191,7 +191,7 @@ final class MembersTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->getJson($this->path());
-        self::assertSame(['admin@twes.local'], array_map(static fn (array $row) => $row['email'], $this->jsonList()));
+        self::assertSame(['admin@twes.local'], \array_map(static fn (array $row) => $row['email'], $this->jsonList()));
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM invitation WHERE email = 'mistyped@twes.local'"), 'no token of it is left to accept');
         self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM audit_log WHERE action = 'invitation.withdrawn'"));
 
@@ -355,7 +355,7 @@ final class MembersTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchAllAssociative('SELECT recipient_id, company_id, payload FROM inbox_item WHERE type = ? ORDER BY created_at, id', [$type]);
 
-        return array_map(static function (array $row): array {
+        return \array_map(static function (array $row): array {
             self::assertIsString($row['recipient_id']);
             self::assertTrue(null === $row['company_id'] || \is_string($row['company_id']));
             self::assertIsString($row['payload']);

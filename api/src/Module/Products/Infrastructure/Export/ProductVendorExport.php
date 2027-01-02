@@ -65,7 +65,7 @@ final readonly class ProductVendorExport implements AlsoNeeds
         foreach ($this->products->each($company, $query) as $product) {
             foreach ($product->getVendors() as $vendor) {
                 foreach ($withCodes ? self::codesOf($product, $vendor) : [''] as $code) {
-                    yield array_map(static fn (string $column): string => match ($column) {
+                    yield \array_map(static fn (string $column): string => match ($column) {
                         'product_reference' => $product->getReference(),
                         'vendor_number' => $vendor->getNumber(),
                         'vendor_code' => $code,
@@ -79,7 +79,7 @@ final readonly class ProductVendorExport implements AlsoNeeds
     /** @return non-empty-list<string> the codes this vendor gives the product, or one blank when it gave none */
     private static function codesOf(Product $product, Vendor $vendor): array
     {
-        $codes = array_values(array_map(
+        $codes = array_values(\array_map(
             static fn (ProductBarcode $held): string => $held->getCode(),
             array_filter($product->getBarcodes(), static fn (ProductBarcode $held): bool => BarcodeRole::Supplier === $held->getRole() && true === $held->getSupplier()?->getId()->equals($vendor->getId())),
         ));

@@ -102,17 +102,17 @@ final class Decimal
     public static function allocate(Number $total, array $exact, int $scale): array
     {
         if ($total->compare(0) < 0) {
-            return array_map(
+            return \array_map(
                 static fn (Number $share): Number => self::zero()->sub($share),
-                self::allocate(self::zero()->sub($total), array_map(static fn (Number $share): Number => self::zero()->sub($share), $exact), $scale),
+                self::allocate(self::zero()->sub($total), \array_map(static fn (Number $share): Number => self::zero()->sub($share), $exact), $scale),
             );
         }
         if ([] === $exact) {
             return [];
         }
         $unit = (new Number(1))->div(self::factor($scale), $scale);
-        $floors = array_map(static fn (Number $share): Number => self::floor($share, $scale), $exact);
-        $remainders = array_map(static fn (Number $share, Number $floor): Number => $share->sub($floor), $exact, $floors);
+        $floors = \array_map(static fn (Number $share): Number => self::floor($share, $scale), $exact);
+        $remainders = \array_map(static fn (Number $share, Number $floor): Number => $share->sub($floor), $exact, $floors);
         $units = (int) (string) $total->sub(self::sum($floors))->div($unit, 0);
         $count = \count($exact);
         $each = intdiv($units, $count) - ($units % $count < 0 ? 1 : 0);
@@ -123,7 +123,7 @@ final class Decimal
         $topped = array_flip(\array_slice($order, 0, $rest));
         $moved = $unit->mul($each);
 
-        return array_map(
+        return \array_map(
             static fn (Number $floor, int $i): Number => $floor->add($moved)->add(isset($topped[$i]) ? $unit : 0),
             $floors,
             array_keys($floors),

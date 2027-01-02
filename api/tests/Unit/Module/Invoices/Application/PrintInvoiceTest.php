@@ -171,7 +171,7 @@ final class PrintInvoiceTest extends TestCase
         self::assertSame('ar', $page->language);
         self::assertSame('معلوم الطابع الجبائي', $page->names->taxes['TIMBRE'] ?? null);
         self::assertSame('الخصم من المورد 1 %', $page->names->taxes['RS1'] ?? null);
-        self::assertSame(['وحدة'], array_map(static fn (QuantityTotal $each): string => $each->unitName, $page->quantities));
+        self::assertSame(['وحدة'], \array_map(static fn (QuantityTotal $each): string => $each->unitName, $page->quantities));
         self::assertMatchesRegularExpression('/^\p{Arabic}[\p{Arabic} ]+$/u', $page->amountInWords ?? '', 'an Arabic invoice writes its total out in Arabic');
     }
 
@@ -708,7 +708,7 @@ final class PrintInvoiceTest extends TestCase
     /** What issuing keeps of the names, in that language, as DocumentNames would give it. */
     private function keptNames(Invoice $invoice, string $language): PrintedNames
     {
-        return PrintedNames::in($language, array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines()), $this->taxes->ofCompany($this->company->getId()));
+        return PrintedNames::in($language, \array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines()), $this->taxes->ofCompany($this->company->getId()));
     }
 
     private function stampOn(): void

@@ -163,7 +163,7 @@ final class ProductTest extends TestCase
 
         self::assertSame(
             [['unit', '036000291452', 1], ['pack', '10012345678902', 12], ['supplier', 'SOT-4471', 6]],
-            array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity()], $product->getBarcodes()),
+            \array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity()], $product->getBarcodes()),
         );
         self::assertSame($vendor, $product->getBarcodes()[2]->getSupplier());
         self::assertSame($this->company, $product->getBarcodes()[0]->getCompany());

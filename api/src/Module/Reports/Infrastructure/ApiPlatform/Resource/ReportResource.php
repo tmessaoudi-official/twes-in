@@ -124,7 +124,7 @@ final class ReportResource
         $resource->comparisonFrom = $result->comparison?->from->format('Y-m-d');
         $resource->comparisonTo = $result->comparison?->to->format('Y-m-d');
         $resource->columns = self::columnsOf($result->columns);
-        $resource->rows = array_map(static fn (array $line): array => [
+        $resource->rows = \array_map(static fn (array $line): array => [
             'key' => $line['row']->key,
             'cells' => new \ArrayObject($line['row']->cells),
             'previous' => null === $line['previous'] ? null : new \ArrayObject($line['previous']),
@@ -143,7 +143,7 @@ final class ReportResource
      */
     public static function columnsOf(array $columns): array
     {
-        return array_map(static fn (ReportColumn $column): array => ['key' => $column->key, 'kind' => $column->kind->value, 'params' => new \ArrayObject($column->params)], $columns);
+        return \array_map(static fn (ReportColumn $column): array => ['key' => $column->key, 'kind' => $column->kind->value, 'params' => new \ArrayObject($column->params)], $columns);
     }
 
     /** @return ?array{list: ?string, filters: \ArrayObject<string, string|list<string>>, compared: bool} */

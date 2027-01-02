@@ -116,8 +116,8 @@ final class DecimalExtensionTest extends TestCase
 
     public function testWhatIsNotADecimalIsRefusedAndTheFiltersAreNamed(): void
     {
-        self::assertSame(['date_pattern'], array_map(static fn (TwigFunction $function): string => $function->getName(), new DecimalExtension(ShippedPdfTexts::translator(), ShippedLanguages::catalogue())->getFunctions()));
-        self::assertSame(['decimal', 'deduction'], array_map(static fn (TwigFilter $filter): string => $filter->getName(), new DecimalExtension(ShippedPdfTexts::translator(), ShippedLanguages::catalogue())->getFilters()));
+        self::assertSame(['date_pattern'], \array_map(static fn (TwigFunction $function): string => $function->getName(), new DecimalExtension(ShippedPdfTexts::translator(), ShippedLanguages::catalogue())->getFunctions()));
+        self::assertSame(['decimal', 'deduction'], \array_map(static fn (TwigFilter $filter): string => $filter->getName(), new DecimalExtension(ShippedPdfTexts::translator(), ShippedLanguages::catalogue())->getFilters()));
 
         $this->expectException(\InvalidArgumentException::class);
         new DecimalExtension(ShippedPdfTexts::translator(), ShippedLanguages::catalogue())->format('1e3', 2, 'fr');

@@ -261,7 +261,7 @@ final class PlatformSettingsTest extends ApiTestCase
         ]]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        $said = array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals());
+        $said = \array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals());
         self::assertSame([['support.email', 'invalid_email'], ['licensing.grace_days', 'whole_number_between']], $said);
         self::assertSame('', $this->platformRows()['support.phone']['value'], 'nothing of a refused save is kept');
     }
@@ -364,7 +364,7 @@ final class PlatformSettingsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
 
         // An owner may set every company default, and still not the platform's, by either verb.
-        $companyLevels = ['not_one_of', ['choices' => implode(', ', array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))))]];
+        $companyLevels = ['not_one_of', ['choices' => implode(', ', \array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))))]];
         $this->sendJson('PUT', '/api/companies/'.$company->getId()->toRfc4122().'/settings/signup.enabled', ['level' => 'platform', 'value' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame($companyLevels, $this->refusalOf('level'));

@@ -104,7 +104,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
                     $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::WITHDRAWN, null));
                     // Queued with the withdrawal, never sent after it: a mail server out of reach then would lose
                     // the mail and stop the run before the accounts after this one.
-                    $this->mails->queueKept($userId, array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
+                    $this->mails->queueKept($userId, \array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
                 }
 
                 return false;

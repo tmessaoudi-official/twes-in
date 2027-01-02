@@ -43,7 +43,7 @@ final readonly class DbalActivityJournal implements ActivityJournal
             ->setFirstResult($page->offset())->setMaxResults($page->size)
             ->executeQuery()->fetchAllAssociative();
 
-        return new Page(array_map(self::entry(...), $rows), is_numeric($count) ? (int) $count : throw new \UnexpectedValueException('The journal could not count its entries.'), $page);
+        return new Page(\array_map(self::entry(...), $rows), is_numeric($count) ? (int) $count : throw new \UnexpectedValueException('The journal could not count its entries.'), $page);
     }
 
     private function narrowed(Uuid $companyId, ActivitySearch $search, SaidInJournal $said, \DateTimeImmutable $since): QueryBuilder
@@ -74,7 +74,7 @@ final readonly class DbalActivityJournal implements ActivityJournal
             $query->andWhere('('.implode(' OR ', $found).')');
         }
         if ([] !== $search->actorIds) {
-            $query->andWhere('a.actor_user_id IN (:actors)')->setParameter('actors', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->actorIds), ArrayParameterType::STRING);
+            $query->andWhere('a.actor_user_id IN (:actors)')->setParameter('actors', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->actorIds), ArrayParameterType::STRING);
         }
         if ([] !== $search->entityTypes) {
             $query->andWhere('a.entity_type IN (:types)')->setParameter('types', $search->entityTypes, ArrayParameterType::STRING);

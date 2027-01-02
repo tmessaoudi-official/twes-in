@@ -48,7 +48,7 @@ final class HoldTwoSerialsWhileTheyLeave implements RaceStep
             if (!isset($arguments['lines'])) {
                 return $container->get(StockResetErasure::class)->erase($company, Uuid::v7(), Uuid::fromString($text('actor'))).' reset';
             }
-            $container->get(TakeBackStockMovement::class)->takeBackReceived($company, array_map(Uuid::fromString(...), explode(' ', $text('lines'))), null, false);
+            $container->get(TakeBackStockMovement::class)->takeBackReceived($company, \array_map(Uuid::fromString(...), explode(' ', $text('lines'))), null, false);
 
             return 'taken back';
         });

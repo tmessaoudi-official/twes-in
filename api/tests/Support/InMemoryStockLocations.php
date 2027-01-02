@@ -28,7 +28,7 @@ final class InMemoryStockLocations implements StockLocationRepository
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (StockLocation $l): bool => \in_array($l->getId()->toRfc4122(), $wanted, true)));
     }

@@ -43,7 +43,7 @@ final readonly class TellOperatorsOfUnsentMail
                 return;
             }
             $about = ['person_id' => $accountId->toRfc4122(), 'mail' => $mail->value];
-            $unread = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->told->toldOf(self::MAIL_NOT_SENT, null, $about, unread: true));
+            $unread = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->told->toldOf(self::MAIL_NOT_SENT, null, $about, unread: true));
             foreach ($this->users->platformOperators() as $operator) {
                 if (!\in_array($operator->getId()->toRfc4122(), $unread, true)) {
                     $this->notifications->publish(self::notice($operator, $person, $about));

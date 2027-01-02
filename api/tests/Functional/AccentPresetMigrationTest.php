@@ -69,7 +69,7 @@ final class AccentPresetMigrationTest extends ApiTestCase
             ORDER BY 1, 2
             SQL, [$company->getId()->toRfc4122(), $other->getId()->toRfc4122(), $person->getId()->toRfc4122()]);
 
-        return array_map(static function (array $row): string {
+        return \array_map(static function (array $row): string {
             $owner = $row['owner'];
             $key = $row['key'];
             $colour = $row['colour'];

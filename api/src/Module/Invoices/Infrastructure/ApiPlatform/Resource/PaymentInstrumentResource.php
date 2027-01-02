@@ -148,7 +148,7 @@ final class PaymentInstrumentResource
     /** @return list<string> */
     public static function kinds(): array
     {
-        return array_map(static fn (InstrumentKind $kind): string => $kind->value, InstrumentKind::cases());
+        return \array_map(static fn (InstrumentKind $kind): string => $kind->value, InstrumentKind::cases());
     }
 
     public static function of(PaymentInstrument $instrument): self

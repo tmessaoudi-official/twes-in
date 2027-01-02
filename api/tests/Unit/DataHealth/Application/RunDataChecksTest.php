@@ -52,10 +52,10 @@ final class RunDataChecksTest extends TestCase
 
         $runs = $checks->handle();
 
-        self::assertSame(['a.first', 'b.second'], array_map(static fn (CheckRun $run): string => $run->check, $runs));
-        self::assertSame(['half read', 'the check could not run to its end: RuntimeException, out of range'], array_map(static fn (DataFinding $finding): string => $finding->detail, $runs[0]->findings));
-        self::assertSame(['a gap'], array_map(static fn (DataFinding $finding): string => $finding->detail, $runs[1]->findings));
-        self::assertSame(['a.first', 'b.second'], array_map(static fn (Notification $told): mixed => $told->payload['check'] ?? null, $notifications->published));
+        self::assertSame(['a.first', 'b.second'], \array_map(static fn (CheckRun $run): string => $run->check, $runs));
+        self::assertSame(['half read', 'the check could not run to its end: RuntimeException, out of range'], \array_map(static fn (DataFinding $finding): string => $finding->detail, $runs[0]->findings));
+        self::assertSame(['a gap'], \array_map(static fn (DataFinding $finding): string => $finding->detail, $runs[1]->findings));
+        self::assertSame(['a.first', 'b.second'], \array_map(static fn (Notification $told): mixed => $told->payload['check'] ?? null, $notifications->published));
     }
 
     /** @param \Closure(): iterable<DataFinding> $findings */

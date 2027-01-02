@@ -165,7 +165,7 @@ class CustomFieldDefinition implements CompanyOwned
      */
     private static function choices(CustomFieldType $type, array $choices): array
     {
-        $choices = array_map(TypedText::trimmed(...), $choices);
+        $choices = \array_map(TypedText::trimmed(...), $choices);
         if (CustomFieldType::Choice !== $type) {
             if ([] !== $choices) {
                 throw new InvalidCustomFieldDefinition('choices', 'Only a choice field has choices.', 'choices_need_choice_field');

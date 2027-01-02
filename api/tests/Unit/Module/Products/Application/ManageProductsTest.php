@@ -421,7 +421,7 @@ final class ManageProductsTest extends TestCase
     {
         $actor = Uuid::v7();
         $product = $this->manage->create($this->company, $this->input(cost: '10'), $actor);
-        self::assertSame([[null, '10.0000', CostChangeSource::Created]], array_map(static fn ($kept): array => [$kept->getOldCost(), $kept->getNewCost(), $kept->getSource()], $this->costHistory->changes));
+        self::assertSame([[null, '10.0000', CostChangeSource::Created]], \array_map(static fn ($kept): array => [$kept->getOldCost(), $kept->getNewCost(), $kept->getSource()], $this->costHistory->changes));
 
         $this->manage->revise($this->company, $product->getId(), $this->input(name: 'Portable', cost: '10.00'), $actor);
         self::assertCount(1, $this->costHistory->changes, 'a revision of the name, and of a cost to the same figure, keeps no cost row');
@@ -576,7 +576,7 @@ final class ManageProductsTest extends TestCase
             new ProductDetails($name, null, $kind, $price, $cost),
             $unitId ?? $this->unit($unit, $company)->getId(),
             $categoryId,
-            $taxIds ?? array_map(fn (string $code): Uuid => $this->tax($code, $company)->getId(), $taxes ?? ['TVA19']),
+            $taxIds ?? \array_map(fn (string $code): Uuid => $this->tax($code, $company)->getId(), $taxes ?? ['TVA19']),
             $active,
             $customFields,
             $barcodes,

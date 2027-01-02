@@ -140,7 +140,7 @@ final class ProductVendorsTest extends ApiTestCase
 
         $this->getJson($this->companyPath().'/product-options/vendors?q=sotum');
         self::assertResponseIsSuccessful();
-        self::assertSame([[$this->id($this->coded), 'FRN-0002', 'Sotumag']], array_map(static fn (array $row): array => [$row['id'], $row['number'], $row['name']], $this->jsonList()), 'only this company\'s vendors');
+        self::assertSame([[$this->id($this->coded), 'FRN-0002', 'Sotumag']], \array_map(static fn (array $row): array => [$row['id'], $row['number'], $row['name']], $this->jsonList()), 'only this company\'s vendors');
 
         $this->getJson($this->companyPath().'/product-options/vendors?ids[]='.$this->id($this->other));
         self::assertSame(['Comptoir Sfax'], array_column($this->jsonList(), 'name'), 'a vendor the product names is read back by id');
@@ -193,7 +193,7 @@ final class ProductVendorsTest extends ApiTestCase
         $product = $this->em()->find(Product::class, $this->productId);
         self::assertInstanceOf(Product::class, $product);
 
-        return array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $product->getVendors());
+        return \array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $product->getVendors());
     }
 
     private function id(Vendor $vendor): string

@@ -288,7 +288,7 @@ final readonly class SettingAccess
     /** A level a company's setting is not written at: the platform's, or none there is, refused with the levels it may name. */
     private static function notACompanyLevel(): ValidationException
     {
-        $levels = implode(', ', array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))));
+        $levels = implode(', ', \array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))));
 
         return DomainRule::refused('level', \sprintf('One of %s; the platform level is set by the platform\'s operators.', $levels), 'not_one_of', ['choices' => $levels]);
     }

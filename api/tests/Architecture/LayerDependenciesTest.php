@@ -45,13 +45,13 @@ final class LayerDependenciesTest extends TestCase
         self::assertNotEmpty($contexts, 'src/ holds at least one bounded context (a directory with a Domain/ or Application/ layer)');
 
         foreach ($contexts as $context) {
-            $layers = array_map('basename', glob(self::SRC."/$context/*", \GLOB_ONLYDIR) ?: []);
+            $layers = \array_map('basename', glob(self::SRC."/$context/*", \GLOB_ONLYDIR) ?: []);
             sort($layers);
             self::assertSame([], array_diff($layers, ['Application', 'Domain', 'Infrastructure']), "$context/ has only Domain, Application and Infrastructure");
             $stray = array_filter(glob(self::SRC."/$context/*.php") ?: []);
             self::assertSame([], $stray, "$context/ keeps no file outside a layer");
         }
-        $atRoot = array_map('basename', glob(self::SRC.'/*.php') ?: []);
+        $atRoot = \array_map('basename', glob(self::SRC.'/*.php') ?: []);
         self::assertSame(['Kernel.php'], $atRoot, 'the only class at the root of src/ is the kernel');
     }
 

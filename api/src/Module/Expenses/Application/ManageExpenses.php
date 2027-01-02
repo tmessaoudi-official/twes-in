@@ -413,7 +413,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
      */
     public function attachmentCounts(Company $company, array $expenses): array
     {
-        return $this->attachments->countsOf($company, self::ENTITY_TYPE, array_map(static fn (Expense $expense): Uuid => $expense->getId(), $expenses));
+        return $this->attachments->countsOf($company, self::ENTITY_TYPE, \array_map(static fn (Expense $expense): Uuid => $expense->getId(), $expenses));
     }
 
     /**
@@ -518,13 +518,13 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         $scale = $this->scales->of($company->getCurrency());
         foreach ($input->lines as $at => $line) {
             try {
-                $lines[] = new ExpenseAmountLine($line['amountNet'], array_map(fn (Uuid $id): TaxComponent => $this->tax($company, $id, 'taxComponentIds'), $line['taxComponentIds']), $scale);
+                $lines[] = new ExpenseAmountLine($line['amountNet'], \array_map(fn (Uuid $id): TaxComponent => $this->tax($company, $id, 'taxComponentIds'), $line['taxComponentIds']), $scale);
             } catch (InvalidExpense $refused) {
                 throw $refused->within("lines[$at]");
             }
         }
 
-        return new ExpenseAmounts($lines, array_map(fn (Uuid $id): TaxComponent => $this->tax($company, $id, 'documentTaxComponentIds'), $input->documentTaxComponentIds), $input->printedTaxes);
+        return new ExpenseAmounts($lines, \array_map(fn (Uuid $id): TaxComponent => $this->tax($company, $id, 'documentTaxComponentIds'), $input->documentTaxComponentIds), $input->printedTaxes);
     }
 
     /** @throws InvalidExpense */

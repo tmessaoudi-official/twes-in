@@ -109,7 +109,7 @@ final class AccountNameTest extends ApiTestCase
         $expected = ['company:'.$acme->getId()->toRfc4122(), 'company:'.$globex->getId()->toRfc4122(), 'platform'];
         sort($expected);
         self::assertSame($expected, $channels);
-        self::assertContains(SessionChanges::RENAMED, array_map(static fn (array $pushed): mixed => $pushed['data']['action'] ?? null, $publisher->pushed), 'the person\'s other tabs read the session again');
+        self::assertContains(SessionChanges::RENAMED, \array_map(static fn (array $pushed): mixed => $pushed['data']['action'] ?? null, $publisher->pushed), 'the person\'s other tabs read the session again');
     }
 
     public function testNobodySignedOutChangesAName(): void

@@ -32,7 +32,7 @@ final readonly class PurchaseOrderVendorPickProvider implements ProviderInterfac
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), PurchaseOrderPermission::READ);
         $ids = $this->asked->of($operation);
 
-        return array_map(PurchaseOrderVendorPickResource::of(...), [] === $ids
+        return \array_map(PurchaseOrderVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')
             : $this->vendors->ofIds($company, $ids));
     }

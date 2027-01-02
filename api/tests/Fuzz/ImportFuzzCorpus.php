@@ -110,7 +110,7 @@ final class ImportFuzzCorpus
             new FuzzFile('xlsx huge cell', 'f.xlsx', self::workbook(self::sheet([$header, $huge])), rowLevel: true),
             new FuzzFile('csv thousands of columns in a row', 'f.csv', self::csv([$header, $wide]), rowLevel: true),
             new FuzzFile('xlsx thousands of columns in a row', 'f.xlsx', self::workbook(self::sheet([$header, $wide])), rowLevel: true),
-            new FuzzFile('csv thousands of header columns', 'f.csv', self::csv([array_merge($header, array_map(static fn (int $i): string => 'c'.$i, range(1, self::MANY_COLUMNS)))]), rowLevel: true),
+            new FuzzFile('csv thousands of header columns', 'f.csv', self::csv([array_merge($header, \array_map(static fn (int $i): string => 'c'.$i, range(1, self::MANY_COLUMNS)))]), rowLevel: true),
             new FuzzFile('csv windows-1252', 'f.csv', (string) mb_convert_encoding($utf8, 'Windows-1252', 'UTF-8'), rowLevel: true),
             new FuzzFile('csv windows-1256', 'f.csv', (string) iconv('UTF-8', 'CP1256//IGNORE', $utf8), rowLevel: true),
             new FuzzFile('csv utf-16le with mark', 'f.csv', "\xFF\xFE".mb_convert_encoding($utf8, 'UTF-16LE', 'UTF-8'), rowLevel: true),
@@ -161,7 +161,7 @@ final class ImportFuzzCorpus
             new FuzzFile('xlsx formula in a shared string', 'f.xlsx', self::workbook(self::sheetXml('<row r="1"><c r="A1" t="s"><v>0</v></c></row>'), extra: ['xl/sharedStrings.xml' => '<sst xmlns="'.self::MAIN.'"><si><t>=cmd|\' /C calc\'!A0</t></si></sst>'])),
             new FuzzFile('xlsx odd cell types', 'f.xlsx', self::workbook(self::sheetXml('<row r="1"><c r="A1" t="b"><v>2</v></c><c r="B1" t="e"><v>#REF!</v></c><c r="C1" t="d"><v>not a day</v></c><c r="D1" t="n"><v>1e999</v></c><c r="E1" t="n"><v>abc</v></c><c r="F1" t="zz"><v>1</v></c><c r="G1" s="2"><v>abc</v></c><c r="H1" s="2"><v>-1e308</v></c></row>'))),
             new FuzzFile('xlsx percentages in odd places', 'f.xlsx', self::workbook(self::sheetXml('<row r="1"><c r="A1" s="1"><v>abc</v></c><c r="B1" s="1" t="inlineStr"><is><t>5</t></is></c><c r="C1" s="1"><v>1e300</v></c><c s="1"><v>0.5</v></c><c r="ZZZZZZZZZZZZZZZZZZZZZZZZ1" s="1"><v>0.1</v></c><c r="1A" s="1"><v>0.1</v></c><c r="" s="99999999999999999999"><v>1</v></c></row><row r="abc"><c r="A2" s="-1"><v>1</v></c></row><row r="99999999999999999999"><c s="1"><v>1</v></c></row>'))),
-            new FuzzFile('xlsx thousands of columns', 'f.xlsx', self::workbook(self::sheet([array_map(static fn (int $i): string => 'c'.$i, range(1, self::MANY_COLUMNS))]))),
+            new FuzzFile('xlsx thousands of columns', 'f.xlsx', self::workbook(self::sheet([\array_map(static fn (int $i): string => 'c'.$i, range(1, self::MANY_COLUMNS))]))),
             new FuzzFile('xlsx relationship to a part that is not there', 'f.xlsx', self::workbook(self::sheet([['a']]), relationships: self::relationships('worksheets/nothing.xml'))),
             new FuzzFile('xlsx relationship climbing out', 'f.xlsx', self::workbook(self::sheet([['a']]), relationships: self::relationships('../../../../../etc/passwd'))),
             new FuzzFile('xlsx relationship from the root', 'f.xlsx', self::workbook(self::sheet([['a']]), relationships: self::relationships('/xl/worksheets/sheet1.xml'))),
@@ -291,7 +291,7 @@ final class ImportFuzzCorpus
      */
     private static function xmlSafe(array $rows): array
     {
-        return array_map(static fn (array $row): array => array_map(static fn (string $cell): string => (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $cell), $row), $rows);
+        return \array_map(static fn (array $row): array => \array_map(static fn (string $cell): string => (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $cell), $row), $rows);
     }
 
     /** @param list<list<string>> $rows */

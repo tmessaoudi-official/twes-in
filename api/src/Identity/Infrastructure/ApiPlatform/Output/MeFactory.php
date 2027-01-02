@@ -90,7 +90,7 @@ final readonly class MeFactory
         // A company closed down pays for nothing: kept for its records, its subscription is no longer judged.
         $standing = null === $context || Company::STATUS_CLOSED === $context->status ? null : $this->standings->of(Uuid::fromString($context->companyId));
 
-        $planned = array_values(array_map(
+        $planned = array_values(\array_map(
             static fn (ModuleManifest $manifest) => new MePlannedModule($manifest->key, (string) $manifest->planned),
             array_filter($this->catalog->all(), static fn (ModuleManifest $manifest) => null !== $manifest->planned),
         ));

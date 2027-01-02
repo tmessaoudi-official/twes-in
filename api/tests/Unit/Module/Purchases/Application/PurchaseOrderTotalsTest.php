@@ -67,7 +67,7 @@ final class PurchaseOrderTotalsTest extends TestCase
         $piece = $this->units->ofCodeInCompany('C62', $this->company->getId());
         self::assertInstanceOf(Unit::class, $piece);
 
-        return PurchaseOrder::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], Uuid::v7(), 'Quincaillerie du Sud', new PurchaseOrderHeader(), array_map(
+        return PurchaseOrder::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], Uuid::v7(), 'Quincaillerie du Sud', new PurchaseOrderHeader(), \array_map(
             static fn (array $line): PurchaseOrderLineDetails => new PurchaseOrderLineDetails(Uuid::v7(), 'VIS-6', 'Vis 6 mm', $line[0], $piece, $line[1]),
             $lines,
         ), $this->now);

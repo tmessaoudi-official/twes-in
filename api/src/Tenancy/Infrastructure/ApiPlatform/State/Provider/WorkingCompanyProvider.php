@@ -31,9 +31,9 @@ final readonly class WorkingCompanyProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $companies = $this->listCompanies->for($this->guard->account()->getId());
-        $standings = $this->standings->ofCompanies(array_map(static fn (CompanySummary $summary): Uuid => Uuid::fromString($summary->companyId), $companies));
+        $standings = $this->standings->ofCompanies(\array_map(static fn (CompanySummary $summary): Uuid => Uuid::fromString($summary->companyId), $companies));
 
-        return array_map(
+        return \array_map(
             // A closed company pays for nothing any more, so what its subscription would refuse is not said of it.
             static fn (CompanySummary $summary) => WorkingCompanyResource::of($summary, Company::STATUS_CLOSED === $summary->status || !isset($standings[$summary->companyId]) ? Access::Full : $standings[$summary->companyId]->access),
             $companies,

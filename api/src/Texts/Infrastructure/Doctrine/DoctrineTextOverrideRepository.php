@@ -91,7 +91,7 @@ final readonly class DoctrineTextOverrideRepository implements TextOverrideRepos
     {
         $address = $override->address();
         if (TextSyntax::Screen !== $address->syntax()) {
-            return array_values(array_filter(array_map(fn (TextAddress $left): ?TextOverride => $this->lockedFind($override->getCompany(), $left), MovedTexts::left($address))));
+            return array_values(array_filter(\array_map(fn (TextAddress $left): ?TextOverride => $this->lockedFind($override->getCompany(), $left), MovedTexts::left($address))));
         }
         $query = $this->entityManager->createQueryBuilder()
             ->select('t')

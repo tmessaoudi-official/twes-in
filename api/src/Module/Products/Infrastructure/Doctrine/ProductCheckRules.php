@@ -46,7 +46,7 @@ final class ProductCheckRules
      */
     public static function anyOf(ProductCheckScope $scope, array $reasons = []): string
     {
-        $conditions = array_map(self::of(...), [] === $reasons ? $scope->reasons() : $reasons);
+        $conditions = \array_map(self::of(...), [] === $reasons ? $scope->reasons() : $reasons);
 
         return '('.implode(' OR ', [] === $reasons ? ['p.toCheck = true', ...$conditions] : $conditions).')';
     }

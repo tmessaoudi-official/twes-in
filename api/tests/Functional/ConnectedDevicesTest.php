@@ -55,10 +55,10 @@ final class ConnectedDevicesTest extends ApiTestCase
         $devices = $this->jsonList();
 
         self::assertCount(2, $devices);
-        self::assertSame(['Safari on iPhone'], array_values(array_map(fn (array $d): string => $this->stringAt($d, 'device'), array_filter($devices, fn (array $d): bool => $this->boolAt($d, 'current')))));
+        self::assertSame(['Safari on iPhone'], array_values(\array_map(fn (array $d): string => $this->stringAt($d, 'device'), array_filter($devices, fn (array $d): bool => $this->boolAt($d, 'current')))));
         $this->actAs($first);
         $this->getJson(self::PATH);
-        self::assertSame(['Firefox on Linux'], array_values(array_map(fn (array $d): string => $this->stringAt($d, 'device'), array_filter($this->jsonList(), fn (array $d): bool => $this->boolAt($d, 'current')))));
+        self::assertSame(['Firefox on Linux'], array_values(\array_map(fn (array $d): string => $this->stringAt($d, 'device'), array_filter($this->jsonList(), fn (array $d): bool => $this->boolAt($d, 'current')))));
         self::assertNotSame($first, $second);
     }
 
@@ -91,7 +91,7 @@ final class ConnectedDevicesTest extends ApiTestCase
 
         $this->actAs($safari);
         $this->getJson(self::PATH);
-        self::assertSame(['Safari on iPhone'], array_map(fn (array $d): string => $this->stringAt($d, 'device'), $this->jsonList()));
+        self::assertSame(['Safari on iPhone'], \array_map(fn (array $d): string => $this->stringAt($d, 'device'), $this->jsonList()));
 
         $this->sendJson('PUT', '/api/auth/password', ['currentPassword' => self::PASSWORD, 'newPassword' => 'another-long-password']);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
@@ -100,7 +100,7 @@ final class ConnectedDevicesTest extends ApiTestCase
         $this->login('someone@twes.local', 'another-long-password');
         self::assertResponseIsSuccessful();
         $this->getJson(self::PATH);
-        self::assertSame(['Chrome on Android'], array_map(fn (array $d): string => $this->stringAt($d, 'device'), $this->jsonList()));
+        self::assertSame(['Chrome on Android'], \array_map(fn (array $d): string => $this->stringAt($d, 'device'), $this->jsonList()));
     }
 
     public function testEndingTheOthersLeavesTheCurrentOne(): void

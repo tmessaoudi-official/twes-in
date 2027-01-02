@@ -36,7 +36,7 @@ final class QuoteSearchReader
 
         return new QuoteSearch(
             $text,
-            array_map(QuoteStatus::from(...), array_values(array_diff($statuses, [self::EXPIRED, self::INVOICED]))),
+            \array_map(QuoteStatus::from(...), array_values(array_diff($statuses, [self::EXPIRED, self::INVOICED]))),
             $filters->uuids('customerId'),
             $order,
             $issueDate->isOpen() ? null : $issueDate,

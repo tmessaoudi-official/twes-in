@@ -79,6 +79,6 @@ final readonly class DoctrineRecurringExpenseRepository implements RecurringExpe
             ['company' => $companyId->toRfc4122(), 'day' => $day->format('Y-m-d')],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('A recurring expense id is a string.')), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('A recurring expense id is a string.')), $ids);
     }
 }

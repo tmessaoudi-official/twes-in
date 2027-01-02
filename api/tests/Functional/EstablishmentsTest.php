@@ -77,7 +77,7 @@ final class EstablishmentsTest extends ApiTestCase
         self::assertFalse($body['isDefault']);
 
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/numbering-series');
-        $codes = array_map(fn (array $row): string => $this->stringAt($row, 'establishmentCode'), $this->jsonList());
+        $codes = \array_map(fn (array $row): string => $this->stringAt($row, 'establishmentCode'), $this->jsonList());
         self::assertSame(['000', '000', '000', '000', '000', '001', '001', '001', '001', '001'], $codes);
         $count = $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'establishment.created'");
         self::assertEquals(1, $count);
@@ -187,7 +187,7 @@ final class EstablishmentsTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $this->getJson($this->path());
-        $defaults = array_map(fn (array $row): string => $this->stringAt($row, 'code'), array_filter($this->jsonList(), static fn (array $row): bool => true === $row['isDefault']));
+        $defaults = \array_map(fn (array $row): string => $this->stringAt($row, 'code'), array_filter($this->jsonList(), static fn (array $row): bool => true === $row['isDefault']));
         self::assertSame(['001'], array_values($defaults));
     }
 

@@ -335,7 +335,7 @@ final class SettingsTest extends ApiTestCase
         $this->getJson($this->path());
 
         self::assertResponseIsSuccessful();
-        $chains = array_map(fn (array $row): string => $this->stringAt($row, 'chain'), $this->jsonList());
+        $chains = \array_map(fn (array $row): string => $this->stringAt($row, 'chain'), $this->jsonList());
         self::assertSame(['parties', 'articles', 'presentation', 'venue'], array_values(array_unique($chains)));
     }
 
@@ -491,7 +491,7 @@ final class SettingsTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->path().'/presentation.density', ['level' => 'galaxy', 'value' => 'compact']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame(['not_one_of', ['choices' => implode(', ', array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))))]], $this->refusalOf('level'), 'a level there is not is refused with the levels a company names');
+        self::assertSame(['not_one_of', ['choices' => implode(', ', \array_map(static fn (SettingLevel $each): string => $each->value, array_values(array_filter(SettingLevel::cases(), static fn (SettingLevel $each): bool => SettingLevel::Platform !== $each))))]], $this->refusalOf('level'), 'a level there is not is refused with the levels a company names');
     }
 
     public function testAnUnknownChainIsABadRequest(): void

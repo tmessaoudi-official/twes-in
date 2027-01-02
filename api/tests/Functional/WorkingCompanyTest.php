@@ -29,7 +29,7 @@ final class WorkingCompanyTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $rows = $this->jsonList();
         self::assertCount(2, $rows);
-        self::assertSame(['Acme', 'Globex'], array_map(static fn ($r) => $r['name'], $rows));
+        self::assertSame(['Acme', 'Globex'], \array_map(static fn ($r) => $r['name'], $rows));
         self::assertSame(Role::OWNER, $rows[0]['role']);
     }
 
@@ -228,7 +228,7 @@ final class WorkingCompanyTest extends ApiTestCase
         $this->sendJson('PUT', '/api/me/company-at-sign-in', ['companyId' => $first->getId()->toRfc4122()]);
         self::assertResponseIsSuccessful();
         $this->getJson('/api/me/companies');
-        self::assertSame([['Acme', true], ['Globex', false]], array_map(static fn (array $row): array => [$row['name'] ?? null, $row['pinned'] ?? null], $this->jsonList()));
+        self::assertSame([['Acme', true], ['Globex', false]], \array_map(static fn (array $row): array => [$row['name'] ?? null, $row['pinned'] ?? null], $this->jsonList()));
 
         $this->postJson('/api/me/company', ['companyId' => $second->getId()->toRfc4122()]);
         $this->signInAgain();
@@ -237,7 +237,7 @@ final class WorkingCompanyTest extends ApiTestCase
         $this->sendJson('PUT', '/api/me/company-at-sign-in', ['companyId' => $second->getId()->toRfc4122()]);
         self::assertResponseIsSuccessful('moving the pin to another company');
         $this->getJson('/api/me/companies');
-        self::assertSame([false, true], array_map(static fn (array $row): mixed => $row['pinned'] ?? null, $this->jsonList()));
+        self::assertSame([false, true], \array_map(static fn (array $row): mixed => $row['pinned'] ?? null, $this->jsonList()));
 
         $this->sendJson('PUT', '/api/me/company-at-sign-in', ['companyId' => null]);
         self::assertResponseIsSuccessful();
@@ -256,7 +256,7 @@ final class WorkingCompanyTest extends ApiTestCase
         // As the switcher answers: a company the person has nothing to do with looks like one that is not there.
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->getJson('/api/me/companies');
-        self::assertSame([false, false], array_map(static fn (array $row): mixed => $row['pinned'] ?? null, $this->jsonList()));
+        self::assertSame([false, false], \array_map(static fn (array $row): mixed => $row['pinned'] ?? null, $this->jsonList()));
     }
 
     private function signInAgain(): void

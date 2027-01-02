@@ -86,7 +86,7 @@ final class QuoteTest extends TestCase
         self::assertSame([1, $product, '3.000', '1250.5000', '10.000'], [$first->getPosition(), $first->getProduct(), $first->getQuantity(), $first->getUnitPriceNet(), $first->getDiscountRate()]);
         self::assertSame(
             [['FODEC', '1.000', true], ['TVA19', '19.000', false]],
-            array_map(static fn (QuoteLineTax $tax): array => [$tax->getCode(), $tax->getRate(), $tax->entersVatBase()], $first->getTaxes()),
+            \array_map(static fn (QuoteLineTax $tax): array => [$tax->getCode(), $tax->getRate(), $tax->entersVatBase()], $first->getTaxes()),
         );
         self::assertSame([2, null, '1.500', null], [$second->getPosition(), $second->getProduct(), $second->getQuantity(), $second->getDiscountRate()]);
     }

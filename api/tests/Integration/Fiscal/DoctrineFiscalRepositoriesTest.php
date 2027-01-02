@@ -49,7 +49,7 @@ final class DoctrineFiscalRepositoriesTest extends KernelTestCase
         $this->clear();
 
         $mine = $repository->ofCompany($this->acme->getId());
-        self::assertSame(['TVA19', 'TIMBRE'], array_map(static fn (TaxComponent $c) => $c->getCode(), $mine));
+        self::assertSame(['TVA19', 'TIMBRE'], \array_map(static fn (TaxComponent $c) => $c->getCode(), $mine));
         self::assertSame('19.000', $mine[0]->getRate());
         self::assertSame('1.000', $mine[1]->getAmount());
         self::assertSame(TaxFamily::Stamp, $mine[1]->getFamily());
@@ -92,7 +92,7 @@ final class DoctrineFiscalRepositoriesTest extends KernelTestCase
         $repository->save(new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 10, new \DateTimeImmutable()));
         $this->clear();
 
-        self::assertSame(['standard', 'export'], array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $repository->ofPreset('TN')));
+        self::assertSame(['standard', 'export'], \array_map(static fn (CustomerTaxRegime $r) => $r->getCode(), $repository->ofPreset('TN')));
         self::assertSame([TaxFamily::Vat], $repository->ofPresetAndCode('TN', 'export')?->getExcludedFamilies());
         self::assertSame([], $repository->ofPreset('FR'));
     }

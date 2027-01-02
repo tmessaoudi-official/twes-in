@@ -53,7 +53,8 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
     /**
      * @param string|null $name the company's own, put right with the rest; null keeps the one it has
      *
-     * @throws InvalidCompanyProfile|RecordChanged
+     * @throws InvalidCompanyProfile
+     * @throws RecordChanged
      */
     public function handle(Company $company, CompanyProfile $profile, ?Uuid $actorUserId, ?int $version = null, ?string $name = null): Company
     {
@@ -90,7 +91,8 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
      * What `handle` refuses, read before the person is asked to prove who they are for the bank details (nobody proves
      * it only to be told no); `handle` decides it again, the version under the company's lock.
      *
-     * @throws InvalidCompanyProfile|RecordChanged
+     * @throws InvalidCompanyProfile
+     * @throws RecordChanged
      */
     public function assertMayRevise(Company $company, CompanyProfile $profile, ?int $version = null, ?string $name = null): void
     {
@@ -121,7 +123,7 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
         $preset = $this->presets->get($company->getFiscalPreset());
         $profile = $profile->withIdentifiers(IdentifierRules::normalised($preset, $profile->identifiers, IdentifierRules::COMPANY));
 
-        if (!\in_array($profile->vatRegime, array_map(static fn ($regime): string => $regime->code, $preset->companyVatRegimes), true)) {
+        if (!\in_array($profile->vatRegime, \array_map(static fn ($regime): string => $regime->code, $preset->companyVatRegimes), true)) {
             throw new InvalidCompanyProfile('vatRegime', \sprintf('The %s preset offers companies no VAT regime "%s".', $preset->country, $profile->vatRegime), 'unknown_tax_regime', ['code' => $profile->vatRegime]);
         }
 

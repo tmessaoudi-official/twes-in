@@ -39,7 +39,7 @@ final class JsonCurrencyWordsTest extends TestCase
         self::assertSame([], $silent);
 
         $presets = ShippedFiscalPresets::presets();
-        self::assertSame([], array_values(array_filter(array_map(static fn (string $country): string => $presets->get($country)->currency, $presets->keys()), static fn (string $currency): bool => null === $catalogue->of($currency))));
+        self::assertSame([], array_values(array_filter(\array_map(static fn (string $country): string => $presets->get($country)->currency, $presets->keys()), static fn (string $currency): bool => null === $catalogue->of($currency))));
     }
 
     /** A gap is a decision: the list only shortens, or grows with its reason and this line. */

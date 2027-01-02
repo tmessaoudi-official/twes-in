@@ -119,7 +119,7 @@ final class ManageDeliveryNotesTest extends TestCase
         self::assertTrue($note->getEstablishment()->isDefault(), 'a note without an establishment is the default one\'s');
         $line = $note->getLines()[0];
         self::assertSame(['Portable 14"', 'C62', '1250.0000'], [$line->getDescription(), $line->getUnit()->getCode(), $line->getUnitPriceNet()]);
-        self::assertSame(['FODEC'], array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
+        self::assertSame(['FODEC'], \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
         $entry = $this->audit->entries[0];
         self::assertSame(['delivery_note', 'delivery_note.created', $actor, [], $this->company->getId()], [$entry->entityType, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId]);
     }
@@ -132,7 +132,7 @@ final class ManageDeliveryNotesTest extends TestCase
 
         $note = $this->manage->create($this->company, $this->input($this->customer(), [$free, $exempt]), null);
 
-        self::assertSame([['TVA19'], []], array_map(static fn ($line): array => array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()), $note->getLines()), 'a line stating none at all keeps none');
+        self::assertSame([['TVA19'], []], \array_map(static fn ($line): array => \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()), $note->getLines()), 'a line stating none at all keeps none');
         $export = $this->manage->create($this->company, $this->input($this->customer('export', [TaxFamily::Vat], number: 'CLI-0002'), [$free]), null);
         self::assertSame([], $export->getLines()[0]->getTaxes(), 'the regime still filters the default');
     }
@@ -146,7 +146,7 @@ final class ManageDeliveryNotesTest extends TestCase
 
         $note = $this->manage->create($this->company, $this->input($customer, [new DeliveryNoteLineInput($this->product(taxes: ['TVA20'])->getId(), null, '1')]), null);
 
-        self::assertSame([], array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $note->getLines()[0]->getTaxes()), 'franchise leaves the product\'s VAT out (EXT-03)');
+        self::assertSame([], \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $note->getLines()[0]->getTaxes()), 'franchise leaves the product\'s VAT out (EXT-03)');
         $stated = new DeliveryNoteLineInput(null, 'Pièce', '1', $this->unit('C62')->getId(), '100', [$this->tax('TVA20')->getId()]);
         try {
             $this->manage->create($this->company, $this->input($customer, [$stated]), null);
@@ -166,7 +166,7 @@ final class ManageDeliveryNotesTest extends TestCase
 
         $line = $note->getLines()[0];
         self::assertSame(['Portable reconditionné', 'H87', '990.5000'], [$line->getDescription(), $line->getUnit()->getCode(), $line->getUnitPriceNet()]);
-        self::assertSame(['TVA7'], array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
+        self::assertSame(['TVA7'], \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
     }
 
     public function testTheTotalsAreTheCalculatorsOnTheLinesNetOfTaxAtTheCurrencyScale(): void
@@ -181,7 +181,7 @@ final class ManageDeliveryNotesTest extends TestCase
         self::assertSame(['200.000', '60.000'], [$totals->lines[0]->net, $totals->lines[1]->net]);
         self::assertSame('260.000', $totals->subtotalNet);
         // FODEC 1 % of 200 enters the VAT base of its line: VAT 19 % of (202 + 60).
-        self::assertSame([['FODEC', '2.000'], ['TVA19', '49.780']], array_map(static fn ($tax): array => [$tax->code, $tax->amount], $totals->taxes));
+        self::assertSame([['FODEC', '2.000'], ['TVA19', '49.780']], \array_map(static fn ($tax): array => [$tax->code, $tax->amount], $totals->taxes));
         self::assertSame(['51.780', '311.780'], [$totals->totalTax, $totals->total]);
     }
 
@@ -264,7 +264,7 @@ final class ManageDeliveryNotesTest extends TestCase
             self::assertSame(['note_draft_cancelled', []], [$refused->reason, $refused->params], 'a draft abandoned meanwhile is said as abandoned, never by its id');
         }
 
-        self::assertSame(['delivery_note.created'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['delivery_note.created'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testTheDraftNamesWhoWillReceiveKeepsThemAsCopiedAndNamesNobodyWhereTheCustomersNotesDoNot(): void
@@ -331,7 +331,7 @@ final class ManageDeliveryNotesTest extends TestCase
     /** @param list<string> $taxes */
     private function product(string $reference = 'ART-001', array $taxes = []): Product
     {
-        $product = Product::create($this->company, $reference, new ProductDetails('Portable 14"', null, ProductKind::Goods, '1250'), $this->unit('C62'), null, array_map(fn (string $code): Uuid => $this->tax($code)->getId(), $taxes), $this->clock->now());
+        $product = Product::create($this->company, $reference, new ProductDetails('Portable 14"', null, ProductKind::Goods, '1250'), $this->unit('C62'), null, \array_map(fn (string $code): Uuid => $this->tax($code)->getId(), $taxes), $this->clock->now());
         $this->products->save($product);
 
         return $product;

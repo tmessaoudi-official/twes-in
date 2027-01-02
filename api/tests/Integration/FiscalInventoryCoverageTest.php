@@ -71,7 +71,7 @@ final class FiscalInventoryCoverageTest extends KernelTestCase
 
     public function testEveryMemberCodeIsDeclaredOnce(): void
     {
-        $codes = array_map(static fn (FiscalRecords $records): string => $records->code, $this->catalogue()->records());
+        $codes = \array_map(static fn (FiscalRecords $records): string => $records->code, $this->catalogue()->records());
 
         self::assertSame(array_values(array_unique($codes)), $codes);
         self::assertContains('invoices.issued', $codes);

@@ -66,10 +66,10 @@ final class DeliveryNoteExportTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('delivery-notes.csv', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         self::assertSame(['number', 'status', 'customer_number', 'customer', 'issue_date', 'delivery_date', 'currency', 'total_net', 'total_tax', 'total', 'customer_reference'], $header);
         self::assertCount(3, $lines, 'the header and the two notes');
-        $rows = array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1));
+        $rows = \array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1));
         $byReference = array_column($rows, null, 'customer_reference');
         self::assertSame('', $byReference['PO-DRAFT']['number'], 'a draft has no number yet');
         self::assertSame('draft', $byReference['PO-DRAFT']['status']);

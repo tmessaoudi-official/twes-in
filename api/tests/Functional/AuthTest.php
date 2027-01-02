@@ -63,7 +63,7 @@ final class AuthTest extends ApiTestCase
 
         $rows = $this->em()->getRepository(AuditLog::class)->findBy(['entityId' => $user->getId()]);
         // Both rows may share one second (audit_log.at is to the second), so the set, and the login found by its action.
-        self::assertEqualsCanonicalizing([LoginAudit::LOGIN_FAILED, LoginAudit::LOGIN], array_map(static fn (AuditLog $r) => $r->getAction(), $rows));
+        self::assertEqualsCanonicalizing([LoginAudit::LOGIN_FAILED, LoginAudit::LOGIN], \array_map(static fn (AuditLog $r) => $r->getAction(), $rows));
         $login = array_values(array_filter($rows, static fn (AuditLog $r): bool => LoginAudit::LOGIN === $r->getAction()))[0];
         self::assertSame($user->getId()->toRfc4122(), $login->getActorUserId()?->toRfc4122());
         self::assertNotNull($login->getCompanyId(), 'the one membership becomes the session company, recorded on the row');
@@ -238,7 +238,7 @@ final class AuthTest extends ApiTestCase
         self::assertSame($unknown, $wrong);
         self::assertSame(5, $this->reload($user)->getFailedLoginCount(), 'a guess made during the lock is not counted');
         // Refused by the lock before the password step: a wrong password compared would be recorded as one.
-        $reasons = array_map(
+        $reasons = \array_map(
             static fn (AuditLog $row): mixed => $row->getChanges()['reason'] ?? null,
             $this->em()->getRepository(AuditLog::class)->findBy(['action' => LoginAudit::LOGIN_FAILED, 'entityId' => $user->getId()]),
         );
@@ -532,7 +532,7 @@ final class AuthTest extends ApiTestCase
         $this->client->request('GET', '/api/auth/me');
         self::assertResponseStatusCodeSame(401);
 
-        $names = array_map(static fn ($c) => $c->getName(), $this->client->getResponse()->headers->getCookies());
+        $names = \array_map(static fn ($c) => $c->getName(), $this->client->getResponse()->headers->getCookies());
         self::assertSame([], $names, 'a 401 must not leave a session row behind for every anonymous hit, and the CSRF proof is a header, not a cookie');
     }
 

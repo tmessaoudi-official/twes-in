@@ -43,7 +43,7 @@ final readonly class RemovedFilesController
             fn (DeclaresRemovedFiles $owner): bool => $this->guard->may($company, $owner->permission()) && (null === $owner->module() || $this->modules->isEnabled($company->getId(), $owner->module())),
         ));
 
-        return new JsonResponse(array_map(static fn (RemovedFile $file): array => [
+        return new JsonResponse(\array_map(static fn (RemovedFile $file): array => [
             'id' => $file->id->toRfc4122(),
             'kind' => $file->kind,
             'name' => $file->name,

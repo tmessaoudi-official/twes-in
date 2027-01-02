@@ -41,14 +41,14 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
 
     public function sharingGoods(Uuid $companyId, Uuid $invoiceId): array
     {
-        return array_map(static fn (Invoice $invoice): InvoiceIssued => $invoice->issuedEvent(), $this->others($companyId, $invoiceId));
+        return \array_map(static fn (Invoice $invoice): InvoiceIssued => $invoice->issuedEvent(), $this->others($companyId, $invoiceId));
     }
 
     public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
     {
         $built = $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds);
 
-        return self::issuedCorrections([...$built, ...array_merge([], ...array_map(fn (Invoice $invoice): array => $this->others($companyId, $invoice->getId()), $built))]);
+        return self::issuedCorrections([...$built, ...array_merge([], ...\array_map(fn (Invoice $invoice): array => $this->others($companyId, $invoice->getId()), $built))]);
     }
 
     /** @return list<Invoice> the other issued invoices of its goods */

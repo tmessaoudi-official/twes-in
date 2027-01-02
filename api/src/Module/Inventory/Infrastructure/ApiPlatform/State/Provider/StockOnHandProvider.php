@@ -38,7 +38,7 @@ final readonly class StockOnHandProvider implements ProviderInterface
             throw new NotFoundHttpException('No such establishment.', $absent);
         }
         $resource = new StockOnHandResource();
-        $resource->items = array_map(static fn (array $row): array => [
+        $resource->items = \array_map(static fn (array $row): array => [
             'productId' => $row['product']->getId()->toRfc4122(),
             'unitId' => $row['product']->getUnit()->getId()->toRfc4122(),
             'onHand' => $row['onHand'],

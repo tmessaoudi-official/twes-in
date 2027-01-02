@@ -74,7 +74,7 @@ final readonly class RecurringInvoiceTaxUses implements DeclaresTaxUses
         }
         $reached = array_flip($this->models->reaching(
             $company,
-            array_values(array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_unique($models))),
+            array_values(\array_map(static fn (string $id): Uuid => Uuid::fromString($id), array_unique($models))),
             $uses,
         ));
 

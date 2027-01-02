@@ -62,7 +62,7 @@ final class ProductCategoriesTest extends ApiTestCase
         self::assertSame($hardwareId, $this->json()['parentId']);
 
         $this->getJson($this->path());
-        self::assertSame([['Matériel', null, 1], ['Portables', $hardwareId, 0]], array_map(static fn (array $row) => [$row['name'], $row['parentId'], $row['childCount']], $this->jsonList()));
+        self::assertSame([['Matériel', null, 1], ['Portables', $hardwareId, 0]], \array_map(static fn (array $row) => [$row['name'], $row['parentId'], $row['childCount']], $this->jsonList()));
 
         $this->sendJson('PUT', $this->path($laptopsId), ['name' => 'Ordinateurs portables', 'parentId' => null, 'version' => 1]);
         self::assertResponseIsSuccessful();
@@ -92,7 +92,7 @@ final class ProductCategoriesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type']);
         $this->getJson($this->path());
-        self::assertSame([['Outillage', 2]], array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
+        self::assertSame([['Outillage', 2]], \array_map(static fn (array $row): array => [$row['name'], $row['version']], $this->jsonList()));
     }
 
     public function testARevisionThatChangesNothingKeepsItsVersionAndOneWithoutAVersionIsRefused(): void

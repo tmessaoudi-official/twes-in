@@ -63,7 +63,7 @@ final class MainPlaceStartedOnceTest extends ApiTestCase
 
         self::assertTrue($this->em()->isOpen(), 'the read goes on with its own unit of work');
         self::assertNotNull($clock->others);
-        self::assertSame([$clock->others->getId()->toRfc4122()], array_map(static fn (StockLocation $place): string => $place->getId()->toRfc4122(), $mine));
+        self::assertSame([$clock->others->getId()->toRfc4122()], \array_map(static fn (StockLocation $place): string => $place->getId()->toRfc4122(), $mine));
         $this->em()->refresh($mine[0]);
         self::assertTrue($mine[0]->isDefault());
         self::assertSame($shop->getCode(), $mine[0]->getCode());

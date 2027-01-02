@@ -22,6 +22,6 @@ enum StopCause: string
     /** @return non-empty-list<string> */
     public static function values(): array
     {
-        return array_map(static fn (self $cause): string => $cause->value, self::cases());
+        return \array_map(static fn (self $cause): string => $cause->value, self::cases());
     }
 }

@@ -25,6 +25,6 @@ final readonly class ModuleDemandProvider implements ProviderInterface
     /** @return list<ModuleDemandResource> */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
-        return array_map(static fn (ModuleDemand $demand) => ModuleDemandResource::of($demand), $this->interests->demand());
+        return \array_map(static fn (ModuleDemand $demand) => ModuleDemandResource::of($demand), $this->interests->demand());
     }
 }

@@ -62,7 +62,7 @@ final class CustomerScreenPromotionsTest extends ApiTestCase
             $this->em()->persist($entity);
         }
         $this->em()->flush();
-        [$this->screw, $this->nut, $this->group, $this->customer] = array_map(
+        [$this->screw, $this->nut, $this->group, $this->customer] = \array_map(
             static fn (object $entity): string => $entity->getId()->toRfc4122(),
             [$screw, $nut, $group, $customer],
         );
@@ -116,11 +116,11 @@ final class CustomerScreenPromotionsTest extends ApiTestCase
         $this->em()->flush();
         $this->signedIn(['product.read', 'product.write']);
         foreach ($lists as $name => $rows) {
-            $this->aList($name, [], array_map(fn (array $row): array => [$this->screw, ...$row], $rows));
+            $this->aList($name, [], \array_map(fn (array $row): array => [$this->screw, ...$row], $rows));
         }
 
         $this->getJson($this->path([$this->screw]));
-        self::assertSame($offers, array_map(static fn (mixed $row): array => \is_array($row) ? [$row['price'] ?? null, $row['minQuantity'] ?? null] : [], $this->arrayAt($this->json(), 'items')));
+        self::assertSame($offers, \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['price'] ?? null, $row['minQuantity'] ?? null] : [], $this->arrayAt($this->json(), 'items')));
 
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/customer-screen/products?q=ART-001');
         self::assertSame([$shown], array_column($this->arrayAt($this->json(), 'items'), 'finalPrice'), 'never under what one piece is charged');
@@ -178,7 +178,7 @@ final class CustomerScreenPromotionsTest extends ApiTestCase
     {
         $this->postJson(
             '/api/companies/'.$this->company->getId()->toRfc4122().'/price-lists',
-            ['name' => $name, ...$fields, 'items' => array_map(static fn (array $row): array => ['productId' => $row[0], 'minQuantity' => $row[1], 'unitPriceNet' => $row[2]], $rows)],
+            ['name' => $name, ...$fields, 'items' => \array_map(static fn (array $row): array => ['productId' => $row[0], 'minQuantity' => $row[1], 'unitPriceNet' => $row[2]], $rows)],
         );
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
@@ -200,7 +200,7 @@ final class CustomerScreenPromotionsTest extends ApiTestCase
     /** @param list<string> $ids */
     private function path(array $ids): string
     {
-        return '/api/companies/'.$this->company->getId()->toRfc4122().'/customer-screen/promotions?'.implode('&', array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
+        return '/api/companies/'.$this->company->getId()->toRfc4122().'/customer-screen/promotions?'.implode('&', \array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
     }
 
     /** @param list<string> $permissions */

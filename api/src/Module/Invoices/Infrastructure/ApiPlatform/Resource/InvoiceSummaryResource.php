@@ -195,7 +195,7 @@ final class InvoiceSummaryResource
         $resource->overdue = $summary->overdue;
         $resource->overdueCount = $summary->overdueCount;
         $resource->oldestOverdueDays = $summary->oldestOverdueDays;
-        $resource->aging = array_map(static fn (array $bucket): array => ['params' => new \ArrayObject($bucket['params'])] + $bucket, $summary->aging);
+        $resource->aging = \array_map(static fn (array $bucket): array => ['params' => new \ArrayObject($bucket['params'])] + $bucket, $summary->aging);
         $resource->toChase = $summary->toChase;
         $resource->toChaseCount = $summary->toChaseCount;
         $resource->toChaseAmount = $summary->toChaseAmount;

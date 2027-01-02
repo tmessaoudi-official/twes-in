@@ -89,8 +89,8 @@ final class InvoiceTest extends TestCase
         self::assertSame([1, 2], [$lines[0]->getPosition(), $lines[1]->getPosition()]);
         self::assertSame(['2.000', '1250.0000', '10.000'], [$lines[0]->getQuantity(), $lines[0]->getUnitPriceNet(), $lines[0]->getDiscountRate()]);
         self::assertNull($lines[1]->getDiscountRate(), 'no discount is no rate, not a zero rate');
-        self::assertSame(['FODEC', 'TVA19'], array_map(static fn ($tax): string => $tax->getCode(), $lines[0]->getTaxes()));
-        $documentTaxes = array_map(static fn (InvoiceTax $tax): array => [$tax->getPosition(), $tax->getCode(), $tax->getKind(), $tax->getRate(), $tax->getAmount(), $tax->getThreshold()], $invoice->getDocumentTaxes());
+        self::assertSame(['FODEC', 'TVA19'], \array_map(static fn ($tax): string => $tax->getCode(), $lines[0]->getTaxes()));
+        $documentTaxes = \array_map(static fn (InvoiceTax $tax): array => [$tax->getPosition(), $tax->getCode(), $tax->getKind(), $tax->getRate(), $tax->getAmount(), $tax->getThreshold()], $invoice->getDocumentTaxes());
         self::assertSame([
             [1, 'TIMBRE', TaxKind::FixedDocument, null, '1.000', null],
             [2, 'RS1', TaxKind::WithholdingTotal, '1.000', null, '1000.000'],
@@ -375,9 +375,9 @@ final class InvoiceTest extends TestCase
         self::assertNotNull($header->purchaseAttestation);
         self::assertEquals(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation), $credit->getHeader());
         // Each line as its invoice's, naming the invoice line it gives back.
-        self::assertSame(array_map(static fn ($line): array => array_replace($line->values(), [13 => $line->getId()->toRfc4122()]), $invoice->getLines()), array_map(static fn ($line): array => $line->values(), $credit->getLines()));
+        self::assertSame(\array_map(static fn ($line): array => array_replace($line->values(), [13 => $line->getId()->toRfc4122()]), $invoice->getLines()), \array_map(static fn ($line): array => $line->values(), $credit->getLines()));
         self::assertSame([['FODEC', '1.000'], ['TVA19', '19.000']], $this->rates($credit)[0], 'the VAT its invoice charged, not the rate changed since');
-        self::assertSame(['TIMBRE', 'RS1'], array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), $credit->getDocumentTaxes()));
+        self::assertSame(['TIMBRE', 'RS1'], \array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), $credit->getDocumentTaxes()));
         self::assertNull($credit->getIssuedFigures());
 
         $credit->revise($credit->getEstablishment(), $credit->getCustomer(), $credit->getHeader(), [
@@ -389,7 +389,7 @@ final class InvoiceTest extends TestCase
         $credit->issue(new \App\Module\Invoices\Domain\ValueObject\InvoiceIssue('AV-2026-00001', $this->now, 0, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($credit)), fn (Invoice $i) => $this->figures('-12.900', '0.000', '-12.900', lines: 2), $this->now);
 
         self::assertSame([[['FODEC', '1.000'], ['TVA19', '19.000']], [['TVA13', '12.000']]], $this->rates($credit), 'issuing charges what the invoice charged, and a tax it did not carry as it stands that day');
-        self::assertSame([['TIMBRE', '1.000']], array_map(static fn (InvoiceTax $tax): array => [$tax->getCode(), $tax->getAmount()], $credit->getDocumentTaxes()));
+        self::assertSame([['TIMBRE', '1.000']], \array_map(static fn (InvoiceTax $tax): array => [$tax->getCode(), $tax->getAmount()], $credit->getDocumentTaxes()));
     }
 
     public function testIssuingFreezesTheCostOfEachLinesProductInItsOwnUnit(): void
@@ -402,17 +402,17 @@ final class InvoiceTest extends TestCase
             $this->pieceLine($uncosted),
             $this->pieceLine(),
         ], [], $this->now);
-        self::assertSame([null, null, null, null], array_map(static fn ($line): ?string => $line->getUnitCost(), $invoice->getLines()), 'a draft freezes nothing');
+        self::assertSame([null, null, null, null], \array_map(static fn ($line): ?string => $line->getUnitCost(), $invoice->getLines()), 'a draft freezes nothing');
 
         $invoice->issue(new \App\Module\Invoices\Domain\ValueObject\InvoiceIssue('FAC-2026-00001', $this->now, 30, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($invoice)), fn (Invoice $i) => $this->figures(lines: 4), $this->now);
         $costed->revise('ART-002', new ProductDetails('Souris', null, ProductKind::Goods, '40', '30'), $this->unit('C62'), null, [], true, $this->now);
 
-        self::assertSame(['22.5000', null, null, null], array_map(static fn ($line): ?string => $line->getUnitCost(), $invoice->getLines()), 'the cost as it stood at issue, only in the product\'s own unit, which is the only one it is known in');
+        self::assertSame(['22.5000', null, null, null], \array_map(static fn ($line): ?string => $line->getUnitCost(), $invoice->getLines()), 'the cost as it stood at issue, only in the product\'s own unit, which is the only one it is known in');
 
         // A credit note freezes the cost as it stands when IT is issued, not what its invoice froze (PROVISIONAL, § 7).
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->now);
         $credit->issue(new \App\Module\Invoices\Domain\ValueObject\InvoiceIssue('AV-2026-00001', $this->now, 0, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($credit)), fn (Invoice $i) => $this->figures('-12.900', '0.000', '-12.900', lines: 4), $this->now);
-        self::assertSame(['30.0000', null, null, null], array_map(static fn ($line): ?string => $line->getUnitCost(), $credit->getLines()));
+        self::assertSame(['30.0000', null, null, null], \array_map(static fn ($line): ?string => $line->getUnitCost(), $credit->getLines()));
     }
 
     public function testACreditNoteStatesItsReasonWhenItIsCreatedAndAnInvoiceHasNone(): void
@@ -570,7 +570,7 @@ final class InvoiceTest extends TestCase
 
         $invoice = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(), [$line($first), $line(null), $line($second)], [], $this->now);
 
-        self::assertEquals([$first, null, $second], array_map(static fn ($kept): ?Uuid => $kept->getSourceDeliveryNoteLineId(), $invoice->getLines()));
+        self::assertEquals([$first, null, $second], \array_map(static fn ($kept): ?Uuid => $kept->getSourceDeliveryNoteLineId(), $invoice->getLines()));
         self::assertSame(['lines'], $invoice->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [$line($second), $line(null), $line($first)], [], $this->now), 'where a line came from is part of what it says');
         self::assertSame([], $invoice->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [$line($second), $line(null), $line($first)], [], $this->now));
         $this->assertRefused('lines[2].sourceDeliveryNoteLineId', fn () => $invoice->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [$line($second), $line(null), $line($second)], [], $this->now));
@@ -581,7 +581,7 @@ final class InvoiceTest extends TestCase
         self::assertInstanceOf(\App\Module\Invoices\Domain\Event\InvoiceIssued::class, $events[0]);
         self::assertEquals([$second, $first], $events[0]->sourceDeliveryNoteLineIds, 'the delivery note lines its lines came from, in order');
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->now);
-        self::assertSame([null, null, null], array_map(static fn ($copied): ?Uuid => $copied->getSourceDeliveryNoteLineId(), $credit->getLines()), 'a credit note invoices no delivery note');
+        self::assertSame([null, null, null], \array_map(static fn ($copied): ?Uuid => $copied->getSourceDeliveryNoteLineId(), $credit->getLines()), 'a credit note invoices no delivery note');
     }
 
     public function testALineNamesTheLotOrSerialSoldOnlyForAProductTrackedByOneAndACreditNoteKeepsIt(): void
@@ -601,12 +601,12 @@ final class InvoiceTest extends TestCase
         $this->assertRefused('lotCode', static fn () => $line($lotted, str_repeat('A', LotCode::MAX + 1)), 'too long');
 
         $invoice = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(), [$line($lotted, 'L-12'), $line($lotted, null)], [], $this->now);
-        self::assertSame(['L-12', null], array_map(static fn ($kept): ?string => $kept->getLotCode(), $invoice->getLines()));
+        self::assertSame(['L-12', null], \array_map(static fn ($kept): ?string => $kept->getLotCode(), $invoice->getLines()));
         self::assertSame(['lines'], $invoice->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [$line($lotted, 'L-13'), $line($lotted, null)], [], $this->now), 'the lot is part of what a line says');
-        self::assertSame([null, null], array_map(static fn ($copied): ?string => $copied->getLotCode(), Invoice::duplicateOf($invoice, $this->now)->getLines()), 'a duplicate is a new sale, of pieces not chosen yet');
+        self::assertSame([null, null], \array_map(static fn ($copied): ?string => $copied->getLotCode(), Invoice::duplicateOf($invoice, $this->now)->getLines()), 'a duplicate is a new sale, of pieces not chosen yet');
 
         $invoice->issue(new \App\Module\Invoices\Domain\ValueObject\InvoiceIssue('FAC-2026-00001', $this->now, 30, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($invoice)), fn (Invoice $i) => $this->figures(lines: 2), $this->now);
-        self::assertSame(['L-13', null], array_map(static fn ($copied): ?string => $copied->getLotCode(), Invoice::creditNoteFor($invoice, 'Retour', $this->now)->getLines()), 'a credit note corrects the goods its invoice named');
+        self::assertSame(['L-13', null], \array_map(static fn ($copied): ?string => $copied->getLotCode(), Invoice::creditNoteFor($invoice, 'Retour', $this->now)->getLines()), 'a credit note corrects the goods its invoice named');
     }
 
     public function testASerialNumberIsNamedOnceOnADocument(): void
@@ -643,7 +643,7 @@ final class InvoiceTest extends TestCase
         self::assertInstanceOf(\App\Module\Invoices\Domain\Event\InvoiceIssued::class, $event);
         self::assertEquals(
             [[$goods->getId(), '2.000', null], [$lotted->getId(), '2.000', 'L-12'], [$service->getId(), '2.000', null]],
-            array_map(static fn (\App\Module\Invoices\Domain\ValueObject\InvoicedQuantity $each): array => [$each->productId, $each->quantity, $each->lotCode], $event->directLines),
+            \array_map(static fn (\App\Module\Invoices\Domain\ValueObject\InvoicedQuantity $each): array => [$each->productId, $each->quantity, $each->lotCode], $event->directLines),
             'a line from a delivery note, and a line with no product, name no stock to move',
         );
 
@@ -662,7 +662,7 @@ final class InvoiceTest extends TestCase
         $event = $deposit->releaseEvents()[0];
         self::assertInstanceOf(\App\Module\Invoices\Domain\Event\InvoiceIssued::class, $event);
         self::assertSame([], $event->directLines, 'a deposit\'s goods leave with the final invoice');
-        self::assertSame([false], array_map(static fn ($line): bool => $line->isReturned(), Invoice::creditNoteFor($deposit, 'Annulé', $this->now, goodsReturned: true)->getLines()), 'nothing left, so nothing starts as coming back');
+        self::assertSame([false], \array_map(static fn ($line): bool => $line->isReturned(), Invoice::creditNoteFor($deposit, 'Annulé', $this->now, goodsReturned: true)->getLines()), 'nothing left, so nothing starts as coming back');
     }
 
     public function testACreditNoteLineSaysWhetherItsGoodsCameBackAndIssuingNamesThemWithTheInvoiceTheyLeftWith(): void
@@ -680,18 +680,18 @@ final class InvoiceTest extends TestCase
         $invoice->releaseEvents();
 
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->now);
-        self::assertSame([false, false, false], array_map(static fn ($copied): bool => $copied->isReturned(), $credit->getLines()), 'nothing comes back until a person says so');
+        self::assertSame([false, false, false], \array_map(static fn ($copied): bool => $copied->isReturned(), $credit->getLines()), 'nothing comes back until a person says so');
         $marked = [$line($goods, true), $line($other), $line(null)];
         self::assertSame(['lines'], $credit->revise($credit->getEstablishment(), $credit->getCustomer(), $credit->getHeader(), $marked, [], $this->now), 'whether the goods came back is part of what a line says');
         self::assertSame([], $credit->revise($credit->getEstablishment(), $credit->getCustomer(), $credit->getHeader(), $marked, [], $this->now));
-        self::assertSame([true, false, false], array_map(static fn ($kept): bool => $kept->isReturned(), $credit->getLines()));
+        self::assertSame([true, false, false], \array_map(static fn ($kept): bool => $kept->isReturned(), $credit->getLines()));
 
         $credit->issue($issue('AV-2026-00001'), fn (Invoice $i) => $this->figures(lines: 3), $this->now);
         $event = $credit->releaseEvents()[0];
         self::assertInstanceOf(\App\Module\Invoices\Domain\Event\InvoiceIssued::class, $event);
         self::assertEquals(
             [$invoice->getId(), [[$goods->getId(), '2.000', null]]],
-            [$event->correctsInvoiceId, array_map(static fn (\App\Module\Invoices\Domain\ValueObject\InvoicedQuantity $each): array => [$each->productId, $each->quantity, $each->lotCode], $event->returnedLines)],
+            [$event->correctsInvoiceId, \array_map(static fn (\App\Module\Invoices\Domain\ValueObject\InvoicedQuantity $each): array => [$each->productId, $each->quantity, $each->lotCode], $event->returnedLines)],
         );
         self::assertSame([], $event->directLines);
     }
@@ -718,7 +718,7 @@ final class InvoiceTest extends TestCase
         }
 
         $draft->addLines([$givingBack($deposit)], $this->now);
-        self::assertSame([null, $deposit], array_map(static fn ($line): ?Invoice => $line->getDeduction()?->deposit, $draft->getLines()));
+        self::assertSame([null, $deposit], \array_map(static fn ($line): ?Invoice => $line->getDeduction()?->deposit, $draft->getLines()));
 
         // A second deposit giving the first back would take it from the final invoice, which alone gives deposits back.
         $second = Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), [$this->pieceLine()], [], $this->now, deposit: true);
@@ -877,7 +877,7 @@ final class InvoiceTest extends TestCase
     /** @return list<list<array{string, string}>> each line's taxes, code and rate */
     private function rates(Invoice $invoice): array
     {
-        return array_map(static fn ($line): array => array_map(static fn ($tax): array => [$tax->getCode(), $tax->getRate()], $line->getTaxes()), $invoice->getLines());
+        return \array_map(static fn ($line): array => \array_map(static fn ($tax): array => [$tax->getCode(), $tax->getRate()], $line->getTaxes()), $invoice->getLines());
     }
 
     private function issued(string $total, string $withheld, string $due): Invoice

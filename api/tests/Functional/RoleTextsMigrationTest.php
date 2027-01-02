@@ -65,7 +65,7 @@ final class RoleTextsMigrationTest extends ApiTestCase
     {
         $rows = $this->em()->getConnection()->fetchFirstColumn("SELECT domain || ' ' || text_key || ' ' || value FROM text_override WHERE domain IN ('roles', 'emails') ORDER BY domain, text_key");
 
-        return array_map(static fn (mixed $row): string => \is_string($row) ? $row : self::fail('a wording is a text'), $rows);
+        return \array_map(static fn (mixed $row): string => \is_string($row) ? $row : self::fail('a wording is a text'), $rows);
     }
 
     private function migrate(bool $up): void

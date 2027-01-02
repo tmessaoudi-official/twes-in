@@ -76,7 +76,7 @@ final class StockKept extends FunctionNode
 
     public function getSql(SqlWalker $sqlWalker): string
     {
-        [$kind, $company, $category, $product, $companyKeeps] = array_map($sqlWalker->walkStringPrimary(...), $this->arguments);
+        [$kind, $company, $category, $product, $companyKeeps] = \array_map($sqlWalker->walkStringPrimary(...), $this->arguments);
 
         return self::sql($kind, $company, $category, $product, $companyKeeps);
     }

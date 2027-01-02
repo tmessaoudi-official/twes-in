@@ -225,7 +225,7 @@ final class InvoiceMentionsTest extends TestCase
 
             self::assertSame(
                 [false, false, true, true],
-                array_map(
+                \array_map(
                     fn (?OperationCategory $operations): bool => \in_array(self::DEBITS, $mentions->keys($this->atelier, $customer, $operations), true),
                     [null, OperationCategory::Goods, OperationCategory::Services, OperationCategory::Both],
                 ),

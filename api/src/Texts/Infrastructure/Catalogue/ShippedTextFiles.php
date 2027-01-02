@@ -51,8 +51,8 @@ final class ShippedTextFiles implements ShippedTexts
         // Missing, every override would be refused as naming no text: an image built without its copy says so instead.
         is_file($this->screens.'/'.$this->languages->default().'.json')
             || throw new \RuntimeException(\sprintf('No screen texts in %s: the image copies web/public/i18n there.', $this->screens));
-        $parts = array_map(static fn (string $dir): string => TextAddress::SCREEN.':'.basename($dir), glob($this->screens.'/*', \GLOB_ONLYDIR) ?: []);
-        $domains = array_map(static fn (string $file): string => explode('.', basename($file))[0], glob($this->translations.'/*.yaml') ?: []);
+        $parts = \array_map(static fn (string $dir): string => TextAddress::SCREEN.':'.basename($dir), glob($this->screens.'/*', \GLOB_ONLYDIR) ?: []);
+        $domains = \array_map(static fn (string $file): string => explode('.', basename($file))[0], glob($this->translations.'/*.yaml') ?: []);
         sort($parts);
         $domains = array_values(array_unique($domains));
         sort($domains);

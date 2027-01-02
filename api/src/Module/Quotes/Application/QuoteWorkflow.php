@@ -108,7 +108,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
                 throw new QuoteNumberTaken(\sprintf('The number %s is already on another quote of this company: give the quote series of establishment %s a format with {EST}, so that establishments number apart.', $allocated->number, $quote->getEstablishment()->getCode()), $allocated->number, $quote->getEstablishment()->getCode(), self::DOCUMENT_TYPE);
             }
             $printing = QuotePrinting::today($this->settings, $quote);
-            $units = array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines());
+            $units = \array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines());
             $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
             $this->quotes->save($quote);
             $this->record($company, $quote, self::SENT, ['number' => $allocated->number], $actorUserId);
@@ -356,7 +356,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     private function notesOf(Company $company, Quote $quote): array
     {
         $key = $quote->getId()->toRfc4122();
-        $lines = array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
+        $lines = \array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
 
         return $this->deliveries->ofQuotes($company, [$key => $lines])[$key]->notes ?? [];
     }

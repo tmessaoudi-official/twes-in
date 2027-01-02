@@ -198,7 +198,7 @@ final class AcceptInvitationTest extends TestCase
         $this->accept(breached: null)->handle(new AcceptRequest($token->raw, 'New Person', self::PASSWORD));
 
         self::assertNotNull($this->users->ofEmail(Email::fromString('stranger@twes.local')));
-        $actions = array_map(static fn ($e) => $e->action, $this->audit->entries);
+        $actions = \array_map(static fn ($e) => $e->action, $this->audit->entries);
         self::assertContains(AcceptInvitation::BREACH_CHECK_SKIPPED, $actions);
     }
 
@@ -208,7 +208,7 @@ final class AcceptInvitationTest extends TestCase
 
         $this->accept()->handle(new AcceptRequest($token->raw, 'New Person', self::PASSWORD));
 
-        $actions = array_map(static fn ($e) => $e->action, $this->audit->entries);
+        $actions = \array_map(static fn ($e) => $e->action, $this->audit->entries);
         self::assertNotContains(AcceptInvitation::BREACH_CHECK_SKIPPED, $actions);
     }
 
@@ -264,7 +264,7 @@ final class AcceptInvitationTest extends TestCase
 
         $this->accept()->handle(new AcceptRequest($token->raw, 'New Person', self::PASSWORD));
 
-        $actions = array_map(static fn ($e) => $e->action, $this->audit->entries);
+        $actions = \array_map(static fn ($e) => $e->action, $this->audit->entries);
         self::assertContains(AcceptInvitation::ACCEPTED, $actions);
     }
 

@@ -48,12 +48,12 @@ final class TakeBackStockMovementTest extends TestCase
         $legs = StockMovement::move($drill, $site, $rack, '4', null, $now);
         $movements->save($receipt, ...$legs);
         $takeBack = new TakeBackStockMovement($movements, new InMemoryStockLots(), $transactions, $clock, new RecordingLiveChanges($transactions));
-        $places = array_map(static fn (StockLocation $place): string => 'lock '.$drill->getId()->toRfc4122().' '.$place->getId()->toRfc4122().' in transaction', [$site, $rack]);
+        $places = \array_map(static fn (StockLocation $place): string => 'lock '.$drill->getId()->toRfc4122().' '.$place->getId()->toRfc4122().' in transaction', [$site, $rack]);
         sort($places);
 
         $movements->calls = [];
         $takeBack->takeBack($company, $legs[1]->getId(), null, false);
-        self::assertSame([...$places, ...array_map(static fn (StockMovement $leg): string => 'readAgain '.$leg->getId()->toRfc4122(), $legs)], \array_slice($movements->calls, 0, 4), 'a move: both its places, then both its legs');
+        self::assertSame([...$places, ...\array_map(static fn (StockMovement $leg): string => 'readAgain '.$leg->getId()->toRfc4122(), $legs)], \array_slice($movements->calls, 0, 4), 'a move: both its places, then both its legs');
 
         $asked = \count($movements->calls);
         $takeBack->takeBack($company, $receipt->getId(), null, false);

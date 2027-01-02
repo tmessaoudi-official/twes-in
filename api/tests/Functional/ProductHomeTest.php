@@ -238,7 +238,7 @@ final class ProductHomeTest extends ApiTestCase
     /** @return list<array{mixed, mixed, mixed}> each home's place, position and whether it is the main one, in the order read */
     private function orderOfHomes(): array
     {
-        return array_map(static fn (array $home): array => [$home['locationId'], $home['position'] ?? null, $home['main'] ?? null], $this->jsonHomes());
+        return \array_map(static fn (array $home): array => [$home['locationId'], $home['position'] ?? null, $home['main'] ?? null], $this->jsonHomes());
     }
 
     /** @return list<array<string, mixed>> the homes this test's product has */
@@ -317,7 +317,7 @@ final class ProductHomeTest extends ApiTestCase
 
         $this->getJson($company.'/stock-locations/'.$this->rackId.'/homes');
         self::assertResponseIsSuccessful();
-        self::assertSame([[$this->productId, 'VIS-6X40', 'Vis 6x40', $binId, 'R1-A1']], array_map(
+        self::assertSame([[$this->productId, 'VIS-6X40', 'Vis 6x40', $binId, 'R1-A1']], \array_map(
             static fn (array $home): array => [$home['productId'] ?? null, $home['productReference'] ?? null, $home['productName'] ?? null, $home['locationId'] ?? null, $home['locationCode'] ?? null],
             $this->jsonList(),
         ), 'the bin under the rack is the rack’s');

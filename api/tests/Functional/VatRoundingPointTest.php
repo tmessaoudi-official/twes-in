@@ -107,7 +107,7 @@ final class VatRoundingPointTest extends ApiTestCase
 
         foreach (['-7.098', '-7.095'] as $tax) {
             $creditNote = $this->draftCreditNote($invoice);
-            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$creditNote, $this->invoiceBody(array_map(static fn (mixed $id): array => [...$line, 'quantity' => '1', 'creditedLineId' => $id], $credited)) + ['version' => $this->storedVersion('invoice', $creditNote)]);
+            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$creditNote, $this->invoiceBody(\array_map(static fn (mixed $id): array => [...$line, 'quantity' => '1', 'creditedLineId' => $id], $credited)) + ['version' => $this->storedVersion('invoice', $creditNote)]);
             self::assertResponseIsSuccessful();
             $this->postJson($this->companyPath().'/invoices/'.$creditNote.'/issue', []);
             self::assertResponseIsSuccessful('the credit note fits what is left');
@@ -134,7 +134,7 @@ final class VatRoundingPointTest extends ApiTestCase
             self::assertResponseIsSuccessful();
         }
 
-        $read = fn (): array => array_map(fn (array $draft): string => $this->totalTax($draft[0], $draft[1]), $drafts);
+        $read = fn (): array => \array_map(fn (array $draft): string => $this->totalTax($draft[0], $draft[1]), $drafts);
         self::assertSame(array_column($drafts, 2), $read());
         $this->companyChooses($this->company, self::KEY, 'per_rate_group');
         self::assertSame(array_column($drafts, 2), $read(), 'a choice made since moves only what is still drafted');

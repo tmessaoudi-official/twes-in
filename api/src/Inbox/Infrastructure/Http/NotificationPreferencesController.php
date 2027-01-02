@@ -33,7 +33,7 @@ final readonly class NotificationPreferencesController
     #[Route('/api/me/notification-preferences', name: 'api_me_notification_preferences', methods: ['GET'])]
     public function list(): JsonResponse
     {
-        return new JsonResponse(['preferences' => array_map(static fn (NotificationChoice $choice): array => [
+        return new JsonResponse(['preferences' => \array_map(static fn (NotificationChoice $choice): array => [
             'companyId' => $choice->companyId,
             'companyName' => $choice->companyName,
             'type' => $choice->type,

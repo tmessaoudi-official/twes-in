@@ -41,7 +41,7 @@ final class RowFaultsTest extends TestCase
         } catch (RowRejected $stopped) {
             self::assertSame(
                 [['email', 'invalid_email'], ['phone', 'invalid_phone'], ['website', 'invalid_website']],
-                array_map(static fn (RowRejected $one): array => [$one->column, $one->reason], $stopped->all()),
+                \array_map(static fn (RowRejected $one): array => [$one->column, $one->reason], $stopped->all()),
             );
             self::assertSame('E-mail refused.', $stopped->getMessage());
         }

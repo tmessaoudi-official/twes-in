@@ -53,7 +53,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
         $subject = new Parameter('subject', 'path', 'What is imported, such as `customers`', true, schema: ['type' => 'string', 'pattern' => '^[a-z-]+$']);
         $json = static fn (array $schema): \ArrayObject => new \ArrayObject(['application/json' => new MediaType(new \ArrayObject($schema))]);
         $lines = ['type' => 'array', 'items' => ['type' => 'integer']];
-        $encodings = array_map(static fn (TextEncoding $encoding): string => $encoding->value, TextEncoding::cases());
+        $encodings = \array_map(static fn (TextEncoding $encoding): string => $encoding->value, TextEncoding::cases());
         $read = ['type' => ['string', 'null'], 'enum' => [...$encodings, null], 'description' => 'What a CSV was read as, the one chosen or the one found on it; null for a workbook, or where none fits.'];
         $report = [
             'type' => 'object',
@@ -177,7 +177,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             ]],
             ['type' => 'null'],
         ];
-        $named = static fn (string ...$codes): string => implode(', ', array_map(static fn (string $code): string => "`$code`", $codes));
+        $named = static fn (string ...$codes): string => implode(', ', \array_map(static fn (string $code): string => "`$code`", $codes));
         $why = \sprintf(
             'Why the job did not end done. Any job: %s, or the person no longer acting for the company. A file: its refusal, as the report names it. An undo: %s. A restore: %s. A file to write: %s.',
             $named(RunImportJob::STEP_UP_REQUIRED, RunImportJob::NOT_FOUND, RunImportJob::WORKER_STOPPED, RunImportJob::FAILED),
@@ -207,8 +207,8 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'switches' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The keys of the subject’s switches ticked, as its guide lists them; any other is ignored.'],
                     'choices' => ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'The answer of each switch that is a choice, by its key, as its guide lists them; its first answer when none is sent, 422 for an answer it does not offer.'],
                     'encoding' => ['type' => 'string', 'enum' => $encodings, 'description' => 'How this CSV\'s text is written; found on the file when none is sent. A workbook carries its own.'],
-                    'decimalMark' => ['type' => 'string', 'enum' => array_map(static fn (DecimalMark $mark): string => $mark->value, DecimalMark::cases()), 'description' => 'The mark this CSV writes decimals with; the company\'s (the guide\'s `decimalMark`) when none is sent. A workbook\'s cells keep their own.'],
-                    'dayOrder' => ['type' => 'string', 'enum' => array_map(static fn (DayOrder $order): string => $order->value, DayOrder::cases()), 'description' => 'The order this CSV writes a day\'s parts in; the company\'s (the guide\'s `dayOrder`) when none is sent.'],
+                    'decimalMark' => ['type' => 'string', 'enum' => \array_map(static fn (DecimalMark $mark): string => $mark->value, DecimalMark::cases()), 'description' => 'The mark this CSV writes decimals with; the company\'s (the guide\'s `decimalMark`) when none is sent. A workbook\'s cells keep their own.'],
+                    'dayOrder' => ['type' => 'string', 'enum' => \array_map(static fn (DayOrder $order): string => $order->value, DayOrder::cases()), 'description' => 'The order this CSV writes a day\'s parts in; the company\'s (the guide\'s `dayOrder`) when none is sent.'],
                     'pairing' => ['type' => 'string', 'contentMediaType' => 'application/json', 'description' => 'A JSON object of the file\'s own headings to column keys, `\'\'` setting a heading aside; each heading names its column itself when none is sent.'],
                 ],
             ]))]), true),
@@ -223,10 +223,10 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'required' => ['id', 'kind', 'subject', 'fileName', 'status', 'reason', 'report', 'effects', 'createdAt', 'endedAt'],
                     'properties' => [
                         'id' => ['type' => 'string', 'format' => 'uuid'],
-                        'kind' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobKind $kind): string => $kind->value, ImportJobKind::cases()), 'description' => 'A file to import, an import\'s undo, the bin\'s restore of what an undo took, or a file written to be fetched at `GET …/export-jobs/{id}/file`.'],
+                        'kind' => ['type' => 'string', 'enum' => \array_map(static fn (ImportJobKind $kind): string => $kind->value, ImportJobKind::cases()), 'description' => 'A file to import, an import\'s undo, the bin\'s restore of what an undo took, or a file written to be fetched at `GET …/export-jobs/{id}/file`.'],
                         'subject' => ['type' => 'string', 'description' => 'What is imported or written, such as `customers`.'],
                         'fileName' => ['type' => ['string', 'null'], 'description' => 'The file\'s name, as sent or as written; null for an undo or a restore.'],
-                        'status' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobStatus $status): string => $status->value, ImportJobStatus::cases())],
+                        'status' => ['type' => 'string', 'enum' => \array_map(static fn (ImportJobStatus $status): string => $status->value, ImportJobStatus::cases())],
                         'reason' => ['type' => ['string', 'null'], 'description' => $why],
                         'report' => ['description' => 'What the work did, or what its refusal names: a file\'s report or its refusal, an undo\'s answer or its refusal, a restore\'s, a file written, its filter refused or what it was asked of; null while it runs or where it ended with nothing to say.', 'oneOf' => $reports],
                         'effects' => ['type' => 'array', 'description' => 'What the work did beyond its subject, as `X-Effects` says it.', 'items' => ['type' => 'object']],

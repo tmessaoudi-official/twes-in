@@ -37,6 +37,6 @@ final readonly class DemoMailsProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), self::PERMISSION);
         $sandbox = $this->sandboxes->ofCompany($company->getId()) ?? throw new NotFoundHttpException('This company is no demo sandbox.');
 
-        return new DemoMails(array_map(DemoMailRecord::of(...), $this->mails->ofSandbox($sandbox->getId())));
+        return new DemoMails(\array_map(DemoMailRecord::of(...), $this->mails->ofSandbox($sandbox->getId())));
     }
 }

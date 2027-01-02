@@ -109,7 +109,7 @@ final readonly class KeepProductHomes implements DeclaresAuditActions
     {
         $proposals = [];
         foreach ($this->homes->ofProducts($productIds, $company->getId()) as $productId => $homes) {
-            $establishments = array_unique(array_map(static fn (ProductHomeLocation $home): string => $home->getEstablishment()->getId()->toRfc4122(), $homes));
+            $establishments = array_unique(\array_map(static fn (ProductHomeLocation $home): string => $home->getEstablishment()->getId()->toRfc4122(), $homes));
             if (1 === \count($establishments)) {
                 $proposals[$productId] = $homes[0]->getLocation()->getId();
             }
@@ -134,7 +134,7 @@ final readonly class KeepProductHomes implements DeclaresAuditActions
             // The product is held before its homes are read: a place somebody else names meanwhile is one of them by then.
             $this->held->held($company, $productId, null) ?? throw new ProductNotInCompany();
             $others = array_values(array_filter(
-                array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $this->homes->ofProductInEstablishment($productId, $establishmentId)),
+                \array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $this->homes->ofProductInEstablishment($productId, $establishmentId)),
                 static fn (Uuid $id): bool => !$id->equals($locationId),
             ));
 

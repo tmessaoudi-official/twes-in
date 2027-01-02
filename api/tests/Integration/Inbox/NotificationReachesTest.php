@@ -43,7 +43,7 @@ final class NotificationReachesTest extends KernelTestCase
         ksort($settings);
         self::assertSame(array_keys($expected), array_keys($settings), 'one setting per kind with a reach, and none other');
 
-        $cases = array_map(static fn (NotificationReach $reach): string => $reach->value, NotificationReach::cases());
+        $cases = \array_map(static fn (NotificationReach $reach): string => $reach->value, NotificationReach::cases());
         foreach ($expected as $key => $kind) {
             $definition = $settings[$key];
             self::assertInstanceOf(SettingDefinition::class, $definition);

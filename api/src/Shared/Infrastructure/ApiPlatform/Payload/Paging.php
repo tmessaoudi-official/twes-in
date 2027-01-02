@@ -57,7 +57,7 @@ final readonly class Paging
     public function paginator(Page $page, callable $resource): TraversablePaginator
     {
         return new TraversablePaginator(
-            new \ArrayIterator(array_map($resource, $page->items)),
+            new \ArrayIterator(\array_map($resource, $page->items)),
             $page->request->page,
             $page->request->size,
             $page->total,

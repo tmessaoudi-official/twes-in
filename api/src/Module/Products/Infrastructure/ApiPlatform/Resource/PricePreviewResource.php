@@ -80,7 +80,7 @@ final class PricePreviewResource
     public static function of(array $prices): self
     {
         $resource = new self();
-        $resource->prices = array_map(static fn (PricePreview $price): array => ['quantity' => $price->quantity, 'net' => $price->net, 'tax' => $price->tax, 'total' => $price->total], $prices);
+        $resource->prices = \array_map(static fn (PricePreview $price): array => ['quantity' => $price->quantity, 'net' => $price->net, 'tax' => $price->tax, 'total' => $price->total], $prices);
 
         return $resource;
     }

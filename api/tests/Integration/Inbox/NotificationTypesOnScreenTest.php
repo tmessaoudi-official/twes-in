@@ -32,7 +32,7 @@ final class NotificationTypesOnScreenTest extends KernelTestCase
         sort($onScreen);
         self::assertGreaterThan(30, \count($onScreen), 'the list was read');
 
-        $told = array_map(static fn (NotificationKind $kind): string => $kind->type, static::getContainer()->get(NotificationKinds::class)->all());
+        $told = \array_map(static fn (NotificationKind $kind): string => $kind->type, static::getContainer()->get(NotificationKinds::class)->all());
         sort($told);
 
         self::assertSame([], array_values(array_diff($told, $onScreen)), 'told by the API, unknown to the bell');

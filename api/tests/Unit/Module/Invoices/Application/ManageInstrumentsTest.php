@@ -111,7 +111,7 @@ final class ManageInstrumentsTest extends TestCase
         self::assertSame([InstrumentStatus::Cashed, InstrumentStatus::Cashed], [$cheque->getStatus(), $traite->getStatus()]);
         self::assertSame([InvoiceStatus::PartiallyPaid, '800.000', '378.100'], [$invoice->getStatus(), $invoice->getIssuedFigures()?->amountPaid, $invoice->getIssuedFigures()?->amountDue]);
         $payments = $invoice->getPayments();
-        self::assertSame([['2026-09-21', '500.000', PaymentMethod::Check, 'CHQ-77'], ['2026-09-21', '300.000', PaymentMethod::Other, 'TR-5']], array_map(static fn ($payment): array => [$payment->getDate()->format('Y-m-d'), $payment->getAmount(), $payment->getMethod(), $payment->getReference()], $payments), 'the 21st is already today in Tunis');
+        self::assertSame([['2026-09-21', '500.000', PaymentMethod::Check, 'CHQ-77'], ['2026-09-21', '300.000', PaymentMethod::Other, 'TR-5']], \array_map(static fn ($payment): array => [$payment->getDate()->format('Y-m-d'), $payment->getAmount(), $payment->getMethod(), $payment->getReference()], $payments), 'the 21st is already today in Tunis');
         self::assertSame('2026-09-21', $cheque->getSettledOn()?->format('Y-m-d'));
 
         foreach ([
@@ -238,7 +238,7 @@ final class ManageInstrumentsTest extends TestCase
     /** @return list<list<mixed>> */
     private function audited(): array
     {
-        return array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->audit->entries);
+        return \array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], $this->audit->entries);
     }
 
     private function drafted(Company $company): Invoice

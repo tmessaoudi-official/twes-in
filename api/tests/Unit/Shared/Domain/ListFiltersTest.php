@@ -51,7 +51,7 @@ final class ListFiltersTest extends TestCase
     {
         $id = '0192a5a0-7e58-7cd2-a8c8-2f1f0f4b0c11';
 
-        self::assertSame([$id], array_map(static fn ($uuid): string => $uuid->toRfc4122(), new ListFilters(['customerId' => [$id, strtoupper($id)]])->uuids('customerId')));
+        self::assertSame([$id], \array_map(static fn ($uuid): string => $uuid->toRfc4122(), new ListFilters(['customerId' => [$id, strtoupper($id)]])->uuids('customerId')));
         $this->expectException(InvalidFilter::class);
         new ListFilters(['customerId' => ['nope']])->uuids('customerId');
     }

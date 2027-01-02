@@ -64,8 +64,8 @@ final class ProductPhotosTest extends ApiTestCase
         $this->getJson($this->photos($product));
         self::assertResponseIsSuccessful();
         $gallery = $this->jsonList();
-        self::assertSame([$first, $second], array_map(fn (array $row): string => $this->stringAt($row, 'id'), $gallery));
-        self::assertSame([true, false], array_map(fn (array $row): bool => $this->boolAt($row, 'main'), $gallery));
+        self::assertSame([$first, $second], \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $gallery));
+        self::assertSame([true, false], \array_map(fn (array $row): bool => $this->boolAt($row, 'main'), $gallery));
         self::assertSame([1200, 800, 'image/jpeg'], [$gallery[0]['width'], $gallery[0]['height'], $gallery[0]['mime']]);
 
         $this->getJson($this->products().'/'.$product);
@@ -223,7 +223,7 @@ final class ProductPhotosTest extends ApiTestCase
 
         // As many as a merge may bring are read; past the operator's limit the order is refused before anything is looked up.
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::PRODUCT_PHOTOS];
-        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $most));
+        $ids = \array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $most));
         $this->postJson($this->photos($product).'/order', ['photoIds' => $ids]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         $this->postJson($this->photos($product).'/order', ['photoIds' => [...$ids, $first]]);
@@ -243,7 +243,7 @@ final class ProductPhotosTest extends ApiTestCase
         $bin = $this->jsonList();
         self::assertSame(
             [['id' => $first, 'kind' => 'product_photo', 'name' => 'photo.jpg', 'parentId' => $product, 'parentLabel' => 'Perceuse', 'restorePath' => $this->photos($product)."/$first/restore"]],
-            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $bin),
+            \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $bin),
             'the bin names it under its product and puts it back where the gallery does',
         );
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
@@ -275,7 +275,7 @@ final class ProductPhotosTest extends ApiTestCase
 
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
 
-        self::assertSame([self::heldNow()->modify('+44 hours')->getTimestamp()], array_map(fn (array $row): int => new \DateTimeImmutable($this->stringAt($row, 'effectiveAt'))->getTimestamp(), $this->jsonList()));
+        self::assertSame([self::heldNow()->modify('+44 hours')->getTimestamp()], \array_map(fn (array $row): int => new \DateTimeImmutable($this->stringAt($row, 'effectiveAt'))->getTimestamp(), $this->jsonList()));
     }
 
     public function testAProductHoldsAtMostSixPhotosAndARemovedOneLeavesItsPlace(): void

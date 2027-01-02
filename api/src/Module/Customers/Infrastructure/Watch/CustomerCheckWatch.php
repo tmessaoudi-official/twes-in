@@ -71,13 +71,13 @@ final readonly class CustomerCheckWatch implements DeclaresWatch
         $scope = $this->checkScopes->of($company);
         $page = $this->read($kind, $company, $scope, $request);
 
-        return new Page(array_map(static function (Customer $customer) use ($scope): WatchItem {
+        return new Page(\array_map(static function (Customer $customer) use ($scope): WatchItem {
             $mark = $customer->getCheckMark();
 
             return new WatchItem(self::TO_CHECK, $customer->getId()->toRfc4122(), [
                 'customer' => $customer->getProfile()->name,
                 'number' => $customer->getNumber(),
-                'reasons' => implode(',', array_map(static fn (CustomerCheckReason $reason): string => $reason->value, $customer->checkReasons($scope))),
+                'reasons' => implode(',', \array_map(static fn (CustomerCheckReason $reason): string => $reason->value, $customer->checkReasons($scope))),
                 'missing' => implode(',', $customer->missingIdentifiers($scope)),
                 'marked' => $mark->marked ? 1 : 0,
                 'note' => $mark->note ?? '',

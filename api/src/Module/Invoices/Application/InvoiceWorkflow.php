@@ -136,7 +136,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                 $this->stillGivenBack($company, $invoice);
                 // Read again under the notes' lock: a draft put back from « Récemment supprimés » was written before
                 // whatever invoiced or cancelled its notes meanwhile.
-                $this->noteRoom->assertWithin($company->getId(), $invoice, array_map(static fn (InvoiceLine $line): array => ['source' => $line->getSourceDeliveryNoteLineId(), 'product' => $line->getProduct()?->getId(), 'quantity' => $line->getQuantity()], $invoice->getLines()), true);
+                $this->noteRoom->assertWithin($company->getId(), $invoice, \array_map(static fn (InvoiceLine $line): array => ['source' => $line->getSourceDeliveryNoteLineId(), 'product' => $line->getProduct()?->getId(), 'quantity' => $line->getQuantity()], $invoice->getLines()), true);
             }
             if ($invoice->isDeposit()) {
                 $this->withinItsQuote($company, $invoice);
@@ -198,7 +198,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                     $profile->invoiceFooterText,
                     $actorUserId,
                     DocumentFormats::print($this->settings, $context, $company),
-                    $this->names->now($company, $language, array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines())),
+                    $this->names->now($company, $language, \array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines())),
                     $mentions->parameters,
                     $operations,
                     $vatOnDebits,
@@ -299,7 +299,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
     private function stockedEnough(Company $company, Invoice $invoice, ShortSaleConsent $consent): array
     {
         // What it hands over itself is said once, by the invoice: a deposit's goods leave with the final invoice.
-        $goods = array_flip(array_map(spl_object_id(...), $invoice->goodsLeavingWithIt()));
+        $goods = array_flip(\array_map(spl_object_id(...), $invoice->goodsLeavingWithIt()));
         $lines = [];
         foreach ($invoice->getLines() as $index => $line) {
             $product = $line->getProduct();

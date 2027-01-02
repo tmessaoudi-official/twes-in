@@ -114,7 +114,7 @@ final class ProductImportTest extends ApiTestCase
     public function testAFileReadsWhatNoRowChangesOnceNotOncePerRow(): void
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
-        $rows = static fn (int $count): string => self::HEADER.implode('', array_map(
+        $rows = static fn (int $count): string => self::HEADER.implode('', \array_map(
             static fn (int $at): string => \sprintf("\nREF-%03d,Article %d,goods,H87,Visserie,\"1,000\",\"0,500\",,TVA19,oui,A%d", $at, $at, $at),
             range(1, $count),
         ))."\n";
@@ -130,8 +130,8 @@ final class ProductImportTest extends ApiTestCase
         // product it writes, its own rule and one query.
         $once = ['membership', 'subscription', 'unit', 'product_category', 'tax_component'];
         self::assertSame(
-            array_map(static fn (string $table): int => $few[$table] ?? 0, $once),
-            array_map(static fn (string $table): int => $many[$table] ?? 0, $once),
+            \array_map(static fn (string $table): int => $few[$table] ?? 0, $once),
+            \array_map(static fn (string $table): int => $many[$table] ?? 0, $once),
             'ten rows more read these tables no more often',
         );
     }
@@ -167,7 +167,7 @@ final class ProductImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -449,7 +449,7 @@ Cheville 10 mm,6191234567897
     /** @return list<array{mixed, mixed, mixed, mixed}> */
     private function rejections(): array
     {
-        return array_values(array_map(
+        return array_values(\array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [null, null, null, null],
             $this->arrayAt($this->json(), 'rejected'),
         ));
@@ -573,7 +573,7 @@ Cheville 10 mm,6191234567897
         $this->assertImportStands();
         $screw = $this->product('VIS-6X40');
         $held = $screw->getDetails();
-        $screw->revise($screw->getReference(), new ProductDetails($held->name, $held->description, $held->kind, $held->unitPriceNet, $held->costPrice, 'Vis de 6'), $screw->getUnit(), $screw->getCategory(), array_map(\Symfony\Component\Uid\Uuid::fromString(...), $screw->getDefaultTaxComponentIds()), $screw->isActive(), self::heldNow());
+        $screw->revise($screw->getReference(), new ProductDetails($held->name, $held->description, $held->kind, $held->unitPriceNet, $held->costPrice, 'Vis de 6'), $screw->getUnit(), $screw->getCategory(), \array_map(\Symfony\Component\Uid\Uuid::fromString(...), $screw->getDefaultTaxComponentIds()), $screw->isActive(), self::heldNow());
         $this->em()->flush();
         $this->em()->clear();
 
@@ -663,7 +663,7 @@ Cheville 10 mm,6191234567897
         $net = fn (string $reference): string => $this->product($reference)->getDetails()->unitPriceNet;
         self::assertSame(['1.0000', '10.0000', '8.4034', '5.0000'], [$net('VIS-1'), $net('VIS-2'), $net('VIS-3'), $net('VIS-4')]);
         $prices = static::getContainer()->get(CustomerPrice::class);
-        self::assertSame(['1.190', '12.019', '10.000', '5.000'], array_map(fn (string $reference): string => $prices->of($this->product($reference), 1), ['VIS-1', 'VIS-2', 'VIS-3', 'VIS-4']));
+        self::assertSame(['1.190', '12.019', '10.000', '5.000'], \array_map(fn (string $reference): string => $prices->of($this->product($reference), 1), ['VIS-1', 'VIS-2', 'VIS-3', 'VIS-4']));
         self::assertSame('120.001', $prices->of($this->product('VIS-3'), 12), 'a dozen at the net price nearest the exact quotient');
 
         // A product the row names no tax for is counted over its own; the change is its net price, the one it keeps.
@@ -697,7 +697,7 @@ Cheville 10 mm,6191234567897
             [6, 'unit_price_gross', 'invalid_price'],
             [7, 'default_tax_codes', 'unknown_tax_code'],
             [8, 'default_tax_codes', 'tax_on_document'],
-        ], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $rejections));
+        ], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $rejections));
         self::assertSame([['gross' => '9.999', 'below' => '9.998', 'above' => '10.000'], ['max' => 3]], [$rejections[0][3], $rejections[2][3]]);
     }
 
@@ -765,7 +765,7 @@ Cheville 10 mm,6191234567897
             [2, 'cost_price_gross', 'cost_net_and_gross'],
             [3, 'cost_price_gross', 'cost_gross_without_vat'],
             [4, 'cost_price_gross', 'invalid_price'],
-        ], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
+        ], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
     }
 
     /**
@@ -801,10 +801,10 @@ Cheville 10 mm,6191234567897
         $file = "reference,name,unit_code,default_tax_codes,active\nVIS-1,Vis 1,H87,TVA19,\nVIS-2,Vis 2,H87,TVA19,oui\n";
 
         $this->import($file, dryRun: true);
-        self::assertSame([[2, 'unit_price_net', 'value_required'], [3, 'unit_price_net', 'value_required']], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
+        self::assertSame([[2, 'unit_price_net', 'value_required'], [3, 'unit_price_net', 'value_required']], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
 
         $this->import($file, dryRun: true, switches: ['unpriced_inactive']);
-        self::assertSame([[3, 'unit_price_net', 'value_required']], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()), 'a row asking it active is not switched off behind its back');
+        self::assertSame([[3, 'unit_price_net', 'value_required']], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()), 'a row asking it active is not switched off behind its back');
 
         $this->import("reference,name,unit_code,default_tax_codes\nVIS-1,Vis 1,H87,TVA19\n", switches: ['unpriced_inactive']);
 
@@ -839,7 +839,7 @@ Cheville 10 mm,6191234567897
 
         self::assertSame([true, null], $this->switchDefault('unpriced_inactive'));
         $this->import("reference,name,unit_code,default_tax_codes\nVIS-1,Vis 1,H87,TVA19\n", dryRun: true);
-        self::assertSame([[2, 'unit_price_net', 'value_required']], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
+        self::assertSame([[2, 'unit_price_net', 'value_required']], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
     }
 
     /** A price under the cost is pointed out by default; a file may ask it refused, said only to whoever reads costs. */
@@ -851,7 +851,7 @@ Cheville 10 mm,6191234567897
 
         $this->import($file, dryRun: true, choices: ['below_cost' => 'refuse']);
 
-        self::assertSame([[2, 'unit_price_net', 'below_cost', ['cost' => '1.0000']]], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 4), $this->rejections()));
+        self::assertSame([[2, 'unit_price_net', 'below_cost', ['cost' => '1.0000']]], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 4), $this->rejections()));
 
         // Someone who may not read costs is told nothing of one, so a price they write is never refused for it.
         $this->import("reference,name,unit_code,unit_price_net,cost_price,default_tax_codes\nVIS-1,Vis 1,H87,1,1,TVA19\n");
@@ -872,7 +872,7 @@ Cheville 10 mm,6191234567897
         $file = "reference,name,unit_code,unit_price_net,cost_price,default_tax_codes\nVIS-1,Vis 1,H87,\"1,23456\",0.12345,TVA19\n";
 
         $this->import($file, dryRun: true);
-        self::assertSame([[2, 'unit_price_net', 'too_many_decimals'], [2, 'cost_price', 'too_many_decimals']], array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
+        self::assertSame([[2, 'unit_price_net', 'too_many_decimals'], [2, 'cost_price', 'too_many_decimals']], \array_map(static fn (array $rejection): array => \array_slice($rejection, 0, 3), $this->rejections()));
 
         $this->import($file, choices: ['excess_decimals' => 'round']);
 
@@ -964,7 +964,7 @@ Cheville 10 mm,6191234567897
         $reasons = function (): array {
             $this->em()->clear();
 
-            return array_map(static fn (ProductCheckReason $reason): string => $reason->value, $this->product('A-2')->checkReasons(self::everything()));
+            return \array_map(static fn (ProductCheckReason $reason): string => $reason->value, $this->product('A-2')->checkReasons(self::everything()));
         };
 
         $this->import("reference,name,unit_code,unit_price_gross,default_tax_codes\nA-2,Pièce 2,H87,9.99,TVA20\n");
@@ -1069,7 +1069,7 @@ Cheville 10 mm,6191234567897
     /** @return list<string> */
     private static function vendorNumbers(Product $product): array
     {
-        return array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $product->getVendors());
+        return \array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), $product->getVendors());
     }
 
     /** @return iterable<string, array{string, string, string, array<string, int|string>}> */
@@ -1181,7 +1181,7 @@ Cheville 10 mm,6191234567897
     /** @return list<array{string, string, int, string|null}> */
     private static function codesAndSuppliers(Product $product): array
     {
-        return array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $product->getBarcodes());
+        return \array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $product->getBarcodes());
     }
 
     /**
@@ -1365,7 +1365,7 @@ Cheville 10 mm,6191234567897
             [$reference],
         );
 
-        return array_map(static fn (mixed $quantity): string => \is_string($quantity) ? $quantity : '', $quantities);
+        return \array_map(static fn (mixed $quantity): string => \is_string($quantity) ? $quantity : '', $quantities);
     }
 
     /**
@@ -1444,7 +1444,7 @@ Cheville 10 mm,6191234567897
             [2, 'home_location', 'unknown_location'],
             [2, 'reorder_point', 'invalid_quantity'],
             [3, 'home_location', 'unknown_location'],
-        ], array_map(static fn (array $row): array => \array_slice($row, 0, 3), $this->rejections()));
+        ], \array_map(static fn (array $row): array => \array_slice($row, 0, 3), $this->rejections()));
     }
 
     /** A code no location has, and a code two establishments share: named, never guessed at. */
@@ -1467,7 +1467,7 @@ Cheville 10 mm,6191234567897
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -1505,7 +1505,7 @@ Cheville 10 mm,6191234567897
 
         self::assertResponseIsSuccessful();
         $columns = $this->arrayAt($this->json(), 'columns');
-        $keys = array_map(static fn (mixed $column): mixed => \is_array($column) ? ($column['key'] ?? null) : null, $columns);
+        $keys = \array_map(static fn (mixed $column): mixed => \is_array($column) ? ($column['key'] ?? null) : null, $columns);
         self::assertNotContains('home_location', $keys);
 
         $this->import(self::HEADER.",home_location\nVIS-6X40,Vis,goods,H87,,1.000,,,,,,Z1\n", dryRun: true);
@@ -1694,6 +1694,6 @@ Cheville 10 mm,6191234567897
     /** @return list<array{string, string, int}> */
     private static function codes(Product $product): array
     {
-        return array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity()], $product->getBarcodes());
+        return \array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity()], $product->getBarcodes());
     }
 }

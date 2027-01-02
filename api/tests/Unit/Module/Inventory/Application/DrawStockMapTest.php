@@ -104,7 +104,7 @@ final class DrawStockMapTest extends TestCase
         // The bay took over the rack's rectangle, so the one the bay had is erased and the rack is drawn nowhere.
         self::assertCount(1, $this->spots->ofArea($ground));
         self::assertNull($this->locations->get($this->company, $this->rack->getId())->getSpot());
-        self::assertSame([$this->bay->getId()->toRfc4122()], array_map(static fn (StockLocation $l): string => $l->getId()->toRfc4122(), $this->map->drawingsOf($this->company, $ground)));
+        self::assertSame([$this->bay->getId()->toRfc4122()], \array_map(static fn (StockLocation $l): string => $l->getId()->toRfc4122(), $this->map->drawingsOf($this->company, $ground)));
     }
 
     public function testALocationOfAnotherCompanyIsNotDrawnAndNoRectangleIsLeftBehind(): void
@@ -127,7 +127,7 @@ final class DrawStockMapTest extends TestCase
         $floor = $this->map->addFloor($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, '24', '15.5', $this->actor);
 
         self::assertSame(['24.000', '15.500'], [$floor->getWidthMetres(), $floor->getDepthMetres()]);
-        self::assertContains(ArrangeVenue::AREA_CREATED, array_map(static fn ($entry) => $entry->action, $this->audit->entries));
+        self::assertContains(ArrangeVenue::AREA_CREATED, \array_map(static fn ($entry) => $entry->action, $this->audit->entries));
     }
 
     public function testRevisingAFloorChangesItsSize(): void
@@ -138,7 +138,7 @@ final class DrawStockMapTest extends TestCase
         $floor = $this->map->reviseFloor($this->company, $ground, 'Rez-de-chaussée', 0, '30', '15', null, null, 35, $this->actor);
 
         self::assertSame(['30.000', '15.000'], [$floor->getWidthMetres(), $floor->getDepthMetres()]);
-        self::assertSame([ArrangeVenue::AREA_REVISED], array_map(static fn ($entry) => $entry->action, \array_slice($this->audit->entries, $before)));
+        self::assertSame([ArrangeVenue::AREA_REVISED], \array_map(static fn ($entry) => $entry->action, \array_slice($this->audit->entries, $before)));
     }
 
     public function testAFloorWithoutSurfaceIsRefusedOnTheSideAtFault(): void
@@ -216,7 +216,7 @@ final class DrawStockMapTest extends TestCase
     /** @return list<string> */
     private function drawnIds(Uuid $floorId): array
     {
-        return array_map(
+        return \array_map(
             static fn (StockLocation $location): string => (string) $location->getSpot()?->getId()->toRfc4122(),
             $this->map->drawingsOf($this->company, $floorId),
         );

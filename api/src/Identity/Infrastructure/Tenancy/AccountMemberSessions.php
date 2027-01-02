@@ -24,7 +24,7 @@ final readonly class AccountMemberSessions implements MemberSessions
 
     public function enteredIn(Uuid $userId, Uuid $companyId): array
     {
-        return array_map(
+        return \array_map(
             static fn (UserSession $session): MemberSession => new MemberSession($session->getId(), $session->getDevice(), $session->getAddress(), $session->getCreatedAt(), $session->getLastSeenAt()),
             $this->sessions->enteredIn($userId, $companyId),
         );

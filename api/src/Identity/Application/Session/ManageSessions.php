@@ -104,7 +104,7 @@ final readonly class ManageSessions implements DeclaresAuditActions
         );
         usort($live, static fn (UserSession $a, UserSession $b): int => $b->getLastSeenAt() <=> $a->getLastSeenAt());
 
-        return array_map(static fn (UserSession $session): SessionEntry => new SessionEntry($session, $session->isFor($currentSessionId)), $live);
+        return \array_map(static fn (UserSession $session): SessionEntry => new SessionEntry($session, $session->isFor($currentSessionId)), $live);
     }
 
     /** The session signed out: its record ends with it, in a unit of its own, so its connections are closed when it is stored. */

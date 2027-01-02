@@ -59,7 +59,7 @@ final readonly class DoctrineSettingRepository implements SettingRepository
             ->andWhere('s.level IN (:levels)')
             ->setParameter('company', $company->getId(), 'uuid')
             ->setParameter('key', $key)
-            ->setParameter('levels', array_map(static fn (SettingLevel $level): string => $level->value, $levels))
+            ->setParameter('levels', \array_map(static fn (SettingLevel $level): string => $level->value, $levels))
             ->getQuery()
             ->getResult();
 

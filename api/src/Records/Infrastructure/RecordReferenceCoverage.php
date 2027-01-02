@@ -34,7 +34,7 @@ final class RecordReferenceCoverage
     {
         $schema = new SchemaLinks($connection);
         $subjects = array_keys($catalogue->subjects());
-        $declared = array_map(static fn (RecordReference $reference): string => "$reference->table.$reference->column>".($reference->subject ?? '*'), $catalogue->references());
+        $declared = \array_map(static fn (RecordReference $reference): string => "$reference->table.$reference->column>".($reference->subject ?? '*'), $catalogue->references());
         $isDeclared = static fn (string $table, string $column, string $subject): bool => \in_array("$table.$column>$subject", $declared, true) || \in_array("$table.$column>*", $declared, true);
         $undeclared = static fn (string $table, string $column, string $subject): string => \sprintf('%s.%s names %s records and is not declared', $table, $column, $subject);
 

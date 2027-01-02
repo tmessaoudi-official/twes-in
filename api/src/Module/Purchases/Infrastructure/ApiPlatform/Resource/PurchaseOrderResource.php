@@ -413,14 +413,14 @@ final class PurchaseOrderResource
         }
         $resource->totalNet = $totals?->total;
         $resource->currencyScale = $scale;
-        $resource->receipts = array_map(static fn (GoodsReceipt $receipt): array => [
+        $resource->receipts = \array_map(static fn (GoodsReceipt $receipt): array => [
             'id' => $receipt->getId()->toRfc4122(),
             'receivedOn' => $receipt->getReceivedOn()->format('Y-m-d'),
             'supplierReference' => $receipt->getSupplierReference(),
             'receivedBy' => self::receivedBy($receipt),
             'receivedByDeletedAccount' => $receipt->receivedByDeletedAccount(),
             'cancelledAt' => $receipt->getCancelledAt()?->format(\DATE_ATOM),
-            'lines' => array_map(static fn (GoodsReceiptLine $line): array => [
+            'lines' => \array_map(static fn (GoodsReceiptLine $line): array => [
                 'orderLineId' => $line->getOrderLine()->getId()->toRfc4122(),
                 'locationId' => $line->getLocationId()->toRfc4122(),
                 'quantity' => $line->getQuantity(),

@@ -236,7 +236,7 @@ final class TaxIncludedDocumentsTest extends ApiTestCase
             fn (DataFinding $finding): bool => $finding->companyId?->equals($this->company->getId()) ?? false,
         );
 
-        return array_values(array_map(static fn (DataFinding $finding): string => "$finding->check: $finding->detail", $found));
+        return array_values(\array_map(static fn (DataFinding $finding): string => "$finding->check: $finding->detail", $found));
     }
 
     private function printed(string $documents, string $id): string
@@ -253,7 +253,7 @@ final class TaxIncludedDocumentsTest extends ApiTestCase
     private function assertRefused(string $field, string $reason): void
     {
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([[$field, $reason]], array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals()));
+        self::assertSame([[$field, $reason]], \array_map(static fn (array $refusal): array => [$refusal['propertyPath'], $refusal['reason']], $this->refusals()));
     }
 
     /**
@@ -314,7 +314,7 @@ final class TaxIncludedDocumentsTest extends ApiTestCase
 
         $line = ['description' => 'Vis', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '119', 'taxComponentIds' => [$vat->getId()->toRfc4122()]];
 
-        return ['customerId' => $this->customerId, 'lines' => array_map(static fn (int $quantity): array => $line + ['quantity' => (string) $quantity], range(1, $lines))]
+        return ['customerId' => $this->customerId, 'lines' => \array_map(static fn (int $quantity): array => $line + ['quantity' => (string) $quantity], range(1, $lines))]
             + ('invoices' === $documents ? ['documentTaxComponentIds' => []] : []);
     }
 

@@ -46,7 +46,7 @@ final readonly class CustomerCollectionProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): TraversablePaginator
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CustomerPermission::READ);
-        $regimes = array_map(static fn (CustomerTaxRegime $regime): string => $regime->getCode(), $this->regimes->for($company));
+        $regimes = \array_map(static fn (CustomerTaxRegime $regime): string => $regime->getCode(), $this->regimes->for($company));
         $search = CustomerSearchReader::read(Paging::parameters($context), Paging::text($operation), Paging::order($operation, CustomerSearch::SORTS), $company, $regimes);
 
         $scope = $this->checkScopes->of($company);

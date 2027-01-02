@@ -139,7 +139,7 @@ final class CreditNoteOnPaidInvoiceTest extends ApiTestCase
             static::getContainer()->get(RunDataChecks::class)->findings(),
             fn (DataFinding $finding): bool => $finding->companyId?->equals($this->company->getId()) ?? false,
         );
-        self::assertSame([], array_values(array_map(static fn (DataFinding $finding): string => "$finding->check: $finding->detail", $found)));
+        self::assertSame([], array_values(\array_map(static fn (DataFinding $finding): string => "$finding->check: $finding->detail", $found)));
     }
 
     public function testWhatTheInvoiceStillHasDueTakesTheWholeCreditAndNeedsNoDestination(): void

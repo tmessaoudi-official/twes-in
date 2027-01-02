@@ -37,6 +37,6 @@ final readonly class DemoAvailabilityProvider implements ProviderInterface
             return new DemoAvailability(false, []);
         }
 
-        return new DemoAvailability(true, array_map(static fn (string $country): DemoCountry => new DemoCountry($country, DemoCatalogue::of($country)->name), DemoSandbox::COUNTRIES));
+        return new DemoAvailability(true, \array_map(static fn (string $country): DemoCountry => new DemoCountry($country, DemoCatalogue::of($country)->name), DemoSandbox::COUNTRIES));
     }
 }

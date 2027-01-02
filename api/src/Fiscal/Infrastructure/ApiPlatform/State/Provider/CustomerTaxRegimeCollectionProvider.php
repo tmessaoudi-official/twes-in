@@ -35,11 +35,11 @@ final readonly class CustomerTaxRegimeCollectionProvider implements ProviderInte
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), FiscalPermission::READ);
 
-        return array_map(function (CustomerTaxRegime $regime): CustomerTaxRegimeResource {
+        return \array_map(function (CustomerTaxRegime $regime): CustomerTaxRegimeResource {
             $resource = new CustomerTaxRegimeResource();
             $resource->code = $regime->getCode();
             $resource->label = $this->translator->trans($regime->getLabelKey(), [], 'fiscal');
-            $resource->excludedFamilies = array_map(static fn (TaxFamily $family) => $family->value, $regime->getExcludedFamilies());
+            $resource->excludedFamilies = \array_map(static fn (TaxFamily $family) => $family->value, $regime->getExcludedFamilies());
             $resource->hasMention = null !== $regime->getMentionKey();
             $resource->sortOrder = $regime->getSortOrder();
 

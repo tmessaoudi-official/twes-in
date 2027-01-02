@@ -59,7 +59,7 @@ final class CustomerExportTest extends ApiTestCase
         self::assertStringContainsString('text/csv', (string) $this->client->getResponse()->headers->get('Content-Type'));
         self::assertStringContainsString('customers.csv', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
         // A byte order mark leads the file, so that Excel reads it as UTF-8.
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         $this->client->request('GET', $this->path().'/import-templates/customers.csv');
         self::assertSame(str_getcsv(ltrim(trim(explode("\n", $this->content())[0]), "\xEF\xBB\xBF"), escape: ''), $header, 'the export is a file the import reads back');
         self::assertCount(3, $lines, 'the header and the two customers');
@@ -87,12 +87,12 @@ final class CustomerExportTest extends ApiTestCase
 
         $lines = $this->csv('/exports/customers.csv');
 
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         $settings = ['payment_terms_days', 'credit_limit', 'document_language', 'exemption_reference'];
         $own = array_combine($header, str_getcsv($lines[1], escape: ''));
         $inherited = array_combine($header, str_getcsv($lines[2], escape: ''));
-        self::assertSame(['45', '12500.5', 'en', 'Article 13'], array_map(static fn (string $column): string => $own[$column] ?? '', $settings));
-        self::assertSame(['', '', '', ''], array_map(static fn (string $column): string => $inherited[$column] ?? '?', $settings));
+        self::assertSame(['45', '12500.5', 'en', 'Article 13'], \array_map(static fn (string $column): string => $own[$column] ?? '', $settings));
+        self::assertSame(['', '', '', ''], \array_map(static fn (string $column): string => $inherited[$column] ?? '?', $settings));
     }
 
     /**

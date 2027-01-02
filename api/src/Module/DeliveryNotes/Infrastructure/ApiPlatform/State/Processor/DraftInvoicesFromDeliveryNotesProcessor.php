@@ -52,14 +52,14 @@ final readonly class DraftInvoicesFromDeliveryNotesProcessor implements Processo
         }
 
         try {
-            $drafts = $this->invoicing->draftInvoices($company, array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), DeliveryNoteInvoicingSettings::invoicesEachParty($this->settings, $company));
+            $drafts = $this->invoicing->draftInvoices($company, \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), DeliveryNoteInvoicingSettings::invoicesEachParty($this->settings, $company));
         } catch (InvalidDeliveryNote|InvalidInvoice $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         } catch (DeliveryNoteTransitionRefused $conflict) {
             throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $conflict->getMessage(), $conflict->reason, $conflict->params, $conflict);
         }
         $answer = new InvoicesFromDeliveryNotesResource();
-        $answer->invoiceIds = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $drafts);
+        $answer->invoiceIds = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $drafts);
 
         return $answer;
     }

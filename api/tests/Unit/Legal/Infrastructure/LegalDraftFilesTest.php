@@ -22,7 +22,7 @@ final class LegalDraftFilesTest extends TestCase
     {
         $drafts = (new LegalDraftFiles(__DIR__.'/../../../../resources/legal', \App\Tests\Support\ShippedLanguages::legal()))->all();
 
-        $cookies = array_map(
+        $cookies = \array_map(
             static fn (LegalDraft $draft) => $draft->language,
             array_values(array_filter($drafts, static fn (LegalDraft $draft) => LegalPage::Cookies === $draft->page)),
         );
@@ -34,7 +34,7 @@ final class LegalDraftFilesTest extends TestCase
 
     public function testEveryPageShipsADraftInEveryLanguage(): void
     {
-        $shipped = array_map(
+        $shipped = \array_map(
             static fn (LegalDraft $draft) => $draft->page->value.'.'.$draft->language->value,
             self::drafts(),
         );

@@ -38,14 +38,14 @@ final readonly class QuoteInput
             $quote->getCustomer()->standingFor()->getId(),
             $quote->getEstablishment()->getId(),
             $quote->getHeader(),
-            array_map(static fn (QuoteLine $line): QuoteLineInput => new QuoteLineInput(
+            \array_map(static fn (QuoteLine $line): QuoteLineInput => new QuoteLineInput(
                 $line->getProduct()?->standingFor()->getId(),
                 $line->getDescription(),
                 $line->getQuantity(),
                 $line->getUnit()->getId(),
                 $line->getUnitPriceNet(),
                 $line->getDiscountRate(),
-                array_map(static fn (QuoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
+                \array_map(static fn (QuoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
                 $line->getDiscountAmount(),
             ), $quote->getLines()),
         );

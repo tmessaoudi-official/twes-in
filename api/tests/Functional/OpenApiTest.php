@@ -133,7 +133,7 @@ final class OpenApiTest extends KernelTestCase
             $named = $named[$key] ?? null;
         }
         self::assertIsArray($named);
-        $named = array_filter($named, is_string(...));
+        $named = array_filter($named, \is_string(...));
 
         $answered = self::codesTheIdentityContextAnswers();
 
@@ -335,7 +335,7 @@ final class OpenApiTest extends KernelTestCase
         $read = static::getContainer()->get(OpenApiFactoryInterface::class)()->getPaths()->getPath('/api/companies/{companyId}/settings')?->getGet();
         $chain = array_find($read?->getParameters() ?? [], static fn (Parameter $one): bool => 'chain' === $one->getName());
 
-        self::assertSame(array_map(static fn (SettingChain $one): string => $one->value, SettingChain::ofCompanies()), $chain?->getSchema()['enum'] ?? null);
+        self::assertSame(\array_map(static fn (SettingChain $one): string => $one->value, SettingChain::ofCompanies()), $chain?->getSchema()['enum'] ?? null);
     }
 
     public function testTheFacturXFilesAndWhyThereIsNoneAreInTheContract(): void
@@ -347,7 +347,7 @@ final class OpenApiTest extends KernelTestCase
             $operation = $paths->getPath('/api/companies/{companyId}/invoices/{invoiceId}'.$file)?->getGet();
             self::assertNotNull($operation, $file);
             $responses = $operation->getResponses() ?? [];
-            self::assertSame(['200', '401', '404', '409', '422'], array_values(array_intersect(['200', '401', '404', '409', '422'], array_map(strval(...), array_keys($responses)))), $file);
+            self::assertSame(['200', '401', '404', '409', '422'], array_values(array_intersect(['200', '401', '404', '409', '422'], \array_map(\strval(...), array_keys($responses)))), $file);
             $ok = $responses['200'] ?? null;
             self::assertInstanceOf(Response::class, $ok);
             self::assertArrayHasKey($type, $ok->getContent()?->getArrayCopy() ?? [], $file);
@@ -438,7 +438,7 @@ final class OpenApiTest extends KernelTestCase
             array_keys(array_flip(array_filter([
                 ...array_values((new \ReflectionClass(UnreadableImport::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)),
                 ...array_values((new \ReflectionClass(UnreadableSpreadsheet::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)),
-            ], is_string(...)))),
+            ], \is_string(...)))),
             $this->arrayAt($refusals, 'error')['enum'] ?? null,
         );
     }
@@ -550,7 +550,7 @@ final class OpenApiTest extends KernelTestCase
                 $codes = [...$codes, ...array_values(null === $constant ? $values : [$values[$constant]])];
             }
         }
-        $codes = array_values(array_unique(array_filter($codes, is_string(...))));
+        $codes = array_values(array_unique(array_filter($codes, \is_string(...))));
         sort($codes);
 
         return $codes;

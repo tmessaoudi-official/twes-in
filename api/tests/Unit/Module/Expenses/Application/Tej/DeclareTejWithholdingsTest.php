@@ -77,7 +77,7 @@ final class DeclareTejWithholdingsTest extends TestCase
         $declaration = $this->declare(2026, 9);
 
         self::assertSame(['1234567A', 'PM', 2026, 9, '1234567A-2026-09-0.xml'], [$declaration->declarant, $declaration->declarantCategory, $declaration->year, $declaration->month, $declaration->fileName()]);
-        self::assertSame([$exempt->getId()->toRfc4122(), $bought->getId()->toRfc4122()], array_map(static fn ($certificate) => $certificate->reference, $declaration->certificates), 'this month\'s payments by day; neither last month\'s, next month\'s, nor one nobody declares');
+        self::assertSame([$exempt->getId()->toRfc4122(), $bought->getId()->toRfc4122()], \array_map(static fn ($certificate) => $certificate->reference, $declaration->certificates), 'this month\'s payments by day; neither last month\'s, next month\'s, nor one nobody declares');
 
         $certificate = $declaration->certificates[1];
         self::assertSame(['7654321B', 'PM', 'Société Tunisienne de Matériel & Gros', '4, rue de Marseille, 1000 Tunis', 'achats@sotumag.tn', '+216 71 000 000'], [$certificate->beneficiary, $certificate->beneficiaryCategory, $certificate->beneficiaryName, $certificate->beneficiaryAddress, $certificate->beneficiaryEmail, $certificate->beneficiaryPhone]);
@@ -115,7 +115,7 @@ final class DeclareTejWithholdingsTest extends TestCase
         // 1010 with FODEC at 19 % is 191.900, 1201.900 in all, 1.5 % of it 18.0285 → 18.029; 200 at 7 % is 214.000, 3.210.
         self::assertSame(
             [['19', 1010000, 191900, 1201900, 18029, 1183871], ['7', 200000, 14000, 214000, 3210, 210790]],
-            array_map(static fn ($operation): array => [$operation->vatRate, $operation->amountNet, $operation->vatAmount, $operation->amountGross, $operation->withheld, $operation->netPaid], $certificates[0]->operations),
+            \array_map(static fn ($operation): array => [$operation->vatRate, $operation->amountNet, $operation->vatAmount, $operation->amountGross, $operation->withheld, $operation->netPaid], $certificates[0]->operations),
         );
         self::assertSame('21.239', $expense->getWithholdingAmount(), 'what the payment withheld is what the certificate declares');
         self::assertSame(['amountNet' => 1210000, 'vatAmount' => 205900, 'amountGross' => 1415900, 'withheld' => 21239, 'netPaid' => 1394661], $certificates[0]->totals(), 'the stamp is in no operation');
@@ -143,7 +143,7 @@ final class DeclareTejWithholdingsTest extends TestCase
 
         self::assertSame(
             [[1000950, 10009, 990941], [107000, 1070, 105930]],
-            array_map(static fn ($operation): array => [$operation->amountGross, $operation->withheld, $operation->netPaid], $certificate->operations),
+            \array_map(static fn ($operation): array => [$operation->amountGross, $operation->withheld, $operation->netPaid], $certificate->operations),
             'the millime is the largest part\'s, what the other withheld untouched',
         );
         self::assertSame(11079, $certificate->totals()['withheld']);
@@ -211,7 +211,7 @@ final class DeclareTejWithholdingsTest extends TestCase
 
         $refused = $this->refused(2026, 9)->expenses;
 
-        self::assertSame([['Kiosque du Lac', ['vendor_matricule_missing', 'vendor_address_missing', 'vendor_email_unaccepted']]], array_map(static fn (array $expense): array => [$expense['vendorName'], $expense['problems']], $refused));
+        self::assertSame([['Kiosque du Lac', ['vendor_matricule_missing', 'vendor_address_missing', 'vendor_email_unaccepted']]], \array_map(static fn (array $expense): array => [$expense['vendorName'], $expense['problems']], $refused));
     }
 
     public function testACompanyWithoutItsMatriculeOrOutsideTunisiaOrWithNothingToDeclareIsRefused(): void

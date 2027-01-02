@@ -34,6 +34,6 @@ final readonly class PurchaseReceiverPickProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), PurchaseOrderPermission::RECEIVE);
 
-        return array_map(PurchaseReceiverPickResource::of(...), $this->receivers->offered($company, $this->guard->account()->getId()));
+        return \array_map(PurchaseReceiverPickResource::of(...), $this->receivers->offered($company, $this->guard->account()->getId()));
     }
 }

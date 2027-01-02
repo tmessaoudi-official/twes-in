@@ -373,7 +373,7 @@ final class DataErasureStockTest extends ApiTestCase
     {
         $names = array_flip($this->ids);
 
-        $after = array_map(static fn (array $row): array => [
+        $after = \array_map(static fn (array $row): array => [
             \is_string($row['source_type']) ? $row['source_type'] : '',
             $names[\is_string($row['product_id']) ? $row['product_id'] : ''] ?? '',
             \is_string($row['quantity']) ? $row['quantity'] : '',

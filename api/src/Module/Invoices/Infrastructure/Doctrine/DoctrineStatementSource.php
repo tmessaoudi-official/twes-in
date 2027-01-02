@@ -74,7 +74,7 @@ final readonly class DoctrineStatementSource implements StatementSource
             self::TYPES,
         );
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             'day' => new \DateTimeImmutable(self::text($row['day'])),
             'kind' => self::text($row['kind']),
             'number' => self::text($row['number']),

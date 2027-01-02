@@ -78,7 +78,7 @@ final readonly class StockMoveFailureWatch implements DeclaresWatch
             ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::MOVE_FAILED, self::text($row['document_id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::MOVE_FAILED, self::text($row['document_id']), [
             'number' => self::text($row['number']),
             'move' => self::text($row['move']),
             'date' => self::text($row['failed_on']),

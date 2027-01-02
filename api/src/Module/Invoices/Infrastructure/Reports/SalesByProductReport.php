@@ -126,7 +126,7 @@ final readonly class SalesByProductReport implements DeclaresReport
         );
         $costing = ($context->may)(ProductPermission::COST_READ);
 
-        return array_map(static function (array $row) use ($costing, $apart, $before): ReportRow {
+        return \array_map(static function (array $row) use ($costing, $apart, $before): ReportRow {
             $named = null !== $row['product_id'];
             $cells = [
                 'product' => $named ? self::text($row['name']) : null,
@@ -172,7 +172,7 @@ final readonly class SalesByProductReport implements DeclaresReport
             $types,
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['document']),
             null === $row['number'] ? null : self::text($row['number']),

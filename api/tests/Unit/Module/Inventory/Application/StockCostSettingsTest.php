@@ -24,7 +24,7 @@ final class StockCostSettingsTest extends TestCase
 
         self::assertSame([StockCostSettings::COST_ON_RECEIVE, StockCostSettings::IMPORT_COST_FALLBACK], array_keys($definitions));
         $receive = $definitions[StockCostSettings::COST_ON_RECEIVE];
-        self::assertSame(array_map(static fn (CostOnReceive $mode): string => $mode->value, CostOnReceive::cases()), $receive->choices, 'the label gate reads them from the source, so they are written out and this keeps them equal');
+        self::assertSame(\array_map(static fn (CostOnReceive $mode): string => $mode->value, CostOnReceive::cases()), $receive->choices, 'the label gate reads them from the source, so they are written out and this keeps them equal');
         self::assertSame(CostOnReceive::Suggest->value, $receive->default, 'a company chooses automatic costing, it is never done to it');
         // A stock addition naming no cost takes the product's, as before the setting, unless the company says otherwise.
         $fallback = $definitions[StockCostSettings::IMPORT_COST_FALLBACK];

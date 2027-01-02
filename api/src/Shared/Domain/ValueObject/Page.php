@@ -30,6 +30,6 @@ final readonly class Page
      */
     public function map(callable $map): self
     {
-        return new self(array_map($map, $this->items), $this->total, $this->request);
+        return new self(\array_map($map, $this->items), $this->total, $this->request);
     }
 }

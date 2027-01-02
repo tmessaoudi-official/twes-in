@@ -35,7 +35,7 @@ final class InMemoryQuotes implements QuoteRepository
 
     public function statusCounts(Uuid $companyId, QuoteSearch $search): array
     {
-        $counts = array_fill_keys(array_map(static fn (QuoteStatus $status): string => $status->value, QuoteStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (QuoteStatus $status): string => $status->value, QuoteStatus::cases()), 0);
         $mine = $this->ofCompany($companyId);
         foreach ($mine as $quote) {
             ++$counts[$quote->getStatus()->value];
@@ -46,7 +46,7 @@ final class InMemoryQuotes implements QuoteRepository
 
     public function invoiceIds(Uuid $companyId): array
     {
-        return array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => QuoteStatus::Accepted === $quote->getStatus() ? $quote->getInvoiceId() : null, $this->ofCompany($companyId))));
+        return array_values(array_filter(\array_map(static fn (Quote $quote): ?Uuid => QuoteStatus::Accepted === $quote->getStatus() ? $quote->getInvoiceId() : null, $this->ofCompany($companyId))));
     }
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Quote
@@ -67,7 +67,7 @@ final class InMemoryQuotes implements QuoteRepository
 
     public function ofLineIdsInCompany(array $lineIds, Uuid $companyId, bool $locked): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
         $found = [];
         foreach ($this->ofCompany($companyId) as $quote) {
             foreach ($quote->getLines() as $line) {

@@ -57,15 +57,15 @@ final readonly class InvoiceFigures
             $totals->subtotalNet,
             $totals->documentDiscount,
             $totals->netAfterDocumentDiscount,
-            array_map($tax, $totals->taxes),
+            \array_map($tax, $totals->taxes),
             $totals->totalTax,
-            array_map(static fn (ChargeTotal $charge): array => ['code' => $charge->code, 'amount' => $charge->amount], $totals->fixedCharges),
+            \array_map(static fn (ChargeTotal $charge): array => ['code' => $charge->code, 'amount' => $charge->amount], $totals->fixedCharges),
             $totals->total,
-            array_map($tax, $totals->withholdings),
-            Decimal::format(Decimal::sum(array_map(static fn (TaxTotal $each) => Decimal::of($each->amount), $totals->withholdings)), $scale),
+            \array_map($tax, $totals->withholdings),
+            Decimal::format(Decimal::sum(\array_map(static fn (TaxTotal $each) => Decimal::of($each->amount), $totals->withholdings)), $scale),
             $totals->amountDue,
-            array_map(static function (LineTotals $line) use ($scale): array {
-                $lineTax = Decimal::round(Decimal::sum(array_map(static fn (LineTax $each) => Decimal::of($each->amount), $line->taxes)), $scale);
+            \array_map(static function (LineTotals $line) use ($scale): array {
+                $lineTax = Decimal::round(Decimal::sum(\array_map(static fn (LineTax $each) => Decimal::of($each->amount), $line->taxes)), $scale);
 
                 return ['net' => $line->net, 'tax' => Decimal::format($lineTax, $scale), 'gross' => Decimal::format(Decimal::sum([Decimal::of($line->net), $lineTax]), $scale)];
             }, $totals->lines),
@@ -101,14 +101,14 @@ final readonly class InvoiceFigures
             self::text($stored, 'subtotalNet'),
             self::text($stored, 'documentDiscount'),
             self::text($stored, 'totalNet'),
-            array_map($rated, self::rows($stored, 'taxes')),
+            \array_map($rated, self::rows($stored, 'taxes')),
             self::text($stored, 'totalTax'),
-            array_map(static fn (array $each): array => ['code' => self::text($each, 'code'), 'amount' => self::text($each, 'amount')], self::rows($stored, 'fixedTaxes')),
+            \array_map(static fn (array $each): array => ['code' => self::text($each, 'code'), 'amount' => self::text($each, 'amount')], self::rows($stored, 'fixedTaxes')),
             self::text($stored, 'total'),
-            array_map($rated, self::rows($stored, 'withholdings')),
+            \array_map($rated, self::rows($stored, 'withholdings')),
             self::text($stored, 'withholdingAmount'),
             self::text($stored, 'amountDue'),
-            array_map(static fn (array $each): array => ['net' => self::text($each, 'net'), 'tax' => self::text($each, 'tax'), 'gross' => self::text($each, 'gross')], self::rows($stored, 'lines')),
+            \array_map(static fn (array $each): array => ['net' => self::text($each, 'net'), 'tax' => self::text($each, 'tax'), 'gross' => self::text($each, 'gross')], self::rows($stored, 'lines')),
             savings: isset($stored['savings']) ? self::text($stored, 'savings') : null,
         );
     }
@@ -165,12 +165,12 @@ final readonly class InvoiceFigures
             $amount($this->totalNet),
             self::rated($this->taxes, $scale),
             $amount($this->totalTax),
-            array_map(static fn (array $charge): array => ['code' => $charge['code'], 'amount' => $amount($charge['amount'])], $this->fixedTaxes),
+            \array_map(static fn (array $charge): array => ['code' => $charge['code'], 'amount' => $amount($charge['amount'])], $this->fixedTaxes),
             $amount($this->total),
             self::rated($this->withholdings, $scale),
             $amount($this->withholdingAmount),
             $amount($this->amountDue),
-            array_map(static fn (array $line): array => ['net' => $amount($line['net']), 'tax' => $amount($line['tax']), 'gross' => $amount($line['gross'])], $this->lines),
+            \array_map(static fn (array $line): array => ['net' => $amount($line['net']), 'tax' => $amount($line['tax']), 'gross' => $amount($line['gross'])], $this->lines),
             $amount($this->amountPaid),
             $amount($this->amountCredited),
             null === $this->savings ? null : $amount($this->savings),
@@ -184,7 +184,7 @@ final readonly class InvoiceFigures
      */
     private static function rated(array $taxes, int $scale): array
     {
-        return array_map(static fn (array $each): array => [
+        return \array_map(static fn (array $each): array => [
             'code' => $each['code'],
             'rate' => $each['rate'],
             'base' => Decimal::format(Decimal::of($each['base']), $scale),

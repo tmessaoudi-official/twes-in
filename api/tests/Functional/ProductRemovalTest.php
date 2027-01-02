@@ -181,7 +181,7 @@ final class ProductRemovalTest extends ApiTestCase
         $this->photoOf($product);
         $files = $this->em()->getConnection()->fetchAssociative('SELECT original_file_id, large_file_id, small_file_id FROM product_photo WHERE product_id = ?', [$product]);
         self::assertIsArray($files);
-        [$original, $large, $small] = array_values(array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail('A file id reads as text.'), $files));
+        [$original, $large, $small] = array_values(\array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail('A file id reads as text.'), $files));
         // Something else names the original: it must outlive the delete.
         $this->em()->getConnection()->insert('attachment', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'file_id' => $original, 'entity_type' => 'expense', 'entity_id' => Uuid::v7()->toRfc4122(), 'created_at' => '2026-10-20 08:00:00']);
         $keys = $this->em()->getConnection()->fetchAllKeyValue('SELECT id, storage_key FROM file WHERE id IN (?, ?, ?)', [$original, $large, $small]);

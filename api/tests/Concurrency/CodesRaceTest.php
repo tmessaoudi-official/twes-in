@@ -77,9 +77,9 @@ final class CodesRaceTest extends SaleRaceTestCase
         $this->customer(); // the preset's regimes, which a customer names, synced as at start
         $outcomes = Race::run($step, 2, ['company' => $this->company->getId()->toRfc4122(), 'number' => $number]);
 
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
-        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         $refusals = '/'.preg_quote(self::shortName($taken), '/').'|'.preg_quote(self::shortName(UniqueConstraintViolationException::class), '/').'/';
         foreach ($outcomes as $outcome) {
             if (Outcome::ERROR === $outcome->kind) {

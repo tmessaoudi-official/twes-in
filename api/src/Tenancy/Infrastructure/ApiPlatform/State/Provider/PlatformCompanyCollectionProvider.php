@@ -44,7 +44,7 @@ final readonly class PlatformCompanyCollectionProvider implements ProviderInterf
             Paging::order($operation, CompanySearch::SORTS),
         );
         $page = $this->companies->search($search, $this->paging->request($operation, $context));
-        $standings = $this->standings->ofCompanies(array_map(static fn (PlatformCompanyView $view): Uuid => Uuid::fromString($view->id), $page->items));
+        $standings = $this->standings->ofCompanies(\array_map(static fn (PlatformCompanyView $view): Uuid => Uuid::fromString($view->id), $page->items));
 
         return $this->paging->paginator($page, static fn (PlatformCompanyView $view): PlatformCompanyResource => PlatformCompanyResource::of($view, $standings[$view->id] ?? null));
     }

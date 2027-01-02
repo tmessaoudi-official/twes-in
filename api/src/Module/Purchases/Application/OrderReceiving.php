@@ -37,7 +37,7 @@ final readonly class OrderReceiving
         $places = $this->places->placesOf($company, $establishmentId);
         $own = array_find($places, static fn (ReceivingPlace $place): bool => $place->isDefault)?->id;
         $lines = $order->getLines();
-        $named = $this->places->homesOf($company, $establishmentId, array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $lines));
+        $named = $this->places->homesOf($company, $establishmentId, \array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $lines));
 
         $homes = [];
         foreach ($lines as $line) {

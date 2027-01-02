@@ -58,7 +58,7 @@ final class PhotoRaceTest extends SaleRaceTestCase
             'first' => $first, 'lingerMs' => 600, 'signal' => random_int(1, 2_147_483_647),
         ]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         foreach ($outcomes as $outcome) {
             self::assertSame(Outcome::OK, $outcome->kind, $described);
         }

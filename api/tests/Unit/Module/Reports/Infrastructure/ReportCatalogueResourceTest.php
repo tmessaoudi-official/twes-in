@@ -19,7 +19,7 @@ final class ReportCatalogueResourceTest extends TestCase
     public function testTheDocumentNamesEveryColumnKind(): void
     {
         self::assertSame(
-            array_map(static fn (ReportColumnKind $kind): string => $kind->value, ReportColumnKind::cases()),
+            \array_map(static fn (ReportColumnKind $kind): string => $kind->value, ReportColumnKind::cases()),
             ReportCatalogueResource::COLUMNS['items']['properties']['kind']['enum'],
         );
     }

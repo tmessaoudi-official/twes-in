@@ -102,7 +102,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
             ->where('o.company = :company')->setParameter('company', $companyId, 'uuid')
             ->getQuery()->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     /**
@@ -117,14 +117,14 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         }
         $this->entityManager
             ->createQuery('SELECT o, l, u FROM '.PurchaseOrder::class.' o LEFT JOIN o.lines l LEFT JOIN l.unit u WHERE o.id IN (:ids)')
-            ->setParameter('ids', array_map(static fn (PurchaseOrder $order): string => $order->getId()->toRfc4122(), $orders), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (PurchaseOrder $order): string => $order->getId()->toRfc4122(), $orders), ArrayParameterType::STRING)
             ->getResult();
     }
 
     public function statusCounts(Uuid $companyId, PurchaseOrderSearch $search): array
     {
         // The chips narrow by status themselves, so whatever status the search carried is left aside.
-        $counts = array_fill_keys(array_map(static fn (PurchaseOrderStatus $status): string => $status->value, PurchaseOrderStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (PurchaseOrderStatus $status): string => $status->value, PurchaseOrderStatus::cases()), 0);
         /** @var list<array{status: PurchaseOrderStatus, total: int|string}> $rows the column is mapped to the enum */
         $rows = $this->filtered($companyId, $search->withoutStatus())
             ->select('o.status AS status', 'COUNT(o.id) AS total')->groupBy('o.status')
@@ -149,7 +149,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         $words = TypedText::trimmed($search->text ?? '');
         if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->vendorsNamed) {
             $query->andWhere(self::MATCHES_WORDS_OR_VENDORS)->setParameter('text', SearchText::escapeLike($words))
-                ->setParameter('vendorsNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendorsNamed), ArrayParameterType::STRING);
+                ->setParameter('vendorsNamed', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendorsNamed), ArrayParameterType::STRING);
         } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
@@ -171,7 +171,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         }
         if ([] !== $search->vendors) {
             $query->andWhere('o.vendorId IN (:vendorIds)')
-                ->setParameter('vendorIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendors), ArrayParameterType::STRING);
+                ->setParameter('vendorIds', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendors), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'o.issueDate', 'issued', $search->issueDate);
         Intervals::days($query, 'o.expectedOn', 'expected', $search->expectedOn);
@@ -186,7 +186,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
      */
     private static function values(array $statuses): array
     {
-        return array_values(array_map(static fn (PurchaseOrderStatus $each): string => $each->value, $statuses));
+        return array_values(\array_map(static fn (PurchaseOrderStatus $each): string => $each->value, $statuses));
     }
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?PurchaseOrder
@@ -225,7 +225,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
             ['member' => $memberId->toRfc4122()],
         );
 
-        return array_map(static fn (array $row): array => ['id' => Uuid::fromString(Rows::text($row['id'])), 'companyId' => Uuid::fromString(Rows::text($row['company_id']))], $rows);
+        return \array_map(static fn (array $row): array => ['id' => Uuid::fromString(Rows::text($row['id'])), 'companyId' => Uuid::fromString(Rows::text($row['company_id']))], $rows);
     }
 
     public function numberTaken(Uuid $companyId, string $number): bool

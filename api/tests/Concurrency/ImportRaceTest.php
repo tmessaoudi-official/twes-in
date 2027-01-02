@@ -52,8 +52,8 @@ final class ImportRaceTest extends SaleRaceTestCase
     {
         $outcomes = Race::run(ImportFileAndLinger::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'subject' => 'opening-stock', 'mode' => 'upsert', 'actor' => $this->sellerId, 'csv' => "reference,stock_add\nART-001,5\n", 'lingerMs' => 400]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         $told = 0;
         foreach ($outcomes as $outcome) {
             self::assertIsArray($outcome->value, $described);
@@ -71,7 +71,7 @@ final class ImportRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ImportFileAndLinger::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'subject' => 'customers', 'mode' => 'create', 'actor' => $this->sellerId, 'csv' => "number,name\nCLI-0300,Atlas Bois\n", 'lingerMs' => 400]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
         $committed = array_filter($outcomes, static fn (Outcome $outcome): bool => Outcome::OK === $outcome->kind && \is_array($outcome->value) && true === ($outcome->value['committed'] ?? null));
         self::assertCount(1, $committed, "one run stores the file, the other stores nothing\n$described");
         self::assertSame(1, Rows::int($this->em()->getConnection()->fetchOne("SELECT count(*) FROM customer WHERE company_id = ? AND number = 'CLI-0300'", [$this->company->getId()->toRfc4122()])), 'the customer once');
@@ -97,8 +97,8 @@ final class ImportRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(ImportWhileSelling::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'job' => $job, 'products' => [$this->productId, $second], 'place' => $place, 'establishment' => $this->establishment(), 'invoice' => $invoice->toRfc4122()]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         $connection = $this->em()->getConnection();
         self::assertSame(['status' => 'done', 'reason' => null], $connection->fetchAssociative('SELECT status, reason FROM import_job WHERE id = ?', [$job]), 'the job the sale stopped is run again');
         self::assertSame(
@@ -131,8 +131,8 @@ final class ImportRaceTest extends SaleRaceTestCase
 
         $outcomes = Race::run(SaveARecordBeingImported::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'subject' => $subject, 'table' => $table, 'column' => $column, 'value' => $value, 'record' => $record, 'csv' => $csv, 'actor' => $this->sellerId]);
 
-        $described = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
+        $described = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe().' '.json_encode($outcome->value), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $described);
         self::assertSame('' === $csv ? true : [true, []], $outcomes[1]->value, $described);
         $row = $this->em()->getConnection()->fetchAssociative(\sprintf('SELECT * FROM %s WHERE id = ?', $table), [$record]);
         self::assertIsArray($row);

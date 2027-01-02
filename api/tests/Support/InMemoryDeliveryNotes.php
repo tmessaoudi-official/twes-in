@@ -58,7 +58,7 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
 
     public function statusCounts(Uuid $companyId, DeliveryNoteSearch $search): array
     {
-        $counts = array_fill_keys(array_map(static fn (DeliveryNoteStatus $status): string => $status->value, DeliveryNoteStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (DeliveryNoteStatus $status): string => $status->value, DeliveryNoteStatus::cases()), 0);
         $mine = $this->ofCompany($companyId);
         foreach ($mine as $note) {
             ++$counts[$note->getStatus()->value];
@@ -85,7 +85,7 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (DeliveryNote $note): bool => \in_array($note->getId()->toRfc4122(), $wanted, true)));
     }
@@ -97,13 +97,13 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
             static fn (DeliveryNote $note): bool => $note->getCompany()->getId()->equals($companyId) && null !== $note->getNumber() && null === $note->getPdfFile(),
         );
 
-        return \array_slice(array_values(array_map(static fn (DeliveryNote $note): array => ['id' => $note->getId(), 'number' => (string) $note->getNumber()], $found)), 0, $limit);
+        return \array_slice(array_values(\array_map(static fn (DeliveryNote $note): array => ['id' => $note->getId(), 'number' => (string) $note->getNumber()], $found)), 0, $limit);
     }
 
     public function lockedOfIdsInCompany(array $ids, Uuid $companyId): array
     {
         $this->assertLockable();
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (DeliveryNote $note): bool => \in_array($note->getId()->toRfc4122(), $wanted, true)));
     }
@@ -111,14 +111,14 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
     public function lockedOfLineIdsInCompany(array $lineIds, Uuid $companyId): array
     {
         $this->assertLockable();
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (DeliveryNote $note): bool => [] !== array_filter($note->getLines(), static fn (DeliveryNoteLine $line): bool => \in_array($line->getId()->toRfc4122(), $wanted, true))));
     }
 
     public function quoteLineQuantities(Uuid $companyId, array $quoteLineIds, ?Uuid $except = null, bool $deliveredOnly = false): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
         $sums = [];
         foreach ($this->ofCompany($companyId) as $note) {
             if (DeliveryNoteStatus::Cancelled === $note->getStatus() || ($deliveredOnly && DeliveryNoteStatus::Draft === $note->getStatus()) || (null !== $except && $note->getId()->equals($except))) {
@@ -137,7 +137,7 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
 
     public function invoiceLineQuantities(Uuid $companyId, array $invoiceLineIds, ?Uuid $except = null, bool $deliveredOnly = false): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceLineIds);
         $sums = [];
         foreach ($this->ofCompany($companyId) as $note) {
             if (DeliveryNoteStatus::Cancelled === $note->getStatus() || ($deliveredOnly && DeliveryNoteStatus::Draft === $note->getStatus()) || (null !== $except && $note->getId()->equals($except))) {
@@ -156,21 +156,21 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
 
     public function deliveringInvoiceLines(Uuid $companyId, array $invoiceLineIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceLineIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (DeliveryNote $note): bool => DeliveryNoteStatus::Cancelled !== $note->getStatus() && [] !== array_filter($note->getLines(), static fn (DeliveryNoteLine $line): bool => \in_array($line->getSourceInvoiceLineId()?->toRfc4122(), $wanted, true))));
     }
 
     public function delivering(Uuid $companyId, array $quoteLineIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (DeliveryNote $note): bool => DeliveryNoteStatus::Cancelled !== $note->getStatus() && [] !== array_filter($note->getLines(), static fn (DeliveryNoteLine $line): bool => \in_array($line->getSourceQuoteLineId()?->toRfc4122(), $wanted, true))));
     }
 
     public function quantitiesDelivering(Uuid $companyId, array $sourceLineIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $sourceLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $sourceLineIds);
         $lines = [];
         foreach ($this->ofCompany($companyId) as $note) {
             if (DeliveryNoteStatus::Cancelled === $note->getStatus()) {
@@ -192,7 +192,7 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
 
     public function linesDelivering(Uuid $companyId, array $quoteLineIds): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds);
         $lines = [];
         foreach ($this->ofCompany($companyId) as $note) {
             foreach ($note->getLines() as $line) {

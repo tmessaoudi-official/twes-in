@@ -65,7 +65,7 @@ final class SettingDefinitionTest extends TestCase
     /** Each refusal a definition can answer, with its parameters: what the screens' texts are held to. */
     public function testADefinitionNamesEveryRefusalItCanAnswer(): void
     {
-        $reasons = static fn (SettingDefinition $definition): array => array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $definition->refusals());
+        $reasons = static fn (SettingDefinition $definition): array => \array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $definition->refusals());
 
         self::assertSame([['not_a_whole_number', []], ['whole_number_between', ['min' => 0, 'max' => 365]]], $reasons(self::of(SettingType::Int, 30, min: 0, max: 365)));
         self::assertSame([['invalid_value', []], ['invalid_value', []], ['invalid_text', ['max' => 3]], ['invalid_unit_code', []]], $reasons(self::of(SettingType::Text, 'C62', maxLength: 3, pattern: '/^[A-Z0-9]{3}$/')));
@@ -133,7 +133,7 @@ final class SettingDefinitionTest extends TestCase
 
         self::assertSame(['light', 'dim'], $several->normalize(['dim', 'light', 'dim']));
         self::assertSame([], $several->normalize([]));
-        self::assertSame([['unknown_choice', []]], array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $several->refusals()));
+        self::assertSame([['unknown_choice', []]], \array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $several->refusals()));
     }
 
     public function testSeveralChoicesDeclareTheirChoices(): void

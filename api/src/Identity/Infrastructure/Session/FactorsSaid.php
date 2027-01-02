@@ -52,7 +52,7 @@ final readonly class FactorsSaid
                 $moved[] = $entity->getUser();
             }
         }
-        foreach (array_unique(array_map(static fn (User $user): string => $user->getId()->toRfc4122(), $moved)) as $id) {
+        foreach (array_unique(\array_map(static fn (User $user): string => $user->getId()->toRfc4122(), $moved)) as $id) {
             $this->session->said(Uuid::fromString($id), SessionChanges::FACTORS);
         }
     }

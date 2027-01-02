@@ -48,7 +48,7 @@ final class StockOnHandTest extends ApiTestCase
         }
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->flush();
-        [$this->laptop, $this->keyboard, $this->delivery] = array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$laptop, $keyboard, $delivery]);
+        [$this->laptop, $this->keyboard, $this->delivery] = \array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$laptop, $keyboard, $delivery]);
         $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['company.read', 'stock.read', 'stock.write', 'product.read'], 'keeper');
         $this->createUser('clerk@twes.local', 'password-1234', $this->company, ['company.read', 'invoice.read', 'invoice.write', 'product.read'], 'clerk');
         $this->login('keeper@twes.local', 'password-1234');
@@ -170,7 +170,7 @@ final class StockOnHandTest extends ApiTestCase
     /** @param list<string> $ids */
     private function onHand(array $ids): string
     {
-        return $this->path('stock-options/on-hand').'?'.implode('&', array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
+        return $this->path('stock-options/on-hand').'?'.implode('&', \array_map(static fn (string $id): string => 'ids[]='.$id, $ids));
     }
 
     private function path(string $resource): string

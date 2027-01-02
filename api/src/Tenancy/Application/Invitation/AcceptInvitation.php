@@ -195,7 +195,9 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
      *
      * @return array{displayName: string, passwordHash: string, breachChecked: bool}
      *
-     * @throws AccountDetailsRequired|PasswordBreached|NewPasswordRefused
+     * @throws AccountDetailsRequired
+     * @throws PasswordBreached
+     * @throws NewPasswordRefused
      */
     private function newAccount(AcceptRequest $request): array
     {

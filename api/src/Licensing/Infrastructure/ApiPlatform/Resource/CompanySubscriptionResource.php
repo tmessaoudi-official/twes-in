@@ -144,7 +144,7 @@ final class CompanySubscriptionResource
         $resource->price = $terms->price;
         $resource->currency = $terms->currency;
         $resource->openPayment = null === $open ? null : PaymentDeclarationResource::of($open);
-        $resource->payments = array_map(PaymentDeclarationResource::of(...), $payments);
+        $resource->payments = \array_map(PaymentDeclarationResource::of(...), $payments);
         $resource->canDeclare = $mayPay && null === $open;
         $resource->canWithdraw = $mayPay && null !== $open;
 

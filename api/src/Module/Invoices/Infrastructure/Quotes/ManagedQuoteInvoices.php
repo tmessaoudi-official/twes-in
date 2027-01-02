@@ -143,13 +143,13 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             $groups = [];
             foreach ($quote->getLines() as $index => $line) {
                 $worked = $whole->lines[$index] ?? throw new \LogicException('The quote is totalled line by line.');
-                $taxes = array_map(static fn (QuoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes());
-                $key = implode(',', array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $taxes));
+                $taxes = \array_map(static fn (QuoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes());
+                $key = implode(',', \array_map(static fn (TaxComponent $tax): string => $tax->getId()->toRfc4122(), $taxes));
                 $groups[$key] ??= [$taxes, Decimal::zero()];
                 $groups[$key][1] = $groups[$key][1]->add(Decimal::of($worked->net)->sub(Decimal::of($worked->documentDiscount)));
             }
             $groups = array_values($groups);
-            $exact = array_map(static fn (array $group): Number => $group[1]->mul($share, Decimal::WORKING_SCALE), $groups);
+            $exact = \array_map(static fn (array $group): Number => $group[1]->mul($share, Decimal::WORKING_SCALE), $groups);
             $nets = Decimal::allocate(Decimal::round(Decimal::sum($exact), $scale), $exact, $scale);
 
             $taken = Decimal::zero();
@@ -231,9 +231,9 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
 
     public function goodsAlreadyOut(Company $company, array $quotes): array
     {
-        $standing = $this->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
+        $standing = $this->standing($company, array_values(array_filter(\array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
         $open = array_values(array_filter($quotes, static fn (Quote $quote): bool => !isset($standing[$quote->getInvoiceId()?->toRfc4122() ?? ''])));
-        $gone = array_map(fn (array $before): array => $this->goodsOut->gone(...$before), $this->goneBefore($company, $open));
+        $gone = \array_map(fn (array $before): array => $this->goodsOut->gone(...$before), $this->goneBefore($company, $open));
         $out = [];
         foreach ($quotes as $quote) {
             $left = $gone[$quote->getId()->toRfc4122()] ?? [];
@@ -266,7 +266,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
             return null;
         }
 
-        return OperationCategory::ofProducts(array_map(static fn (QuoteLine $line): ?Product => $line->getProduct(), $quote->getLines()));
+        return OperationCategory::ofProducts(\array_map(static fn (QuoteLine $line): ?Product => $line->getProduct(), $quote->getLines()));
     }
 
     /**
@@ -319,13 +319,13 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
      */
     private function goneBefore(Company $company, array $quotes): array
     {
-        $ids = array_merge(...array_map(static fn (Quote $quote): array => $quote->getInvoiceIds(), $quotes));
+        $ids = array_merge(...\array_map(static fn (Quote $quote): array => $quote->getInvoiceIds(), $quotes));
         $given = [];
         foreach ([] === $ids ? [] : $this->invoices->withCorrectionsOfIdsInCompany($ids, $company->getId()) as $invoice) {
             $given[$invoice->getId()->toRfc4122()] = $invoice;
         }
         $issued = [];
-        foreach ($this->invoices->issuedOfQuotes($company->getId(), array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes)) as $invoice) {
+        foreach ($this->invoices->issuedOfQuotes($company->getId(), \array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes)) as $invoice) {
             $issued[$invoice->getQuoteId()?->toRfc4122() ?? throw new \LogicException('An invoice drafted from a quote names it.')][$invoice->getId()->toRfc4122()] = $invoice;
         }
         $before = [];
@@ -357,17 +357,17 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
      */
     private function linesOf(Quote $quote, ?GoodsStillOut $out = null): array
     {
-        $leftWith = array_map(static fn (QuoteLine $line): ?Uuid => $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity()), $quote->getLines());
+        $leftWith = \array_map(static fn (QuoteLine $line): ?Uuid => $out?->take($line->getProduct(), $line->getUnit(), $line->getQuantity()), $quote->getLines());
 
         // The quote keeps the product it offered; the invoice drafted from it names the one that product stands for now.
-        return array_map(static fn (QuoteLine $line, ?Uuid $leftWithLineId): InvoiceLineDetails => new InvoiceLineDetails(
+        return \array_map(static fn (QuoteLine $line, ?Uuid $leftWithLineId): InvoiceLineDetails => new InvoiceLineDetails(
             $line->getProduct()?->standingFor(),
             $line->getDescription(),
             $line->getQuantity(),
             $line->getUnit(),
             $line->getUnitPriceNet(),
             $line->getDiscountRate(),
-            array_map(static fn (QuoteLineTax $tax) => $tax->getTaxComponent(), $line->getTaxes()),
+            \array_map(static fn (QuoteLineTax $tax) => $tax->getTaxComponent(), $line->getTaxes()),
             discountAmount: $line->getDiscountAmount(),
             leftWithLineId: $leftWithLineId,
             alreadyOut: null !== $leftWithLineId,

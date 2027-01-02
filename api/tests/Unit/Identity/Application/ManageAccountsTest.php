@@ -81,7 +81,7 @@ final class ManageAccountsTest extends TestCase
 
         $found = $this->accounts->search(new AccountSearch('ACME'), new PageRequest(1, 50));
 
-        self::assertSame(['nadia@acme.test', 'zoe@elsewhere.test'], array_map(static fn ($a) => $a->email, $found->items));
+        self::assertSame(['nadia@acme.test', 'zoe@elsewhere.test'], \array_map(static fn ($a) => $a->email, $found->items));
         self::assertSame(2, $found->total);
         self::assertSame('Nadia', $found->items[0]->displayName);
         self::assertTrue($found->items[0]->active);
@@ -98,7 +98,7 @@ final class ManageAccountsTest extends TestCase
 
         $found = $this->accounts->search(new AccountSearch('acme'), new PageRequest(1, 50));
 
-        self::assertSame(['nadia@acme.test'], array_map(static fn ($a) => $a->email, $found->items));
+        self::assertSame(['nadia@acme.test'], \array_map(static fn ($a) => $a->email, $found->items));
         self::assertSame(1, $found->total);
     }
 
@@ -183,7 +183,7 @@ final class ManageAccountsTest extends TestCase
     /** @param list<string> $actions */
     private function assertAudited(array $actions, User $user): void
     {
-        self::assertSame($actions, array_map(static fn ($e) => $e->action, $this->audit->entries));
+        self::assertSame($actions, \array_map(static fn ($e) => $e->action, $this->audit->entries));
         foreach ($this->audit->entries as $entry) {
             self::assertSame('user', $entry->entityType);
             self::assertTrue($user->getId()->equals($entry->entityId));

@@ -102,7 +102,7 @@ final class CategoryRemovalTest extends ApiTestCase
     {
         $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
-        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
+        $ids = \array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
         $refused = [['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $most]]];
 
         $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => $ids]);

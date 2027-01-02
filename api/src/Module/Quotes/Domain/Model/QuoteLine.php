@@ -125,7 +125,7 @@ class QuoteLine implements CompanyOwned
             $this->unit->getId()->toRfc4122(),
             $this->unitPriceNet,
             $this->discountRate,
-            array_map(static fn (QuoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
+            \array_map(static fn (QuoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
             $this->discountAmount,
         ];
     }

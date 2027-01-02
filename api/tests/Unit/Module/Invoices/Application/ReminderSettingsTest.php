@@ -38,7 +38,7 @@ final class ReminderSettingsTest extends TestCase
     public function testTheStageIsTheHighestReached(): void
     {
         $stages = [7, 15, 30];
-        self::assertSame([0, 1, 1, 2, 3, 3], array_map(static fn (int $days): int => RemindLateInvoices::stageFor($stages, $days), [6, 7, 14, 15, 30, 400]));
+        self::assertSame([0, 1, 1, 2, 3, 3], \array_map(static fn (int $days): int => RemindLateInvoices::stageFor($stages, $days), [6, 7, 14, 15, 30, 400]));
         self::assertSame(0, RemindLateInvoices::stageFor([], 90), 'no calendar, no stage');
     }
 }

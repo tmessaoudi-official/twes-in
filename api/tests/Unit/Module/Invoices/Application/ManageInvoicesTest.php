@@ -213,7 +213,7 @@ final class ManageInvoicesTest extends TestCase
         self::assertTrue($invoice->getEstablishment()->isDefault(), 'an invoice without an establishment is the default one\'s');
         $line = $invoice->getLines()[0];
         self::assertSame(['Portable 14"', 'C62', '1250.0000', null], [$line->getDescription(), $line->getUnit()->getCode(), $line->getUnitPriceNet(), $line->getDiscountRate()]);
-        self::assertSame(['FODEC'], array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
+        self::assertSame(['FODEC'], \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $line->getTaxes()));
         $entry = $this->audit->entries[0];
         self::assertSame(['invoice', 'invoice.created', $actor, [], $this->company->getId()], [$entry->entityType, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId]);
     }
@@ -226,7 +226,7 @@ final class ManageInvoicesTest extends TestCase
 
         $invoice = $this->manage->create($this->company, $this->input($export, [new InvoiceLineInput($this->product(['FODEC', 'TVA19'])->getId(), null, '1')]), null);
 
-        self::assertSame([], array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'neither VAT nor FODEC on an exported line');
+        self::assertSame([], \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'neither VAT nor FODEC on an exported line');
         self::assertSame([], $this->documentTaxCodes($invoice->getDocumentTaxes()), 'no stamp on an export invoice');
     }
 
@@ -268,7 +268,7 @@ final class ManageInvoicesTest extends TestCase
 
         $invoice = $this->manage->create($this->company, $this->input($this->customer(), [$free]), null);
 
-        self::assertSame(['TVA19'], array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'labour is charged the default VAT, as a counter sale would be');
+        self::assertSame(['TVA19'], \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'labour is charged the default VAT, as a counter sale would be');
     }
 
     public function testAFreeLineKeepsWhatItStatesEvenWhenThatIsNoTaxAtAll(): void
@@ -298,7 +298,7 @@ final class ManageInvoicesTest extends TestCase
 
         $invoice = $this->manage->create($this->company, $this->input($customer, [new InvoiceLineInput($this->product(['TVA20'])->getId(), null, '1')]), null);
 
-        self::assertSame([], array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'franchise leaves the product\'s VAT out (EXT-03)');
+        self::assertSame([], \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'franchise leaves the product\'s VAT out (EXT-03)');
         $stated = new InvoiceLineInput(null, 'Conseil', '1', $this->unit('C62')->getId(), '100', null, [$this->tax('TVA20')->getId()]);
         try {
             $this->manage->create($this->company, $this->input($customer, [$stated]), null);
@@ -318,7 +318,7 @@ final class ManageInvoicesTest extends TestCase
 
         // 1000 less 10 % is 900, VAT 171: 1071 reaches the 1000 threshold, so 1 % of it is withheld; the stamp is outside.
         self::assertSame(['900.000', '171.000', '1072.000', '1061.290'], [$totals->subtotalNet, $totals->totalTax, $totals->total, $totals->amountDue]);
-        self::assertSame([['RS1', '10.710']], array_map(static fn ($tax): array => [$tax->code, $tax->amount], $totals->withholdings));
+        self::assertSame([['RS1', '10.710']], \array_map(static fn ($tax): array => [$tax->code, $tax->amount], $totals->withholdings));
 
         $totals = $this->totals->of($this->manage->create($this->company, $this->input($customer, [$line], $taxes, new InvoiceHeader(discountAmount: '100')), null));
 
@@ -352,7 +352,7 @@ final class ManageInvoicesTest extends TestCase
         $cancelled = $this->manage->cancel($this->company, $invoice->getId(), null);
 
         self::assertSame(InvoiceStatus::Cancelled, $cancelled->getStatus());
-        self::assertSame(['invoice.created', 'invoice.revised', 'invoice.cancelled'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries), 'an identical revision is not audited');
+        self::assertSame(['invoice.created', 'invoice.revised', 'invoice.cancelled'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries), 'an identical revision is not audited');
         self::assertSame(['fields' => ['paymentTermsDays']], $this->audit->entries[1]->changes);
         $this->expectException(InvoiceTransitionRefused::class);
         $this->manage->cancel($this->company, $invoice->getId(), null);
@@ -377,7 +377,7 @@ final class ManageInvoicesTest extends TestCase
         } catch (InvoiceTransitionRefused) {
         }
 
-        self::assertSame(['invoice.created', 'invoice.cancelled'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+        self::assertSame(['invoice.created', 'invoice.cancelled'], \array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
     public function testADraftOfDeliveryNoteLinesKeepsWhereTheyCameFromAndALineClaimsNoOtherOne(): void
@@ -428,7 +428,7 @@ final class ManageInvoicesTest extends TestCase
         $customer = $this->customer();
         $establishment = array_find($this->establishments->ofCompany($this->company->getId()), static fn ($e): bool => $e->isDefault());
         self::assertNotNull($establishment);
-        $lines = fn (int $count): array => array_map(fn (): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $this->unit('C62'), '10', null, [$this->tax('TVA19')], Uuid::v7()), range(1, $count));
+        $lines = fn (int $count): array => \array_map(fn (): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $this->unit('C62'), '10', null, [$this->tax('TVA19')], Uuid::v7()), range(1, $count));
 
         $this->assertRefused('lines', fn () => $this->manage->createFromLines($this->company, $establishment, $customer, new InvoiceHeader(), $lines(self::LINES_MOST + 1), [], null));
         self::assertSame([], $this->manage->list($this->company), 'nothing is drafted');
@@ -525,7 +525,7 @@ final class ManageInvoicesTest extends TestCase
     /** @param list<string> $taxes */
     private function product(array $taxes): Product
     {
-        $product = Product::create($this->company, 'ART-001', new ProductDetails('Portable 14"', null, ProductKind::Goods, '1250'), $this->unit('C62'), null, array_map(fn (string $code): Uuid => $this->tax($code)->getId(), $taxes), $this->clock->now());
+        $product = Product::create($this->company, 'ART-001', new ProductDetails('Portable 14"', null, ProductKind::Goods, '1250'), $this->unit('C62'), null, \array_map(fn (string $code): Uuid => $this->tax($code)->getId(), $taxes), $this->clock->now());
         $this->products->save($product);
 
         return $product;
@@ -560,7 +560,7 @@ final class ManageInvoicesTest extends TestCase
      */
     private function sources(array $lines): array
     {
-        return array_map(static fn ($line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $lines);
+        return \array_map(static fn ($line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $lines);
     }
 
     /**
@@ -570,7 +570,7 @@ final class ManageInvoicesTest extends TestCase
      */
     private function documentTaxCodes(array $taxes): array
     {
-        return array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), $taxes);
+        return \array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), $taxes);
     }
 
     /** @param \Closure(): mixed $attempt */

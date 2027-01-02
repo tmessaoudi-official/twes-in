@@ -54,8 +54,8 @@ final class CompanyDirectoryTest extends TestCase
         $summaries = (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships), 200))->for($user->getId());
 
         self::assertCount(2, $summaries);
-        self::assertSame([$first->getName(), $second->getName()], array_map(static fn ($s) => $s->name, $summaries));
-        self::assertSame([Role::OWNER, Role::OWNER], array_map(static fn ($s) => $s->role, $summaries));
+        self::assertSame([$first->getName(), $second->getName()], \array_map(static fn ($s) => $s->name, $summaries));
+        self::assertSame([Role::OWNER, Role::OWNER], \array_map(static fn ($s) => $s->role, $summaries));
         self::assertSame($first->getId()->toRfc4122(), $summaries[0]->companyId);
         self::assertSame(Company::STATUS_ACTIVE, $summaries[0]->status);
     }
@@ -87,8 +87,8 @@ final class CompanyDirectoryTest extends TestCase
         $members = $this->listMembers()->for($company->getId());
 
         self::assertCount(2, $members);
-        self::assertSame(['one@twes.local', 'two@twes.local'], array_map(static fn ($m) => $m->email, $members));
-        self::assertSame(['One', 'Two'], array_map(static fn ($m) => $m->displayName, $members));
+        self::assertSame(['one@twes.local', 'two@twes.local'], \array_map(static fn ($m) => $m->email, $members));
+        self::assertSame(['One', 'Two'], \array_map(static fn ($m) => $m->displayName, $members));
     }
 
     public function testAnotherCompanysMembersAreNotListed(): void
@@ -115,8 +115,8 @@ final class CompanyDirectoryTest extends TestCase
 
         $members = $this->listMembers()->for($company->getId());
 
-        self::assertSame(['one@twes.local', 'open@twes.local'], array_map(static fn ($m) => $m->email, $members));
-        self::assertSame(['joined', 'invited'], array_map(static fn ($m) => $m->status, $members));
+        self::assertSame(['one@twes.local', 'open@twes.local'], \array_map(static fn ($m) => $m->email, $members));
+        self::assertSame(['joined', 'invited'], \array_map(static fn ($m) => $m->status, $members));
         self::assertNull($members[1]->userId);
         self::assertNull($members[1]->displayName);
         self::assertNull($members[1]->joinedAt);

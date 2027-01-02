@@ -76,7 +76,7 @@ final class FiscalInventoryCommand extends Command
 
         foreach ($companies as $company) {
             $io->section(\sprintf('%s (%s), %s%s%s', $company['name'], $company['id'], $company['status'], null === $company['retainUntil'] ? '' : ', kept until '.$company['retainUntil'], $company['fiscal'] ? ', FISCAL' : ''));
-            $io->table(['Member', 'Kind', 'Count', 'PDFs', 'Numbers', 'Days'], array_map(static fn (array $line): array => [
+            $io->table(['Member', 'Kind', 'Count', 'PDFs', 'Numbers', 'Days'], \array_map(static fn (array $line): array => [
                 $line['code'],
                 $line['kind'],
                 $line['count'],
@@ -86,7 +86,7 @@ final class FiscalInventoryCommand extends Command
             ], $company['records']));
         }
         $io->section('Platform');
-        $io->table(['Member', 'Kind', 'Count'], array_map(static fn (array $line): array => [$line['code'], $line['kind'], $line['count']], $platform));
+        $io->table(['Member', 'Kind', 'Count'], \array_map(static fn (array $line): array => [$line['code'], $line['kind'], $line['count']], $platform));
         if ($fiscal) {
             $io->warning(\sprintf('Fiscal records: %d of %d companies hold issued documents or their ledger.', \count(array_filter($companies, static fn (array $company): bool => $company['fiscal'])), \count($companies)));
 

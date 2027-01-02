@@ -181,7 +181,7 @@ final class SettingChangesTest extends ApiTestCase
     {
         $this->sendJson('PUT', $this->path(), [
             'level' => $level,
-            'changes' => array_map(static fn (array $change): array => ['key' => $change[0], 'value' => $change[1], 'version' => $change[2]], $changes),
+            'changes' => \array_map(static fn (array $change): array => ['key' => $change[0], 'value' => $change[1], 'version' => $change[2]], $changes),
         ]);
     }
 

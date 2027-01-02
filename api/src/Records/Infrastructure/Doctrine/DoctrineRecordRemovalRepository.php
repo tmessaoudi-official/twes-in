@@ -72,7 +72,7 @@ final readonly class DoctrineRecordRemovalRepository implements RecordRemovalRep
             $query->andWhere('r.company = :company')->setParameter('company', $companyId, 'uuid');
         }
 
-        return array_values(array_map(static function (mixed $row): array {
+        return array_values(\array_map(static function (mixed $row): array {
             if (!\is_array($row) || !$row['id'] instanceof Uuid || !\is_string($row['company'])) {
                 throw new \LogicException('A removal reads as its id and its company.');
             }

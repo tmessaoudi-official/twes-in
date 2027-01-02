@@ -75,12 +75,12 @@ final class ActivityByMemberReportTest extends KernelTestCase
             ReportComparison::None,
         );
 
-        self::assertSame(['member', 'sign_ins', 'actions', 'days_active', 'last_active', 'issued', 'payments'], array_map(static fn ($column): string => $column->key, $result->columns));
+        self::assertSame(['member', 'sign_ins', 'actions', 'days_active', 'last_active', 'issued', 'payments'], \array_map(static fn ($column): string => $column->key, $result->columns));
         self::assertSame([
             ['Amina', 1, 3, 3, '2026-09-04', 1, 1],
             ['Ancien', 0, 1, 1, '2026-09-10', 0, 0],
             ['Bilel', 0, 0, 0, null, 0, 0],
-        ], array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'signing in and out and a password change are no action; Globex\'s invoice is Globex\'s');
+        ], \array_map(static fn (array $line): array => array_values($line['row']->cells), $result->rows), 'signing in and out and a password change are no action; Globex\'s invoice is Globex\'s');
         self::assertSame('activity', $result->rows[0]['row']->drill?->list);
         self::assertSame(['actor' => $amina->getId()->toRfc4122(), 'at.from' => '2026-09-01', 'at.to' => '2026-09-30'], $result->rows[0]['row']->drill->filters);
     }

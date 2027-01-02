@@ -51,7 +51,7 @@ final class HarnessTest extends TestCase
             $outcomes = Race::run(IncrementCounter::class, 2, ['locked' => false], staggerMs: self::STAGGER_MS);
 
             $this->assertAllOk($outcomes);
-            self::assertSame([0, 0], array_map(static fn (Outcome $outcome): mixed => $outcome->value, $outcomes), "round $round: both racers read before either wrote");
+            self::assertSame([0, 0], \array_map(static fn (Outcome $outcome): mixed => $outcome->value, $outcomes), "round $round: both racers read before either wrote");
             self::assertSame(1, $this->counter(), "round $round: one increment lost");
         }
     }
@@ -70,7 +70,7 @@ final class HarnessTest extends TestCase
     public function testADeadlockIsAFailureOfItsOwnKind(): void
     {
         $this->reset();
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, Race::run(LockInOppositeOrders::class, 2));
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, Race::run(LockInOppositeOrders::class, 2));
         sort($kinds);
 
         self::assertSame([Outcome::DEADLOCK, Outcome::OK], $kinds);

@@ -34,7 +34,7 @@ final readonly class FollowMerges
     /** @param list<Uuid> $restored the records being put back themselves, which their own merge no longer holds */
     public function handle(Uuid $companyId, Uuid $takenBy, array $restored = []): void
     {
-        $own = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $restored);
+        $own = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $restored);
         $followed = [];
         foreach ($this->catalogue->references() as $reference) {
             if (!$this->moves($reference)) {

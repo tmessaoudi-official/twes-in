@@ -89,7 +89,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         }
         $this->entityManager
             ->createQuery('SELECT n, l, lt, u, p FROM '.DeliveryNote::class.' n LEFT JOIN n.lines l LEFT JOIN l.taxes lt LEFT JOIN l.unit u LEFT JOIN l.product p WHERE n.id IN (:ids)')
-            ->setParameter('ids', array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes), ArrayParameterType::STRING)
             ->getResult();
     }
 
@@ -97,7 +97,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
     {
         // The chips narrow by status themselves, so whatever status the search carried is left aside.
         $statusFree = $search->withoutStatus();
-        $counts = array_fill_keys(array_map(static fn (DeliveryNoteStatus $status): string => $status->value, DeliveryNoteStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (DeliveryNoteStatus $status): string => $status->value, DeliveryNoteStatus::cases()), 0);
         /** @var list<array{status: DeliveryNoteStatus, total: int|string}> $rows the column is mapped to the enum */
         $rows = $this->filtered($companyId, $statusFree)
             ->select('n.status AS status', 'COUNT(n.id) AS total')->groupBy('n.status')
@@ -120,7 +120,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         $words = TypedText::trimmed($search->text ?? '');
         if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->customersNamed) {
             $query->andWhere(self::MATCHES_WORDS_OR_CUSTOMERS)->setParameter('text', SearchText::escapeLike($words))
-                ->setParameter('customersNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
+                ->setParameter('customersNamed', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
         } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
@@ -129,12 +129,12 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         // The values of one filter are OR'd, the filters AND'd.
         if ([] !== $search->statuses) {
             $query->andWhere('n.status IN (:statuses)')
-                ->setParameter('statuses', array_map(static fn (DeliveryNoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+                ->setParameter('statuses', \array_map(static fn (DeliveryNoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
         }
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.
             $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
-                ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
+                ->setParameter('customerIds', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'n.issueDate', 'issued', $search->issueDate);
         Intervals::moments($query, 'n.deliveryDate', 'delivery', $search->deliveryDate, $search->timezone);
@@ -159,7 +159,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             ->from(DeliveryNote::class, 'n')
             ->where('n.id IN (:ids)')
             ->andWhere('n.company = :company')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery()
             ->getResult();
@@ -355,7 +355,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
      */
     private static function ids(array $ids): array
     {
-        return array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        return \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
     }
 
     public function numberTaken(Uuid $companyId, string $number): bool
@@ -385,7 +385,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             ->where($condition)
             ->andWhere('n.company = :company')
             ->orderBy('n.id')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), ArrayParameterType::STRING)
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), ArrayParameterType::STRING)
             ->setParameter('company', $companyId, 'uuid')
             ->getQuery()
             // SELECT … FOR UPDATE in id order, so two requests holding the same notes wait for each other rather than deadlock.

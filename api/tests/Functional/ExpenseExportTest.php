@@ -51,10 +51,10 @@ final class ExpenseExportTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('expenses.csv', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
         self::assertSame(['date', 'reference', 'description', 'vendor', 'category', 'currency', 'amount_net', 'tax_amount', 'fixed_amount', 'amount_gross', 'withholding_amount', 'amount_to_pay', 'status', 'due_date', 'paid_on', 'payment_method', 'notes'], $header);
         self::assertCount(3, $lines, 'the header and the two expenses');
-        $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'description');
+        $rows = array_column(\array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'description');
         $fuel = $rows['Gasoil septembre'];
         self::assertSame(['2026-09-10', 'Sotumag', 'TND', 'draft'], [$fuel['date'], $fuel['vendor'], $fuel['currency'], $fuel['status']]);
         self::assertSame(['100.005', '19.001', '119.006', '119.006', ''], [$fuel['amount_net'], $fuel['tax_amount'], $fuel['amount_gross'], $fuel['amount_to_pay'], $fuel['paid_on']], 'what is to be paid is not whether it was');

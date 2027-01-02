@@ -399,8 +399,8 @@ final class DataErasureTest extends ApiTestCase
         $own = 'customer' === $subject ? $this->customerId : $this->productId;
         $kept = $this->aTwinOf($subject);
         $this->aDraftOfEach();
-        $named = fn (): array => array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
-        $versions = fn (): array => array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
+        $named = fn (): array => \array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
+        $versions = fn (): array => \array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
         self::assertSame([[$own], [$own], [$own]], $named());
 
         $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $kept, 'ids' => [$own]]);
@@ -418,7 +418,7 @@ final class DataErasureTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         self::assertSame([[$own], [$own], [$own]], $named());
-        self::assertSame(array_map(static fn (int $version): int => $version + 1, $merged), $versions(), 'each another version, for whoever still has it open as the merge left it');
+        self::assertSame(\array_map(static fn (int $version): int => $version + 1, $merged), $versions(), 'each another version, for whoever still has it open as the merge left it');
     }
 
     /**
@@ -435,8 +435,8 @@ final class DataErasureTest extends ApiTestCase
         $own = 'customer' === $subject ? $this->customerId : $this->productId;
         $kept = $this->aTwinOf($subject);
         $this->aDraftOfEach();
-        $named = fn (): array => array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
-        $versions = fn (): array => array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
+        $named = fn (): array => \array_map(fn (string $table, string $column): array => $this->texts("SELECT DISTINCT $column::text FROM $table WHERE company_id = '{$this->companyId()}'"), array_keys($naming), $naming);
+        $versions = fn (): array => \array_map(fn (string $table): int => $this->rowsOf("SELECT version FROM $table WHERE company_id = '{$this->companyId()}'"), ['quote', 'invoice', 'delivery_note']);
         $before = $versions();
         $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -449,8 +449,8 @@ final class DataErasureTest extends ApiTestCase
 
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
         self::assertSame([[$kept], [$kept], [$kept]], $named());
-        self::assertEqualsCanonicalizing(array_map(static fn (string $table): array => ['kind' => 'records.followed_merge', 'id' => $erasure, 'params' => ['table' => $table, 'count' => 1]], ['quote', 'invoice', 'delivery_note']), $this->effects('records.followed_merge'));
-        self::assertSame(array_map(static fn (int $version): int => $version + 1, $before), $versions(), 'each another version, for whoever still has it open');
+        self::assertEqualsCanonicalizing(\array_map(static fn (string $table): array => ['kind' => 'records.followed_merge', 'id' => $erasure, 'params' => ['table' => $table, 'count' => 1]], ['quote', 'invoice', 'delivery_note']), $this->effects('records.followed_merge'));
+        self::assertSame(\array_map(static fn (int $version): int => $version + 1, $before), $versions(), 'each another version, for whoever still has it open');
 
         $this->postJson($this->path("record-removals/$merge/restore"), null);
 
@@ -750,6 +750,6 @@ final class DataErasureTest extends ApiTestCase
     /** @return list<string> */
     private function texts(string $sql): array
     {
-        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : self::fail('a text was expected'), $this->em()->getConnection()->fetchFirstColumn($sql));
+        return \array_map(static fn (mixed $value): string => \is_string($value) ? $value : self::fail('a text was expected'), $this->em()->getConnection()->fetchFirstColumn($sql));
     }
 }

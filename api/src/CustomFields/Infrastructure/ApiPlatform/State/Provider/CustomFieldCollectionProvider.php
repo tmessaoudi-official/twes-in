@@ -40,6 +40,6 @@ final readonly class CustomFieldCollectionProvider implements ProviderInterface
         }]);
         $entity ?? throw new BadRequestHttpException(\sprintf('entity: no kind of record "%s" takes custom fields.', $named));
 
-        return array_map(static fn (CustomFieldDefinition $field) => CustomFieldResource::of($field), $this->manage->list($company, $entity));
+        return \array_map(static fn (CustomFieldDefinition $field) => CustomFieldResource::of($field), $this->manage->list($company, $entity));
     }
 }

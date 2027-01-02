@@ -119,7 +119,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         if ([] === $expenses) {
             return;
         }
-        $ids = array_map(static fn (Expense $expense): string => $expense->getId()->toRfc4122(), $expenses);
+        $ids = \array_map(static fn (Expense $expense): string => $expense->getId()->toRfc4122(), $expenses);
         $this->entityManager
             ->createQuery('SELECT e, l, lt FROM '.Expense::class.' e LEFT JOIN e.lines l LEFT JOIN l.taxes lt WHERE e.id IN (:ids)')
             ->setParameter('ids', $ids, ArrayParameterType::STRING)
@@ -134,7 +134,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
     {
         // The chips narrow by status themselves, so whatever status the search carried is left aside.
         $statusFree = $search->withoutStatus();
-        $counts = array_fill_keys(array_map(static fn (ExpenseStatus $status): string => $status->value, ExpenseStatus::cases()), 0);
+        $counts = array_fill_keys(\array_map(static fn (ExpenseStatus $status): string => $status->value, ExpenseStatus::cases()), 0);
         /** @var list<array{status: ExpenseStatus, total: int|string}> $rows the column is mapped to the enum */
         $rows = $this->filtered($companyId, $statusFree)
             ->select('e.status AS status', 'COUNT(e.id) AS total')->groupBy('e.status')
@@ -169,7 +169,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         $status = [];
         if ([] !== $search->statuses) {
             $status[] = 'e.status IN (:statuses)';
-            $query->setParameter('statuses', array_map(static fn (ExpenseStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $query->setParameter('statuses', \array_map(static fn (ExpenseStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
         }
         if ($search->late) {
             // The due day as `Expense::getDueDate` counts it: the recorded vendor's terms from the expense's day.
@@ -189,7 +189,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         }
         if ([] !== $search->paymentMethods) {
             $query->andWhere('e.paymentMethod IN (:paymentMethods)')
-                ->setParameter('paymentMethods', array_map(static fn (PaymentMethod $each): string => $each->value, $search->paymentMethods), ArrayParameterType::STRING);
+                ->setParameter('paymentMethods', \array_map(static fn (PaymentMethod $each): string => $each->value, $search->paymentMethods), ArrayParameterType::STRING);
         }
         if (null !== $search->withheld) {
             $query->andWhere($search->withheld ? 'e.withholdingAmount IS NOT NULL' : 'e.withholdingAmount IS NULL');
@@ -207,7 +207,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
      */
     private static function ids(array $ids): array
     {
-        return array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids);
+        return \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $ids);
     }
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Expense

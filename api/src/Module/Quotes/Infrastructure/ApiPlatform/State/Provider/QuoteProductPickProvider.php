@@ -42,7 +42,7 @@ final readonly class QuoteProductPickProvider implements ProviderInterface
 
         $ids = $this->asked->of($operation);
 
-        return array_map(QuoteProductPickResource::of(...), [] === $ids
+        return \array_map(QuoteProductPickResource::of(...), [] === $ids
             ? $this->products->matching($company, Paging::text($operation) ?? '')
             : $this->products->byIds($company, $ids));
     }

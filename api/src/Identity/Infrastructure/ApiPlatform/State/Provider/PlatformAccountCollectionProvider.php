@@ -39,7 +39,7 @@ final readonly class PlatformAccountCollectionProvider implements ProviderInterf
         $operator = Paging::value($operation, 'platformOperator');
         $search = new AccountSearch(Paging::text($operation), \is_bool($active) ? $active : null, \is_bool($operator) ? $operator : null, Paging::order($operation, AccountSearch::SORTS));
         $page = $this->accounts->search($search, $this->paging->request($operation, $context));
-        $companies = $this->companies->of(array_map(static fn (AccountView $view): Uuid => Uuid::fromString($view->id), $page->items));
+        $companies = $this->companies->of(\array_map(static fn (AccountView $view): Uuid => Uuid::fromString($view->id), $page->items));
 
         return $this->paging->paginator($page, static fn (AccountView $view): PlatformAccountResource => PlatformAccountResource::of($view, $companies[$view->id] ?? []));
     }

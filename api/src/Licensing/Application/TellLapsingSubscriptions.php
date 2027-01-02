@@ -50,7 +50,7 @@ final readonly class TellLapsingSubscriptions
     {
         $by = $this->clock->now()->modify(\sprintf('+%d days', $this->noticeDays));
         $told = 0;
-        foreach (array_map(static fn (Subscription $subscription): Uuid => $subscription->getCompany()->getId(), $this->subscriptions->coveredBy($by)) as $companyId) {
+        foreach (\array_map(static fn (Subscription $subscription): Uuid => $subscription->getCompany()->getId(), $this->subscriptions->coveredBy($by)) as $companyId) {
             try {
                 $told += $this->transactions->run(fn (): bool => $this->tell($companyId, $by)) ? 1 : 0;
             } catch (\Throwable $failure) {

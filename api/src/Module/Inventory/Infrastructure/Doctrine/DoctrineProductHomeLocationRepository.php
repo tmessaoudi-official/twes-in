@@ -47,7 +47,7 @@ final readonly class DoctrineProductHomeLocationRepository implements ProductHom
             [$productId->toRfc4122(), $companyId->toRfc4122()],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('A location id is a string.')), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('A location id is a string.')), $ids);
     }
 
     public function ofProductInEstablishment(Uuid $productId, Uuid $establishmentId): array
@@ -86,7 +86,7 @@ final readonly class DoctrineProductHomeLocationRepository implements ProductHom
             ->where('h.location IN (:locations)')
             ->andWhere('h.company = :company')
             ->andWhere('p.isActive = true')
-            ->setParameter('locations', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $locationIds), ArrayParameterType::STRING)
+            ->setParameter('locations', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $locationIds), ArrayParameterType::STRING)
             ->setParameter('company', $companyId)
             ->orderBy('l.code', \SortDirection::Ascending)->addOrderBy('p.reference', \SortDirection::Ascending)
             ->getQuery()

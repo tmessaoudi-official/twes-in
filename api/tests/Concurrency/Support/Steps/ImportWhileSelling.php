@@ -44,7 +44,7 @@ final class ImportWhileSelling implements RaceStep
         }
         $company = RacerContext::company($container, $arguments);
         $products = [Uuid::fromString(RacerContext::mine($arguments, 'products', 0)), Uuid::fromString(RacerContext::mine($arguments, 'products', 1))];
-        $sold = array_map(static fn (Uuid $product): DeliveredQuantity => new DeliveredQuantity($product, '1', self::unitOf($container, $product)), $products);
+        $sold = \array_map(static fn (Uuid $product): DeliveredQuantity => new DeliveredQuantity($product, '1', self::unitOf($container, $product)), $products);
         $container->get(Transactions::class)->run(static function () use ($container, $connection, $company, $id, $signal, $products, $sold): void {
             $container->get(StockMovementRepository::class)->lockStockOf($products[0], $id('place'));
             Signal::raise($connection, $signal);

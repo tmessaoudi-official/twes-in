@@ -76,14 +76,14 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame(StampOnCorrection::GivenBackOnce, $tn->stampOnCorrection, 'what a credit note does with the stamp is the country\'s');
         self::assertSame(
             ['standard', 'exempt', 'suspended', 'export'],
-            array_map(static fn (PresetRegime $regime) => $regime->code, $tn->customerTaxRegimes),
+            \array_map(static fn (PresetRegime $regime) => $regime->code, $tn->customerTaxRegimes),
         );
         self::assertSame([TaxFamily::Vat], $tn->customerTaxRegimes[1]->excludedFamilies);
         // A company under the « forfaitaire » regime is outside VAT unless it opts in, and owes any VAT it writes on an
         // invoice (Code de la TVA art. 2-I, docs/fiscal/TN.md § 9a): its documents charge none and say why.
         self::assertSame(
             [['standard', [], null], ['forfaitaire', [TaxFamily::Vat], 'fiscal.mention.tn.forfaitaire']],
-            array_map(static fn (PresetRegime $regime) => [$regime->code, $regime->excludedFamilies, $regime->mentionKey], $tn->companyVatRegimes),
+            \array_map(static fn (PresetRegime $regime) => [$regime->code, $regime->excludedFamilies, $regime->mentionKey], $tn->companyVatRegimes),
         );
         self::assertSame('C62', $tn->units[0]->code);
         self::assertSame('000', $tn->establishment->defaultCode);
@@ -95,7 +95,7 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame('^[0-9]{5}$', $fr->establishment->codePattern);
         self::assertSame('5.5', $fr->component('TVA5_5')->rate);
         self::assertSame('fiscal.mention.fr.franchise', $fr->companyVatRegimes[1]->mentionKey);
-        self::assertSame([IdentifierCheck::Luhn, IdentifierCheck::Luhn, IdentifierCheck::FrenchVatKey], array_map(static fn ($identifier) => $identifier->check, $fr->identifiers));
+        self::assertSame([IdentifierCheck::Luhn, IdentifierCheck::Luhn, IdentifierCheck::FrenchVatKey], \array_map(static fn ($identifier) => $identifier->check, $fr->identifiers));
         self::assertEquals([new \App\Fiscal\Application\Preset\PresetCheckAlternative('356000000', IdentifierCheck::DigitSumFive)], $fr->identifiers[1]->checkAlternatives, "La Poste's SIRETs, FR.md § 5");
         self::assertNull($tn->identifiers[0]->check, "the matricule fiscal's check letter is not sourced (docs/fiscal/TN.md § 8)");
         // Every other member state's VAT number, by the prefix VIES gives it (Greece is EL), and Northern Ireland's.
@@ -135,10 +135,10 @@ final class YamlFiscalPresetsTest extends TestCase
         $vat = static fn (PresetRegime $regime): array => [$regime->code, $regime->vatCategory, $regime->vatExemptionCode];
         self::assertSame(
             [['standard', null, null], ['exempt', null, null], ['intra_eu', 'K', 'VATEX-EU-IC'], ['export', 'G', 'VATEX-EU-G']],
-            array_map($vat, $fr->customerTaxRegimes),
+            \array_map($vat, $fr->customerTaxRegimes),
         );
-        self::assertSame([['standard', null, null], ['franchise', 'E', 'VATEX-FR-FRANCHISE']], array_map($vat, $fr->companyVatRegimes));
-        self::assertSame([null], array_values(array_unique(array_map(static fn (PresetRegime $regime) => $regime->vatCategory, [...$tn->customerTaxRegimes, ...$tn->companyVatRegimes]))));
+        self::assertSame([['standard', null, null], ['franchise', 'E', 'VATEX-FR-FRANCHISE']], \array_map($vat, $fr->companyVatRegimes));
+        self::assertSame([null], array_values(array_unique(\array_map(static fn (PresetRegime $regime) => $regime->vatCategory, [...$tn->customerTaxRegimes, ...$tn->companyVatRegimes]))));
     }
 
     public function testAnExemptionCodeIsAVatexCode(): void
@@ -214,7 +214,7 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertIsArray($catalogue);
         $languages = $catalogue['languages'] ?? null;
         self::assertIsArray($languages);
-        $catalogue['languages'] = array_map(static function (mixed $language): array {
+        $catalogue['languages'] = \array_map(static function (mixed $language): array {
             self::assertIsArray($language);
 
             return 'ar' === ($language['tag'] ?? null) ? [...$language, 'documents' => true] : $language;
@@ -345,7 +345,7 @@ final class YamlFiscalPresetsTest extends TestCase
      */
     private static function attested(array $regimes): array
     {
-        return array_values(array_map(static fn (PresetRegime $regime): string => $regime->code, array_filter($regimes, static fn (PresetRegime $regime): bool => $regime->purchaseAttestation)));
+        return array_values(\array_map(static fn (PresetRegime $regime): string => $regime->code, array_filter($regimes, static fn (PresetRegime $regime): bool => $regime->purchaseAttestation)));
     }
 
     private function writeTunisia(mixed $preset): void

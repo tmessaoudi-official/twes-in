@@ -58,12 +58,12 @@ final readonly class TaxUses
     /** @return list<string> */
     public function componentIds(): array
     {
-        return array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->components);
+        return \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->components);
     }
 
     /** @return list<string> */
     public function familyValues(): array
     {
-        return array_map(static fn (TaxFamily $family): string => $family->value, $this->families);
+        return \array_map(static fn (TaxFamily $family): string => $family->value, $this->families);
     }
 }

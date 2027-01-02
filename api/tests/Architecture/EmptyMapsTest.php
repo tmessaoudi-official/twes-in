@@ -44,7 +44,7 @@ final class EmptyMapsTest extends KernelTestCase
                     $context = $operation->getNormalizationContext() ?? [];
                     $callbacks = $context[AbstractNormalizer::CALLBACKS] ?? [];
                     self::assertIsArray($callbacks);
-                    foreach (self::mapsOf($answered, array_filter((array) ($context['groups'] ?? []), is_string(...))) as $property => $isTheMap) {
+                    foreach (self::mapsOf($answered, array_filter((array) ($context['groups'] ?? []), \is_string(...))) as $property => $isTheMap) {
                         ++$read;
                         if (true !== ($context[AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS] ?? false)) {
                             $violations[] = "$name: $property, the operation writes an empty object as a list";
@@ -101,7 +101,7 @@ final class EmptyMapsTest extends KernelTestCase
      */
     private static function holdsAMap(array $schema): bool
     {
-        if (\in_array('array', array_column(array_filter((array) ($schema['anyOf'] ?? []), is_array(...)), 'type'), true)) {
+        if (\in_array('array', array_column(array_filter((array) ($schema['anyOf'] ?? []), \is_array(...)), 'type'), true)) {
             return false;
         }
         if (isset($schema['additionalProperties'])) {

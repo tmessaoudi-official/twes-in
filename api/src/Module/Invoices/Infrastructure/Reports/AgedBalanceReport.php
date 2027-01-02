@@ -79,7 +79,7 @@ final readonly class AgedBalanceReport implements DeclaresReport
     {
         return [
             new ReportColumn('customer', ReportColumnKind::Label),
-            ...array_map(static fn (array $bracket): ReportColumn => new ReportColumn($bracket['key'], ReportColumnKind::Amount, $bracket['params']), $this->brackets($context)),
+            ...\array_map(static fn (array $bracket): ReportColumn => new ReportColumn($bracket['key'], ReportColumnKind::Amount, $bracket['params']), $this->brackets($context)),
             new ReportColumn('total', ReportColumnKind::Amount),
             new ReportColumn('invoices', ReportColumnKind::Count),
         ];
@@ -114,7 +114,7 @@ final readonly class AgedBalanceReport implements DeclaresReport
 
         $narrowed = null !== $context->establishmentId;
 
-        return array_map(static function (array $row) use ($narrowed, $keys): ReportRow {
+        return \array_map(static function (array $row) use ($narrowed, $keys): ReportRow {
             $customer = self::text($row['customer_id']);
             $cells = ['customer' => self::text($row['name'])];
             foreach ($keys as $bracket) {
@@ -151,7 +151,7 @@ final readonly class AgedBalanceReport implements DeclaresReport
             ['open' => ArrayParameterType::STRING, 'limit' => ParameterType::INTEGER],
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return \array_map(static fn (array $row): ReportDocument => new ReportDocument(
             'invoice',
             self::text($row['id']),
             null === $row['number'] ? null : self::text($row['number']),

@@ -37,6 +37,6 @@ final readonly class ProductReorderPointCollectionProvider implements ProviderIn
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return array_map(static fn (array $row): ProductReorderPointResource => ProductReorderPointResource::of(...$row), $points);
+        return \array_map(static fn (array $row): ProductReorderPointResource => ProductReorderPointResource::of(...$row), $points);
     }
 }

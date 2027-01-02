@@ -103,13 +103,13 @@ final readonly class DescribeFacturX
         }
 
         [$allowances, $breakdown, $breakdownGaps] = $this->vatGroups($invoice, $figures, $lines, $vatCodeOfLine, $amount, $scale);
-        $categories = array_values(array_unique(array_map(static fn (CiiLine $line): string => $line->vat->category, $lines)));
+        $categories = array_values(array_unique(\array_map(static fn (CiiLine $line): string => $line->vat->category, $lines)));
 
         $sellerParty = self::seller($seller, $categories);
         $buyer = self::buyer($snapshot, $categories);
         $gaps = [...$sellerParty[1], ...$buyer[1], ...$lineGaps, ...$breakdownGaps];
         if ([] !== $gaps) {
-            throw new FacturXRefused(\sprintf('The %s %s lacks what EN 16931 asks for: %s.', $invoice->getType()->value, $number, implode(', ', array_map(static fn (array $gap): string => $gap['code'], $gaps))), 'incomplete_document', ['count' => \count($gaps)], $gaps);
+            throw new FacturXRefused(\sprintf('The %s %s lacks what EN 16931 asks for: %s.', $invoice->getType()->value, $number, implode(', ', \array_map(static fn (array $gap): string => $gap['code'], $gaps))), 'incomplete_document', ['count' => \count($gaps)], $gaps);
         }
 
         $header = $invoice->getHeader();
@@ -180,7 +180,7 @@ final readonly class DescribeFacturX
             $gaps[] = self::gap('line_tax_unsupported', ['line' => $position, 'code' => $tax->getCode()]);
         }
         if (\count($vat) > 1) {
-            $gaps[] = self::gap('line_vat_ambiguous', ['line' => $position, 'codes' => array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $vat)]);
+            $gaps[] = self::gap('line_vat_ambiguous', ['line' => $position, 'codes' => \array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $vat)]);
 
             return [new CiiVat('S', null, null), null, $gaps];
         }
@@ -268,7 +268,7 @@ final readonly class DescribeFacturX
             }
             $seen[$key] = $tax['code'];
             $basis = $amount($tax['base']);
-            $lineSum = Decimal::sum(array_map(static fn (int $i): Number => Decimal::of($lines[$i]->lineTotal), $carriers));
+            $lineSum = Decimal::sum(\array_map(static fn (int $i): Number => Decimal::of($lines[$i]->lineTotal), $carriers));
             $share = $lineSum->sub(Decimal::of($basis));
             $allowed = $allowed->add($share);
             if (0 !== $share->compare(0)) {
@@ -289,7 +289,7 @@ final readonly class DescribeFacturX
         $rest = $documentDiscount->sub($allowed);
         if ([] !== $withoutVat) {
             $vat = $lines[$withoutVat[0]]->vat;
-            $lineSum = Decimal::sum(array_map(static fn (int $i): Number => Decimal::of($lines[$i]->lineTotal), $withoutVat));
+            $lineSum = Decimal::sum(\array_map(static fn (int $i): Number => Decimal::of($lines[$i]->lineTotal), $withoutVat));
             if (0 !== $rest->compare(0)) {
                 $allowances[] = new CiiAllowance(Decimal::format($rest, $scale), $vat);
             }

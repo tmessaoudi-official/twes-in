@@ -77,7 +77,7 @@ final class EmailRuleTest extends TestCase
                 if (1 !== preg_match('/email$/i', $property->getName()) || !self::written($property)) {
                     continue;
                 }
-                $rules = array_map(static fn (\ReflectionAttribute $rule): string => $rule->newInstance()->rule, $property->getAttributes(ContactRule::class));
+                $rules = \array_map(static fn (\ReflectionAttribute $rule): string => $rule->newInstance()->rule, $property->getAttributes(ContactRule::class));
                 $name = $class.'::$'.$property->getName();
                 if (\in_array(ContactRule::EMAIL, $rules, true) && [] === $property->getAttributes(Email::class)) {
                     $held[] = $name;

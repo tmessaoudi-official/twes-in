@@ -51,7 +51,7 @@ final class ChannelStreamsTest extends TestCase
         self::assertCount(2, $lines);
         self::assertSame(['request', 'Uncaught exception'], [$lines[0]['channel'], $lines[0]['message']]);
         self::assertSame(['doctrine', 'SELECT 1'], [$lines[1]['channel'], $lines[1]['message']]);
-        self::assertSame(['stderr'], array_map('basename', glob($this->directory.'/*') ?: []));
+        self::assertSame(['stderr'], \array_map('basename', glob($this->directory.'/*') ?: []));
     }
 
     public function testWithADirectoryEachChannelHasItsOwnFile(): void
@@ -63,7 +63,7 @@ final class ChannelStreamsTest extends TestCase
         $handler->handle($this->record('request', 'Uncaught exception'));
         $handler->close();
 
-        self::assertSame(['request.log', 'security.log'], array_map('basename', glob($this->directory.'/*') ?: []));
+        self::assertSame(['request.log', 'security.log'], \array_map('basename', glob($this->directory.'/*') ?: []));
         self::assertSame(['Matched route', 'Uncaught exception'], array_column($this->lines($this->directory.'/request.log'), 'message'));
         self::assertSame(['Authenticated'], array_column($this->lines($this->directory.'/security.log'), 'message'));
     }
@@ -75,7 +75,7 @@ final class ChannelStreamsTest extends TestCase
         $handler->handle($this->record('../escape', 'Nope'));
         $handler->close();
 
-        self::assertSame(['escape.log'], array_map('basename', glob($this->directory.'/*') ?: []));
+        self::assertSame(['escape.log'], \array_map('basename', glob($this->directory.'/*') ?: []));
     }
 
     /** A link's token is a password for as long as it lives: no line keeps it, from the matched route to the exception. */

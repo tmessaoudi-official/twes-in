@@ -56,7 +56,7 @@ final class StockCountContextTest extends ApiTestCase
         }
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->flush();
-        [$this->laptop, $this->drill, $this->delivery] = array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$laptop, $drill, $delivery]);
+        [$this->laptop, $this->drill, $this->delivery] = \array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$laptop, $drill, $delivery]);
 
         $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['company.read', 'stock.read', 'stock.write', 'product.read'], 'keeper');
         $this->createUser('clerk@twes.local', 'password-1234', $this->company, ['company.read', 'stock.write', 'product.read'], 'clerk');
@@ -147,9 +147,9 @@ final class StockCountContextTest extends ApiTestCase
     {
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
 
-        $this->getJson($this->contextPath([$this->laptop, ...array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(2, $most))]));
+        $this->getJson($this->contextPath([$this->laptop, ...\array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(2, $most))]));
         self::assertResponseIsSuccessful();
-        $this->getJson($this->contextPath(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
+        $this->getJson($this->contextPath(\array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'productIds', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
@@ -193,7 +193,7 @@ final class StockCountContextTest extends ApiTestCase
     private function sorted(array $places): array
     {
         $order = [$this->rack => 0, $this->bin => 1, $this->shelf => 2, $this->site => 3];
-        $rows = array_map(static fn (array $place): array => [$place['locationId'], $place['lotCode'], $place['quantity']], $places);
+        $rows = \array_map(static fn (array $place): array => [$place['locationId'], $place['lotCode'], $place['quantity']], $places);
         usort($rows, static fn (array $a, array $b): int => [$order[$a[0]] ?? 9, $a[1] ?? ''] <=> [$order[$b[0]] ?? 9, $b[1] ?? '']);
 
         return $rows;
@@ -202,7 +202,7 @@ final class StockCountContextTest extends ApiTestCase
     /** @param list<string> $ids */
     private function contextPath(array $ids): string
     {
-        return $this->path('stock-counts/context').'?'.implode('&', array_map(static fn (string $id): string => 'productIds[]='.$id, $ids));
+        return $this->path('stock-counts/context').'?'.implode('&', \array_map(static fn (string $id): string => 'productIds[]='.$id, $ids));
     }
 
     /** @param array<string, string> $movement */

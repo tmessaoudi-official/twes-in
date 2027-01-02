@@ -29,6 +29,6 @@ final readonly class LegalTextVersionsProvider implements ProviderInterface
     {
         $path = LegalTextPath::of($uriVariables, $this->languages);
 
-        return array_map(static fn (LegalText $text) => PlatformLegalTextResource::of($text), $this->manage->versions($path->page, $path->language));
+        return \array_map(static fn (LegalText $text) => PlatformLegalTextResource::of($text), $this->manage->versions($path->page, $path->language));
     }
 }

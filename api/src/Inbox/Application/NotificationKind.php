@@ -95,7 +95,7 @@ final readonly class NotificationKind
      */
     public function sentenceKeys(): array
     {
-        $variants = array_map(fn (string $value): string => $this->baseKey().'_'.$value, $this->variant->values ?? []);
+        $variants = \array_map(fn (string $value): string => $this->baseKey().'_'.$value, $this->variant->values ?? []);
 
         return [$this->baseKey(), ...$variants];
     }

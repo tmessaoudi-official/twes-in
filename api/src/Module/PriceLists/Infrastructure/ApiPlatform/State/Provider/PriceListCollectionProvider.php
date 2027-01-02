@@ -30,6 +30,6 @@ final readonly class PriceListCollectionProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
 
-        return array_map(static fn (PriceList $list) => PriceListResource::of($list, false), $this->manage->list($company));
+        return \array_map(static fn (PriceList $list) => PriceListResource::of($list, false), $this->manage->list($company));
     }
 }

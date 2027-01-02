@@ -124,7 +124,7 @@ final class ManageCustomFieldsTest extends TestCase
 
     public function testAChoiceFieldOffersFromOneChoiceToTheOperatorsLimit(): void
     {
-        $choices = array_map(static fn (int $n): string => "c$n", range(1, 60));
+        $choices = \array_map(static fn (int $n): string => "c$n", range(1, 60));
         self::assertCount(60, $this->manage->create($this->company, self::sector(choices: $choices), null)->getChoices());
 
         try {

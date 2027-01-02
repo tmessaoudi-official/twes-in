@@ -55,8 +55,8 @@ final class AccountRaceTest extends ApiTestCase
 
         $outcomes = Race::run(RemoveOnePasskey::class, 2, ['user' => $user->getId()->toRfc4122(), 'passkeys' => $passkeys]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
         self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, $said);
         self::assertStringContainsString(LastSecondFactor::class, $said, 'the second is refused as the last factor');

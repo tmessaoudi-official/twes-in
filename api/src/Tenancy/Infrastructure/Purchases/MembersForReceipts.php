@@ -29,7 +29,7 @@ final readonly class MembersForReceipts implements ReceivingMembers
 
     public function membersOf(Company $company, ?Uuid $first): array
     {
-        $members = array_map(
+        $members = \array_map(
             static fn (Membership $membership): ReceivingMember => new ReceivingMember($membership->getUser()->getId(), $membership->getUser()->getDisplayName()),
             $this->memberships->ofCompany($company->getId()),
         );

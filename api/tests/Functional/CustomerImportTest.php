@@ -223,7 +223,7 @@ final class CustomerImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -261,7 +261,7 @@ final class CustomerImportTest extends ApiTestCase
         );
 
         $this->assertImportStands();
-        $rejected = array_map(
+        $rejected = \array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
         );
@@ -320,7 +320,7 @@ final class CustomerImportTest extends ApiTestCase
             ['line' => 4, 'column' => 'phone', 'code' => 'set_aside', 'params' => ['value' => '71 900', 'reason' => 'phone_length', 'example' => '+216 30 010 123', 'callingCode' => '+216']],
             ['line' => 5, 'column' => 'phone', 'code' => 'set_aside', 'params' => ['value' => '11 111 111', 'reason' => 'phone_outside_ranges', 'example' => '+216 30 010 123', 'callingCode' => '+216']],
         ], $this->json()['notes']);
-        self::assertSame(['+21671900868', '+33123456789', null, null], array_map(fn (string $number): ?string => $this->customer($number)->getProfile()->phone, ['CLI-0040', 'CLI-0041', 'CLI-0042', 'CLI-0043']));
+        self::assertSame(['+21671900868', '+33123456789', null, null], \array_map(fn (string $number): ?string => $this->customer($number)->getProfile()->phone, ['CLI-0040', 'CLI-0041', 'CLI-0042', 'CLI-0043']));
         self::assertStringContainsString('(exemple', (string) $this->customer('CLI-0042')->getCheckMark()->note);
         self::assertTrue($this->customer('CLI-0043')->getCheckMark()->marked, 'a number set aside is « À vérifier »');
 
@@ -663,7 +663,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,kind,default_discount_rate\nCLI-0003,Atlas Négoce,company,2.5\n");
         $this->assertImportStopped();
-        self::assertSame(['decimal_mark'], array_map(static fn (mixed $rejection): mixed => \is_array($rejection) ? $rejection['code'] : null, $this->arrayAt($this->json(), 'rejected')), 'the company\'s notation reads the next file');
+        self::assertSame(['decimal_mark'], \array_map(static fn (mixed $rejection): mixed => \is_array($rejection) ? $rejection['code'] : null, $this->arrayAt($this->json(), 'rejected')), 'the company\'s notation reads the next file');
 
         $path = (string) tempnam(sys_get_temp_dir(), 'import-test-');
         (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['number', 'name', 'kind', 'default_discount_rate'], ['CLI-0002', 'Sonia Ben Ali', 'individual', '2.5']]);
@@ -780,7 +780,7 @@ final class CustomerImportTest extends ApiTestCase
         // and the row read without it keeps the file's notation.
         $this->import("number,name,kind,default_discount_rate,email\nCLI-0001,Carthage Conseil,company,\"12,5\",\nCLI-0003,Atlas Négoce,company,2.5,atlas@\n");
         $this->assertImportStopped();
-        self::assertSame([[3, 'email', 'invalid_email', []], [3, 'default_discount_rate', 'decimal_mark', ['mark' => ',']]], array_map(
+        self::assertSame([[3, 'email', 'invalid_email', []], [3, 'default_discount_rate', 'decimal_mark', ['mark' => ',']]], \array_map(
             static fn (mixed $rejection): array => !\is_array($rejection) ? [] : [$rejection['line'], $rejection['column'], $rejection['code'], $rejection['params']],
             $this->arrayAt($this->json(), 'rejected'),
         ));
@@ -927,7 +927,7 @@ final class CustomerImportTest extends ApiTestCase
         $this->assertImportStands();
         $rejected = $this->json()['rejected'];
         self::assertIsArray($rejected);
-        self::assertSame([[2, $column, $code, $params]], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
+        self::assertSame([[2, $column, $code, $params]], \array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
     }
 
     /**
@@ -977,7 +977,7 @@ final class CustomerImportTest extends ApiTestCase
         $rejected = $this->json()['rejected'];
         self::assertIsArray($rejected);
 
-        return array_values(array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [null, null, null], $rejected));
+        return array_values(\array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [null, null, null], $rejected));
     }
 
     /**
@@ -1090,7 +1090,7 @@ final class CustomerImportTest extends ApiTestCase
             'supplyDate' => null,
             'paymentTermsDays' => null,
             'documentTaxComponentIds' => [],
-            'lines' => [['description' => 'Pose', 'quantity' => '1', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '100', 'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $taxCodes)]],
+            'lines' => [['description' => 'Pose', 'quantity' => '1', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '100', 'taxComponentIds' => \array_map(fn (string $code): string => $this->taxId($code), $taxCodes)]],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 

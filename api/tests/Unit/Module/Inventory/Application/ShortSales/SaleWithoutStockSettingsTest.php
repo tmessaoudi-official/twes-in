@@ -24,7 +24,7 @@ final class SaleWithoutStockSettingsTest extends TestCase
 
         self::assertCount(1, $definitions);
         self::assertSame(SaleWithoutStockSettings::KEY, $definitions[0]->key);
-        self::assertSame(array_map(static fn (ShortSaleRule $rule): string => $rule->value, ShortSaleRule::cases()), $definitions[0]->choices, 'the label gate reads them from the source, so they are written out and this keeps them equal');
+        self::assertSame(\array_map(static fn (ShortSaleRule $rule): string => $rule->value, ShortSaleRule::cases()), $definitions[0]->choices, 'the label gate reads them from the source, so they are written out and this keeps them equal');
         self::assertSame(ShortSaleRule::Allow->value, $definitions[0]->default, 'a shop starting with no stock entered sells from its first day');
         self::assertSame([SettingLevel::Company, SettingLevel::Establishment, SettingLevel::Role], $definitions[0]->overridableAt);
         self::assertSame(ShortSaleRule::Allow, SaleWithoutStockSettings::ruleOf('unknown'));

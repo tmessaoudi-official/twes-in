@@ -53,7 +53,7 @@ final readonly class DraftInvoiceFromDeliveryNotesProcessor implements Processor
         }
 
         try {
-            $invoiceId = $this->invoicing->draftInvoice($company, array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), $data->quantities);
+            $invoiceId = $this->invoicing->draftInvoice($company, \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds), $this->guard->account()->getId(), $data->quantities);
         } catch (InvalidDeliveryNote|InvalidInvoice $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         } catch (DeliveryNoteTransitionRefused $conflict) {

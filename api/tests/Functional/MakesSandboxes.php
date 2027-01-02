@@ -47,7 +47,7 @@ trait MakesSandboxes
     /** @return list<array{0: string, 1: string}> */
     private function sandboxes(): array
     {
-        return array_map(
+        return \array_map(
             static fn (array $row): array => [\is_string($row['country']) ? $row['country'] : '', \is_string($row['state']) ? $row['state'] : ''],
             $this->rows('SELECT country, state FROM demo_sandbox ORDER BY country, state', []),
         );

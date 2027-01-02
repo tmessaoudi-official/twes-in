@@ -33,7 +33,7 @@ final readonly class InvoiceBulkPaymentProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): InvoiceBulkPaymentResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::PAYMENT_WRITE);
-        $rows = array_map(static fn (array $row): array => ['id' => Uuid::fromString($row['id']), 'amount' => $row['amount']], $data->rows);
+        $rows = \array_map(static fn (array $row): array => ['id' => Uuid::fromString($row['id']), 'amount' => $row['amount']], $data->rows);
 
         try {
             $total = $this->cash->cash($company, $rows, PaymentMethod::from($data->method), new \DateTimeImmutable($data->date, new \DateTimeZone('UTC')), $data->reference, $this->guard->account()->getId());

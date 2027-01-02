@@ -109,9 +109,9 @@ final class DocumentPreview
 
         $preview = new self();
         $sentFrom ??= array_keys($totals->lines);
-        $preview->lines = array_map(static function (LineTotals $line, ?int $sent) use ($at, $scale): array {
-            $taxes = array_map(static fn (LineTax $tax): array => ['code' => $tax->code, 'base' => $at($tax->base), 'amount' => $at($tax->amount)], $line->taxes);
-            $total = Decimal::of($line->net)->sub(Decimal::of($line->documentDiscount))->add(Decimal::sum(array_map(static fn (array $tax) => Decimal::of($tax['amount']), $taxes)));
+        $preview->lines = \array_map(static function (LineTotals $line, ?int $sent) use ($at, $scale): array {
+            $taxes = \array_map(static fn (LineTax $tax): array => ['code' => $tax->code, 'base' => $at($tax->base), 'amount' => $at($tax->amount)], $line->taxes);
+            $total = Decimal::of($line->net)->sub(Decimal::of($line->documentDiscount))->add(Decimal::sum(\array_map(static fn (array $tax) => Decimal::of($tax['amount']), $taxes)));
 
             return ['amount' => $at($line->amount), 'discount' => $at($line->discount), 'net' => $at($line->net), 'documentDiscount' => $at($line->documentDiscount), 'taxes' => $taxes, 'total' => Decimal::format($total, $scale), 'sentFrom' => $sent];
         }, $totals->lines, $sentFrom);
@@ -119,15 +119,15 @@ final class DocumentPreview
         $preview->documentDiscount = $at($totals->documentDiscount);
         $preview->savings = $at($totals->savings());
         $preview->totalNet = $at($totals->netAfterDocumentDiscount);
-        $preview->taxes = array_map($rated, $totals->taxes);
+        $preview->taxes = \array_map($rated, $totals->taxes);
         $preview->totalTax = $at($totals->totalTax);
-        $preview->fixedTaxes = array_map(static fn (ChargeTotal $charge): array => ['code' => $charge->code, 'amount' => $at($charge->amount)], $totals->fixedCharges);
+        $preview->fixedTaxes = \array_map(static fn (ChargeTotal $charge): array => ['code' => $charge->code, 'amount' => $at($charge->amount)], $totals->fixedCharges);
         $preview->total = $at($totals->total);
-        $preview->withholdings = array_map($rated, $totals->withholdings);
-        $withheld = Decimal::sum(array_map(static fn (TaxTotal $each) => Decimal::of($each->amount), $totals->withholdings));
+        $preview->withholdings = \array_map($rated, $totals->withholdings);
+        $withheld = Decimal::sum(\array_map(static fn (TaxTotal $each) => Decimal::of($each->amount), $totals->withholdings));
         $preview->netToPay = Decimal::format(Decimal::of($totals->total)->sub($withheld), $scale);
-        $preview->sections = self::sections(SectionSubtotals::of(array_map(static fn (array $line, int $index): array => [$titles[$index] ?? null, $line['net']], $preview->lines, array_keys($preview->lines)), $scale));
-        $preview->chargesLeftOut = array_map(static fn (string $code, ChargeLeftOut $why): array => ['code' => $code, 'reason' => $why->value], array_keys($chargesLeftOut), array_values($chargesLeftOut));
+        $preview->sections = self::sections(SectionSubtotals::of(\array_map(static fn (array $line, int $index): array => [$titles[$index] ?? null, $line['net']], $preview->lines, array_keys($preview->lines)), $scale));
+        $preview->chargesLeftOut = \array_map(static fn (string $code, ChargeLeftOut $why): array => ['code' => $code, 'reason' => $why->value], array_keys($chargesLeftOut), array_values($chargesLeftOut));
 
         return $preview;
     }
@@ -139,6 +139,6 @@ final class DocumentPreview
      */
     public static function sections(array $sections): array
     {
-        return array_map(static fn (SectionSubtotal $section): array => ['title' => $section->title, 'firstLine' => $section->firstLine, 'lineCount' => $section->lineCount, 'subtotal' => $section->subtotal], $sections);
+        return \array_map(static fn (SectionSubtotal $section): array => ['title' => $section->title, 'firstLine' => $section->firstLine, 'lineCount' => $section->lineCount, 'subtotal' => $section->subtotal], $sections);
     }
 }

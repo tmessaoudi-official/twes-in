@@ -91,7 +91,7 @@ final readonly class RemindLateInvoices
         if ([] === $late) {
             return 0;
         }
-        $ids = array_map(static fn (array $row): Uuid => $row['invoiceId'], $late);
+        $ids = \array_map(static fn (array $row): Uuid => $row['invoiceId'], $late);
         $reached = $this->reminders->highestStages($company->getId(), $ids);
         $fees = array_flip($this->reminders->lateFeesAmong($company->getId(), $ids));
         $scale = $this->scales->of($company->getCurrency());

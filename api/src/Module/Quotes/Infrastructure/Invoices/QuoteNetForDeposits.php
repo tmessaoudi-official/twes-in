@@ -64,7 +64,7 @@ final readonly class QuoteNetForDeposits implements DepositQuotes
             return [\sprintf('The quote %s is already on an invoice drafted from it as a whole: its deposits come before it.', $number), 'quote_invoiced_first', ['number' => $number]];
         }
         $key = $quoteId->toRfc4122();
-        $lines = array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
+        $lines = \array_map(static fn (QuoteLine $line): Uuid => $line->getId(), $quote->getLines());
         if ([] !== ($this->deliveries->ofQuotes($company, [$key => $lines])[$key]->notes ?? [])) {
             return [\sprintf('The quote %s is delivered by delivery notes that are not cancelled, whose invoices give no deposit back.', $number), 'quote_delivered_by_notes', ['number' => $number]];
         }

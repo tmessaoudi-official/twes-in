@@ -43,7 +43,7 @@ final class RunReportTest extends TestCase
         $result = new RunReport()->run($report, $this->context, $this->october, ReportComparison::Previous);
 
         self::assertSame(['2026-09-01', '2026-09-30'], [$result->comparison?->from->format('Y-m-d'), $result->comparison?->to->format('Y-m-d')]);
-        self::assertSame(['c1', 'c2'], array_map(static fn (array $line): string => $line['row']->key, $result->rows));
+        self::assertSame(['c1', 'c2'], \array_map(static fn (array $line): string => $line['row']->key, $result->rows));
         self::assertNull($result->rows[0]['previous']);
         self::assertSame(['customer' => 'Bizerte Fer', 'net' => '10.250', 'invoices' => 1], $result->rows[1]['previous']);
     }

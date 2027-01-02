@@ -143,9 +143,9 @@ final class MoveStockOnInvoicesTest extends TestCase
         self::assertSame([], $this->movements->movements);
         self::assertSame('error', $logger->logged[0][0]);
         self::assertStringContainsString('FAC-2026-00001', $logger->logged[0][1]);
-        self::assertSame([TellStockKeepers::INVOICE_MOVED_NO_STOCK], array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([TellStockKeepers::INVOICE_MOVED_NO_STOCK], \array_map(static fn ($n) => $n->type, $this->notifications->published));
         self::assertSame([['stock.document_not_moved', $this->effects->said[0]->id?->toRfc4122(), ['document' => 'invoice', 'outcome' => 'failed', 'number' => 'FAC-2026-00001']]], $this->effects->told(), 'whoever issued it hears that its stock did not move');
-        self::assertSame([[FailedMove::Invoice, 'FAC-2026-00001']], array_map(static fn ($f) => [$f->getMove(), $f->getNumber()], $this->failures->failures));
+        self::assertSame([[FailedMove::Invoice, 'FAC-2026-00001']], \array_map(static fn ($f) => [$f->getMove(), $f->getNumber()], $this->failures->failures));
     }
 
     public function testALineLeftOutIsLoggedAndItsStockKeepersToldWhileTheRestMoves(): void
@@ -160,8 +160,8 @@ final class MoveStockOnInvoicesTest extends TestCase
 
         self::assertCount(1, $this->movements->movements);
         self::assertSame('warning', $logger->logged[0][0]);
-        self::assertSame([TellStockKeepers::INVOICE_LINES_LEFT_OUT], array_map(static fn ($n) => $n->type, $this->notifications->published));
-        self::assertSame([['stock.document_not_moved', ['document' => 'invoice', 'outcome' => 'left_out', 'number' => 'FAC-2026-00001']]], array_map(static fn (array $told): array => [$told[0], $told[2]], $this->effects->told()));
+        self::assertSame([TellStockKeepers::INVOICE_LINES_LEFT_OUT], \array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([['stock.document_not_moved', ['document' => 'invoice', 'outcome' => 'left_out', 'number' => 'FAC-2026-00001']]], \array_map(static fn (array $told): array => [$told[0], $told[2]], $this->effects->told()));
     }
 
     public function testACreditNoteReturnsOnlyWhatItsReturnedLinesNameToTheInvoiceItCorrectsOnce(): void
@@ -197,7 +197,7 @@ final class MoveStockOnInvoicesTest extends TestCase
 
         self::assertSame(
             [[StockMovementKind::Out, '-5.000'], [StockMovementKind::In, '2.000']],
-            array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity()], $this->movements->movements),
+            \array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity()], $this->movements->movements),
             'a sale handled again once its move was made, a worker stopped before its returns ran, still runs them',
         );
     }
@@ -209,7 +209,7 @@ final class MoveStockOnInvoicesTest extends TestCase
         $note = $this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '2.000', $this->piece->getId())]);
         $listener($note);
         self::assertCount(0, $this->movements->movements, 'no sale yet to bring the goods back against');
-        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], \array_map(static fn ($n) => $n->type, $this->notifications->published));
         $this->creditNotes = [$note];
 
         $sale = $this->issued([new InvoicedQuantity($this->laptop->getId(), '5.000', $this->piece->getId())], $invoiceId);
@@ -218,12 +218,12 @@ final class MoveStockOnInvoicesTest extends TestCase
 
         self::assertSame(
             [[StockMovementKind::Out, '-5.000', StockMovement::SOURCE_INVOICE, null], [StockMovementKind::In, '2.000', StockMovement::SOURCE_CREDIT_NOTE, $invoiceId->toRfc4122()]],
-            array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity(), $movement->getSourceType(), $movement->getReversesSourceId()?->toRfc4122()], $this->movements->movements),
+            \array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity(), $movement->getSourceType(), $movement->getReversesSourceId()?->toRfc4122()], $this->movements->movements),
             'the sale, then its credit note\'s return counted against the invoice it corrects, each once',
         );
         self::assertSame(
             [TellStockKeepers::CREDIT_LINES_NOT_RETURNED, TellStockKeepers::CREDIT_LINES_RETURNED],
-            array_map(static fn ($n) => $n->type, $this->notifications->published),
+            \array_map(static fn ($n) => $n->type, $this->notifications->published),
             'what the return could not do was said when it ran, and is said to be done once it is',
         );
     }
@@ -246,7 +246,7 @@ final class MoveStockOnInvoicesTest extends TestCase
         $listener($sale);
 
         self::assertCount(2, $this->movements->movements, 'the sale and what could come back');
-        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], \array_map(static fn ($n) => $n->type, $this->notifications->published));
     }
 
     /**
@@ -265,7 +265,7 @@ final class MoveStockOnInvoicesTest extends TestCase
         $listener($this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->oldLaptop->getId(), '3.000', $this->piece->getId())]));
 
         $back = \array_slice($this->movements->movements, $sold);
-        self::assertSame([['ART-001', '3.000'], ['ART-001', '2.000']], array_map(static fn (StockMovement $movement): array => [$movement->getProduct()->getReference(), $movement->getQuantity()], $back), 'the second note takes back only the two the first one left');
+        self::assertSame([['ART-001', '3.000'], ['ART-001', '2.000']], \array_map(static fn (StockMovement $movement): array => [$movement->getProduct()->getReference(), $movement->getQuantity()], $back), 'the second note takes back only the two the first one left');
     }
 
     public function testACreditNoteWithNoReturnedLineOrNoInvoiceItCorrectsMovesNothing(): void
@@ -294,7 +294,7 @@ final class MoveStockOnInvoicesTest extends TestCase
 
         $listener($this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '1.000', $this->piece->getId(), 'SN-1')]));
 
-        self::assertSame(['1.000', '-1.000', '1.000'], array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $this->movements->movements));
+        self::assertSame(['1.000', '-1.000', '1.000'], \array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $this->movements->movements));
         self::assertSame(['notice'], array_column($logger->logged, 0));
         self::assertSame([], $this->notifications->published);
         self::assertSame([], $this->effects->said);
@@ -310,8 +310,8 @@ final class MoveStockOnInvoicesTest extends TestCase
         self::assertSame([], $this->movements->movements);
         self::assertSame('warning', $logger->logged[0][0]);
         self::assertStringContainsString('FAC-2026-00001', $logger->logged[0][1]);
-        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
-        self::assertSame([['document' => 'credit_note', 'outcome' => 'left_out', 'number' => 'FAC-2026-00001']], array_map(static fn (array $told): array => $told[2], $this->effects->told()));
+        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], \array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([['document' => 'credit_note', 'outcome' => 'left_out', 'number' => 'FAC-2026-00001']], \array_map(static fn (array $told): array => $told[2], $this->effects->told()));
         $this->effects->said = [];
 
         $failing = new class implements Transactions {
@@ -331,9 +331,9 @@ final class MoveStockOnInvoicesTest extends TestCase
         $broken($this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '1.000', $this->piece->getId())]));
 
         self::assertSame('error', $brokenLogger->logged[0][0]);
-        self::assertSame([TellStockKeepers::CREDIT_MOVED_NO_STOCK], array_map(static fn ($n) => $n->type, $this->notifications->published));
-        self::assertSame([['document' => 'credit_note', 'outcome' => 'failed', 'number' => 'FAC-2026-00001']], array_map(static fn (array $told): array => $told[2], $this->effects->told()));
-        self::assertSame([FailedMove::CreditNote], array_map(static fn ($f) => $f->getMove(), $this->failures->failures));
+        self::assertSame([TellStockKeepers::CREDIT_MOVED_NO_STOCK], \array_map(static fn ($n) => $n->type, $this->notifications->published));
+        self::assertSame([['document' => 'credit_note', 'outcome' => 'failed', 'number' => 'FAC-2026-00001']], \array_map(static fn (array $told): array => $told[2], $this->effects->told()));
+        self::assertSame([FailedMove::CreditNote], \array_map(static fn ($f) => $f->getMove(), $this->failures->failures));
     }
 
     protected function setUp(): void

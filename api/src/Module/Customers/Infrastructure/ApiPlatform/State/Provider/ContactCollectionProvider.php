@@ -33,7 +33,7 @@ final readonly class ContactCollectionProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CustomerPermission::READ);
 
         try {
-            return array_map(static fn (Contact $contact) => ContactResource::of($contact), $this->manage->list($company, CompanyPath::identifier($uriVariables, 'customerId')));
+            return \array_map(static fn (Contact $contact) => ContactResource::of($contact), $this->manage->list($company, CompanyPath::identifier($uriVariables, 'customerId')));
         } catch (CustomerNotFound $absent) {
             throw new NotFoundHttpException('No such customer.', $absent);
         }

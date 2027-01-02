@@ -102,7 +102,7 @@ final readonly class ExpensesReport implements DeclaresReport
         $from = $period->from->format('Y-m-d');
         $to = $period->to->format('Y-m-d');
 
-        return array_map(static function (array $row) use ($from, $to): ReportRow {
+        return \array_map(static function (array $row) use ($from, $to): ReportRow {
             $category = self::text($row['category_id']);
 
             return new ReportRow($category, [
@@ -137,7 +137,7 @@ final readonly class ExpensesReport implements DeclaresReport
             date: new DateRange($period->from->format('Y-m-d'), $period->to->format('Y-m-d')),
         );
 
-        return array_map(static fn (Expense $expense): ReportDocument => new ReportDocument(
+        return \array_map(static fn (Expense $expense): ReportDocument => new ReportDocument(
             'expense',
             $expense->getId()->toRfc4122(),
             $expense->getReference(),

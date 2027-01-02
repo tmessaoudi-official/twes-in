@@ -31,6 +31,6 @@ final readonly class NumberingSeriesCollectionProvider implements ProviderInterf
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::READ_PERMISSION);
         $today = $this->manage->today()->setTimezone(new \DateTimeZone($company->getTimezone()));
 
-        return array_map(static fn (NumberingSeries $series) => NumberingSeriesResource::of($series, $today), $this->manage->list($company));
+        return \array_map(static fn (NumberingSeries $series) => NumberingSeriesResource::of($series, $today), $this->manage->list($company));
     }
 }

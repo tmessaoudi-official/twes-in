@@ -33,11 +33,11 @@ final readonly class IssueRecoveryCodes
     public function handle(User $user, \DateTimeImmutable $now): array
     {
         $codes = RecoveryCode::generateSet($this->perSet);
-        $this->recoveryCodes->replaceAll($user, array_map(
+        $this->recoveryCodes->replaceAll($user, \array_map(
             static fn (RecoveryCode $c): RecoveryCodeEntry => new RecoveryCodeEntry($user, $c->hash(), $now),
             $codes,
         ));
 
-        return array_map(static fn (RecoveryCode $c): string => $c->raw, $codes);
+        return \array_map(static fn (RecoveryCode $c): string => $c->raw, $codes);
     }
 }

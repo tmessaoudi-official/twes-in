@@ -82,7 +82,7 @@ final readonly class InvoiceView
         $deliveries = $this->deliveriesOf($company, $invoices);
         $deleteAlone = $this->deleteAlone($company, $invoices);
 
-        return array_map(function (Invoice $invoice, array $its) use ($withCosts, $deliveries, $deleteAlone): InvoiceResource {
+        return \array_map(function (Invoice $invoice, array $its) use ($withCosts, $deliveries, $deleteAlone): InvoiceResource {
             $resource = $this->delivered(InvoiceResource::of($invoice, $this->totals->figures($invoice), $withCosts, [], $its), $invoice, $deliveries);
             $resource->offersCancel = !isset($deleteAlone[$invoice->getId()->toRfc4122()]);
 
@@ -99,7 +99,7 @@ final readonly class InvoiceView
      */
     private function deleteAlone(Company $company, array $invoices): array
     {
-        $drafts = array_values(array_map(static fn (Invoice $invoice) => $invoice->getId(), array_filter($invoices, static fn (Invoice $invoice): bool => InvoiceStatus::Draft === $invoice->getStatus())));
+        $drafts = array_values(\array_map(static fn (Invoice $invoice) => $invoice->getId(), array_filter($invoices, static fn (Invoice $invoice): bool => InvoiceStatus::Draft === $invoice->getStatus())));
 
         return $this->drafts->notOffered($company, 'invoice', $drafts);
     }
@@ -111,13 +111,13 @@ final readonly class InvoiceView
      */
     private function notesOf(Company $company, array $invoices): array
     {
-        $lines = array_map(self::sourceLines(...), $invoices);
+        $lines = \array_map(self::sourceLines(...), $invoices);
         $all = array_values(array_unique(array_merge(...$lines)));
         $notes = [] === $all || !$this->mayOpen($company)
             ? []
-            : $this->sources->notesOf(array_map(static fn (string $id): Uuid => Uuid::fromString($id), $all), $company->getId());
+            : $this->sources->notesOf(\array_map(static fn (string $id): Uuid => Uuid::fromString($id), $all), $company->getId());
 
-        return array_map(static fn (array $its): array => array_values(array_filter($notes, static fn (SourceDeliveryNote $note): bool => [] !== array_intersect($note->lineIds, $its))), $lines);
+        return \array_map(static fn (array $its): array => array_values(array_filter($notes, static fn (SourceDeliveryNote $note): bool => [] !== array_intersect($note->lineIds, $its))), $lines);
     }
 
     /**
@@ -135,7 +135,7 @@ final readonly class InvoiceView
         $lineIds = [];
         foreach ($invoices as $invoice) {
             if (GoodsToDeliver::delivered($invoice)) {
-                $lineIds[$invoice->getId()->toRfc4122()] = array_map(static fn (InvoiceLine $line): Uuid => $line->getId(), GoodsToDeliver::lines($invoice));
+                $lineIds[$invoice->getId()->toRfc4122()] = \array_map(static fn (InvoiceLine $line): Uuid => $line->getId(), GoodsToDeliver::lines($invoice));
             }
         }
 
@@ -170,7 +170,7 @@ final readonly class InvoiceView
                 'left' => Decimal::format(Decimal::atLeastZero($owed->sub($onNotes)), 3),
             ];
         }
-        $resource->deliveredBy = array_map(static fn (InvoiceDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $its->notes ?? []);
+        $resource->deliveredBy = \array_map(static fn (InvoiceDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $its->notes ?? []);
         $resource->delivery = match (true) {
             $some && $all => 'whole',
             $some => 'partly',
@@ -188,6 +188,6 @@ final readonly class InvoiceView
     /** @return list<string> the delivery note lines the invoice's lines were taken from */
     private static function sourceLines(Invoice $invoice): array
     {
-        return array_values(array_filter(array_map(static fn (InvoiceLine $line): ?string => $line->getSourceDeliveryNoteLineId()?->toRfc4122(), $invoice->getLines())));
+        return array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?string => $line->getSourceDeliveryNoteLineId()?->toRfc4122(), $invoice->getLines())));
     }
 }

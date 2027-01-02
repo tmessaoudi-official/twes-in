@@ -118,13 +118,13 @@ final readonly class ErasureCatalogue
     /** @return list<ErasureReference> */
     public function references(): array
     {
-        return array_merge(...array_map(static fn (DeclaresErasure $declaration): array => $declaration->references(), $this->declarations));
+        return array_merge(...\array_map(static fn (DeclaresErasure $declaration): array => $declaration->references(), $this->declarations));
     }
 
     /** @return list<NamedFile> */
     public function files(): array
     {
-        return array_merge(...array_map(static fn (DeclaresErasure $declaration): array => $declaration->files(), $this->declarations));
+        return array_merge(...\array_map(static fn (DeclaresErasure $declaration): array => $declaration->files(), $this->declarations));
     }
 
     /**
@@ -139,7 +139,7 @@ final readonly class ErasureCatalogue
             array_push($words, ...array_filter([$step->counted, $step->archived], static fn (?string $word): bool => null !== $word));
         }
 
-        array_push($words, ...array_map(static fn (DeclaresErasureAct $act): string => $act->counted(), $this->actsOf([$part])));
+        array_push($words, ...\array_map(static fn (DeclaresErasureAct $act): string => $act->counted(), $this->actsOf([$part])));
 
         return array_values(array_unique($words));
     }
@@ -174,14 +174,14 @@ final readonly class ErasureCatalogue
      */
     public function liveKindsOf(array $parts): array
     {
-        $kinds = array_map(static fn (DeclaresErasureAct $act): string => $act->live(), $this->actsOf($parts));
+        $kinds = \array_map(static fn (DeclaresErasureAct $act): string => $act->live(), $this->actsOf($parts));
         foreach ($this->stepsOf($parts) as $step) {
             if (null !== $step->live) {
                 $kinds[] = $step->live;
             }
         }
         foreach ($this->references() as $reference) {
-            if (ErasureReference::LINK === $reference->kind && \in_array($reference->target, array_map(static fn (ErasedRows $step): string => $step->table, $this->stepsOf($parts)), true)) {
+            if (ErasureReference::LINK === $reference->kind && \in_array($reference->target, \array_map(static fn (ErasedRows $step): string => $step->table, $this->stepsOf($parts)), true)) {
                 $kinds[] = $reference->live ?? $reference->table;
             }
         }

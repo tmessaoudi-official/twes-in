@@ -36,7 +36,7 @@ final readonly class UndoImportedProductLinks implements UndoesImportedRows
     {
         $byProduct = [];
         foreach (['product_vendor' => 'links', 'product_barcode' => 'barcodes'] as $table => $kind) {
-            $ids = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $created[$table] ?? []);
+            $ids = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $created[$table] ?? []);
             if ([] === $ids) {
                 continue;
             }

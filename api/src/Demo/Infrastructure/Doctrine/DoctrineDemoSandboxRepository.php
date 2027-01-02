@@ -91,7 +91,7 @@ final readonly class DoctrineDemoSandboxRepository implements DemoSandboxReposit
             [1 => 'datetime_immutable'],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A sandbox id reads as text.')), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A sandbox id reads as text.')), $ids);
     }
 
     public function doneWith(\DateTimeImmutable $lastUsedBefore): array
@@ -108,7 +108,7 @@ final readonly class DoctrineDemoSandboxRepository implements DemoSandboxReposit
             [1 => 'datetime_immutable', 2 => 'datetime_immutable'],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A sandbox id reads as text.')), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('A sandbox id reads as text.')), $ids);
     }
 
     public function companies(): array
@@ -124,7 +124,7 @@ final readonly class DoctrineDemoSandboxRepository implements DemoSandboxReposit
     /** @return list<Uuid> */
     private function column(string $sql): array
     {
-        return array_map(
+        return \array_map(
             static fn (mixed $id): Uuid => Uuid::fromString(\is_string($id) ? $id : throw new \LogicException('An id reads as text.')),
             $this->entityManager->getConnection()->fetchFirstColumn($sql),
         );

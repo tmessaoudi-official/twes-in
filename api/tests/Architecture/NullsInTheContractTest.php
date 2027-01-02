@@ -43,7 +43,7 @@ final class NullsInTheContractTest extends KernelTestCase
                     $answered = false === ($context['skip_null_values'] ?? null) ? self::groupsOf($context) : [];
                     $asked = \in_array($operation->getMethod(), ['POST', 'PUT', 'PATCH'], true) && false !== $operation->canDeserialize() ? self::groupsOf($operation->getDenormalizationContext() ?? []) : [];
                     foreach (new \ReflectionClass($class)->getProperties() as $property) {
-                        $groups = array_merge(...array_map(static fn (\ReflectionAttribute $of): array => $of->newInstance()->groups, $property->getAttributes(Groups::class)));
+                        $groups = array_merge(...\array_map(static fn (\ReflectionAttribute $of): array => $of->newInstance()->groups, $property->getAttributes(Groups::class)));
                         $written = [] !== array_intersect($groups, $asked) && !self::refusesNull($property);
                         if (true !== $property->getType()?->allowsNull() || (!$written && [] === array_intersect($groups, $answered))) {
                             continue;
@@ -68,7 +68,7 @@ final class NullsInTheContractTest extends KernelTestCase
      */
     private static function groupsOf(array $context): array
     {
-        return array_values(array_filter((array) ($context['groups'] ?? []), is_string(...)));
+        return array_values(array_filter((array) ($context['groups'] ?? []), \is_string(...)));
     }
 
     private static function refusesNull(\ReflectionProperty $property): bool

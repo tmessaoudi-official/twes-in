@@ -75,12 +75,12 @@ final class StockMapSearchTest extends ApiTestCase
             [$upstairs, $this->locationIds['R2'], 'R2', '4.000', [['R2', '4.000']]],
             // R3 is drawn and holds none of it: it is not a place this product is.
             [null, null, null, '3.000', [[$this->siteCode, '1.000'], ['RECEP', '2.000']]],
-        ], array_map(static fn (array $row): array => [
+        ], \array_map(static fn (array $row): array => [
             $row['floorId'] ?? null,
             $row['locationId'] ?? null,
             $row['locationCode'] ?? null,
             $row['quantity'] ?? null,
-            array_map(static fn (mixed $line): array => \is_array($line) ? [$line['locationCode'] ?? null, $line['quantity'] ?? null] : [], \is_array($row['lines'] ?? null) ? $row['lines'] : []),
+            \array_map(static fn (mixed $line): array => \is_array($line) ? [$line['locationCode'] ?? null, $line['quantity'] ?? null] : [], \is_array($row['lines'] ?? null) ? $row['lines'] : []),
         ], $this->jsonList()));
 
         // A product of no company of ours is nowhere, and a question naming none is answered with nothing.
@@ -132,7 +132,7 @@ final class StockMapSearchTest extends ApiTestCase
         // R3 holds nothing and R4 nothing any more: neither is listed. R2 is upstairs.
         self::assertSame(
             [[$this->locationIds['R1'], 2]],
-            array_map(static fn (array $row): array => [$row['locationId'] ?? null, $row['products'] ?? null], $this->jsonList()),
+            \array_map(static fn (array $row): array => [$row['locationId'] ?? null, $row['products'] ?? null], $this->jsonList()),
         );
 
         $this->getJson($this->path('stock-floors', Uuid::v7()->toRfc4122()).'/holdings');
@@ -166,7 +166,7 @@ final class StockMapSearchTest extends ApiTestCase
             [$washers, 'RON-M6', 'R1', '10.000'],
             [$washers, 'RON-M6', 'R2', '40.000'],
             [$this->productId, 'VIS-6X40', 'R1', '3.000'],
-        ], array_map(static fn (array $row): array => [
+        ], \array_map(static fn (array $row): array => [
             $row['productId'] ?? null, $row['productReference'] ?? null, $row['locationCode'] ?? null, $row['quantity'] ?? null,
         ], $this->jsonList()));
     }
@@ -239,7 +239,7 @@ final class StockMapSearchTest extends ApiTestCase
     public function testOneSearchNamesAsManyProductsAsOneQuestionMay(): void
     {
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
-        $ids = static fn (int $count): string => implode('&', array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
+        $ids = static fn (int $count): string => implode('&', \array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
 
         $this->signedIn(['stock.read', 'product.read', 'product.write']);
         $this->productId = $this->product();

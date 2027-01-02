@@ -183,6 +183,6 @@ final class TwigPurchaseOrderTemplateTest extends KernelTestCase
     /** @return list<Unit> */
     private function units(): array
     {
-        return array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $this->order->getLines());
+        return \array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $this->order->getLines());
     }
 }

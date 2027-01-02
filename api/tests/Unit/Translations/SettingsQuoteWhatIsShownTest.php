@@ -42,14 +42,14 @@ final class SettingsQuoteWhatIsShownTest extends TestCase
             }
             $printed = '';
             foreach (glob(self::PRINTED."/*.$language.yaml") ?: [] as $path) {
-                $printed .= "\n".implode("\n", array_map(self::plain(...), self::texts(Yaml::parseFile($path))));
+                $printed .= "\n".implode("\n", \array_map(self::plain(...), self::texts(Yaml::parseFile($path))));
             }
             foreach (self::texts(json_decode((string) file_get_contents(self::SCREENS."/settings/$language.json"), true, flags: \JSON_THROW_ON_ERROR)) as $key => $text) {
                 if ([] !== array_intersect([$key, "$language:$key"], self::QUOTED_FROM_ELSEWHERE)) {
                     continue;
                 }
                 preg_match_all('/[«“]([^»”]+)[»”]/u', $text, $matches);
-                foreach (array_merge(...array_map(static fn (string $words): array => explode('›', $words), $matches[1])) as $words) {
+                foreach (array_merge(...\array_map(static fn (string $words): array => explode('›', $words), $matches[1])) as $words) {
                     // A quote cut short (« Vous économisez… ») is the start of a sentence, not a label to look for.
                     if (str_contains($words, '…')) {
                         continue;

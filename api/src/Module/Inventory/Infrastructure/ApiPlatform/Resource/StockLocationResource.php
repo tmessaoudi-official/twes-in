@@ -120,7 +120,7 @@ final class StockLocationResource
     /** @return list<string> */
     public static function kinds(): array
     {
-        return array_map(static fn (StockLocationKind $kind): string => $kind->value, StockLocationKind::cases());
+        return \array_map(static fn (StockLocationKind $kind): string => $kind->value, StockLocationKind::cases());
     }
 
     public static function of(StockLocation $location, int $childCount, int $movementCount): self

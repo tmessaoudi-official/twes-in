@@ -86,7 +86,7 @@ final class RepeatStockDrawingTest extends TestCase
 
         $copies = $this->map->repeat($this->company, $source, 3, '0.600', PlanWay::Down, 'R2', $this->actor);
 
-        self::assertSame(['R2', 'R3', 'R4'], array_map(static fn (StockLocation $l): string => $l->getCode(), $copies));
+        self::assertSame(['R2', 'R3', 'R4'], \array_map(static fn (StockLocation $l): string => $l->getCode(), $copies));
         // The gap is the FREE FLOOR between two rectangles, so the pitch is the rack's own depth plus it: 0,6 + 0,6.
         self::assertSame(['5.200', '6.400', '7.600'], $this->sides($copies, 'y'));
         // Straight down the aisle: nothing moves sideways, and every copy is the size of what it was copied from.
@@ -217,7 +217,7 @@ final class RepeatStockDrawingTest extends TestCase
 
         $copies = $this->map->repeat($this->company, $source->getId(), 2, '0.600', PlanWay::Down, 'R02', $this->actor);
 
-        self::assertSame(['R02', 'R03'], array_map(static fn (StockLocation $l): string => $l->getCode(), $copies));
+        self::assertSame(['R02', 'R03'], \array_map(static fn (StockLocation $l): string => $l->getCode(), $copies));
     }
 
     public function testACodeWithNoNumberToFollowIsRefused(): void
@@ -364,7 +364,7 @@ final class RepeatStockDrawingTest extends TestCase
      */
     private function sides(array $copies, string $side): array
     {
-        return array_map(static function (StockLocation $location) use ($side): string {
+        return \array_map(static function (StockLocation $location) use ($side): string {
             $rect = $location->getSpot()?->getRect() ?? throw new \LogicException('A copy was created without a rectangle.');
 
             return match ($side) {

@@ -91,13 +91,13 @@ final readonly class ProvisionCompany
 
         // Units and taxes from before they were named by language are given their preset's names once, by code; the
         // name the company may have changed since is its own, and the language it was taken in keeps printing it.
-        $presetUnits = array_column(array_map(static fn (PresetUnit $unit): array => [$unit->code, $unit->names], $preset->units), 1, 0);
+        $presetUnits = array_column(\array_map(static fn (PresetUnit $unit): array => [$unit->code, $unit->names], $preset->units), 1, 0);
         $named = array_filter($this->units->ofCompany($company->getId()), static fn (Unit $unit): bool => $unit->giveLanguageNames(self::otherNames($presetUnits[$unit->getCode()] ?? [], $company, $preset)));
         array_walk($named, fn (Unit $unit) => $this->units->save($unit));
         if ([] !== $named) {
             $copied[] = \sprintf('unit names by language of %s', $company->getName());
         }
-        $presetTaxes = array_column(array_map(static fn (PresetTaxComponent $tax): array => [$tax->code, $tax->names], $preset->taxComponents), 1, 0);
+        $presetTaxes = array_column(\array_map(static fn (PresetTaxComponent $tax): array => [$tax->code, $tax->names], $preset->taxComponents), 1, 0);
         $named = array_filter($this->components->ofCompany($company->getId()), static fn (TaxComponent $tax): bool => $tax->giveLanguageNames(self::otherNames($presetTaxes[$tax->getCode()] ?? [], $company, $preset)));
         array_walk($named, fn (TaxComponent $tax) => $this->components->save($tax));
         if ([] !== $named) {
@@ -113,7 +113,7 @@ final readonly class ProvisionCompany
 
         // Per document type, so a type the preset numbers since the company was created (the quote) reaches it on the
         // next run, while every series it already has is left as it is.
-        $numbered = array_map(static fn (NumberingSeries $series): string => $series->getDocumentType(), $this->series->ofCompany($company->getId()));
+        $numbered = \array_map(static fn (NumberingSeries $series): string => $series->getDocumentType(), $this->series->ofCompany($company->getId()));
         $missing = array_diff_key($preset->numbering, array_flip($numbered));
         if ([] !== $missing) {
             $default = array_find($establishments, static fn (Establishment $e): bool => $e->isDefault()) ?? $establishments[0];

@@ -61,9 +61,9 @@ final class StockRaceTest extends SaleRaceTestCase
     {
         $outcomes = Race::run(SellDocument::class, 2, ['kinds' => $kinds, 'company' => $this->company->getId()->toRfc4122(), 'documents' => $documents, 'actor' => $this->sellerId]);
 
-        $kinds = array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
+        $kinds = \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes);
         sort($kinds);
-        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        self::assertSame([Outcome::ERROR, Outcome::OK], $kinds, implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
         foreach ($outcomes as $outcome) {
             if (Outcome::ERROR === $outcome->kind) {
                 self::assertStringContainsString('ShortOfStock', $outcome->message, 'the sale left over is refused for its short line');

@@ -32,7 +32,7 @@ final readonly class InvoiceRemindersProvider implements ProviderInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::READ);
 
         try {
-            return array_map(InvoiceReminderResource::of(...), $this->reminders->handle($company, CompanyPath::identifier($uriVariables, 'invoiceId')));
+            return \array_map(InvoiceReminderResource::of(...), $this->reminders->handle($company, CompanyPath::identifier($uriVariables, 'invoiceId')));
         } catch (InvoiceNotFound $absent) {
             throw new NotFoundHttpException('No such invoice.', $absent);
         }

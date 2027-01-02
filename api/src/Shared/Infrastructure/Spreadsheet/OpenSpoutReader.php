@@ -118,7 +118,7 @@ final class OpenSpoutReader implements SpreadsheetReader
                     $cells[] = isset($shown[$column]) ? self::percentage($value) : self::text($value);
                 }
 
-                yield $number => SpreadsheetFormat::Csv === $format ? array_map(CsvFormula::restored(...), $cells) : $cells;
+                yield $number => SpreadsheetFormat::Csv === $format ? \array_map(CsvFormula::restored(...), $cells) : $cells;
             }
         } finally {
             $reader->close();

@@ -136,7 +136,7 @@ final class PlatformCompaniesTest extends ApiTestCase
         }
 
         $this->getJson(self::PATH.'?status=refused');
-        self::assertSame([['suspended', false], ['suspended', false]], array_map(static fn (array $row): array => [$row['status'], $row['opened']], $this->jsonList()), 'a refused row is still the stored status, never opened');
+        self::assertSame([['suspended', false], ['suspended', false]], \array_map(static fn (array $row): array => [$row['status'], $row['opened']], $this->jsonList()), 'a refused row is still the stored status, never opened');
     }
 
     public function testARowCarriesItsOwnersAndAnUnknownStatusOrOrderIsRefused(): void
@@ -199,7 +199,7 @@ final class PlatformCompaniesTest extends ApiTestCase
 
         $this->getJson(self::PATH);
         $rows = array_column($this->jsonList(), 'ownerInvitations', 'name');
-        $said = array_map(static fn (mixed $invitations): array => array_map(
+        $said = \array_map(static fn (mixed $invitations): array => \array_map(
             static fn (mixed $invitation): array => \is_array($invitation) ? [$invitation['email'] ?? null, $invitation['expired'] ?? null, \is_string($invitation['expiresAt'] ?? null)] : [],
             \is_array($invitations) ? $invitations : [],
         ), $rows);

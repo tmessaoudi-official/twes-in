@@ -236,7 +236,7 @@ final readonly class PrintInvoice
         // The original prints what was issued; a copy or a preview does too unless the company keeps the names live.
         $names = null !== $kept && (null === $watermark || true === $this->settings->value(new SettingContext($company), 'document.names_as_issued'))
             ? $kept
-            : $this->names->now($company, $language, array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines()));
+            : $this->names->now($company, $language, \array_map(static fn (InvoiceLine $line): Unit => $line->getUnit(), $invoice->getLines()));
 
         return $this->template->html(new InvoicePage(
             $invoice,
@@ -279,7 +279,7 @@ final readonly class PrintInvoice
     {
         $lines = array_values(array_filter($invoice->getLines(), static fn (InvoiceLine $line): bool => null === $line->getDeduction()));
 
-        return QuantityTotals::ofUnits(array_map(static fn (InvoiceLine $line): array => [$line->getUnit(), $line->getQuantity()], $lines), $names);
+        return QuantityTotals::ofUnits(\array_map(static fn (InvoiceLine $line): array => [$line->getUnit(), $line->getQuantity()], $lines), $names);
     }
 
     /**

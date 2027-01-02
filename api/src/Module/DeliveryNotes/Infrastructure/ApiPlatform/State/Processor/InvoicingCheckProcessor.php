@@ -50,7 +50,7 @@ final readonly class InvoicingCheckProcessor implements ProcessorInterface
         try {
             $rows = $this->invoicing->check(
                 $company,
-                array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds),
+                \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->deliveryNoteIds),
                 null === $data->invoiceId ? null : Uuid::fromString($data->invoiceId),
                 DeliveryNoteInvoicingSettings::invoicesEachParty($this->settings, $company),
             );

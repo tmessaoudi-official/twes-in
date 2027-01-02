@@ -70,7 +70,7 @@ final readonly class ReportRequest
     private static function read(mixed $from, mixed $to, mixed $compare, mixed $establishment, array $query): self
     {
         if (null !== $compare && (!\is_string($compare) || null === ReportComparison::tryFrom($compare))) {
-            $choices = implode(', ', array_map(static fn (ReportComparison $each): string => $each->value, ReportComparison::cases()));
+            $choices = implode(', ', \array_map(static fn (ReportComparison $each): string => $each->value, ReportComparison::cases()));
 
             throw DomainRule::refused('compare', \sprintf('One of %s.', $choices), 'not_one_of', ['choices' => $choices]);
         }

@@ -30,7 +30,7 @@ final readonly class NotificationReaches
     public function of(Company $company): \Closure
     {
         $kinds = $this->kinds->withReach();
-        $keys = array_map(static fn (NotificationKind $kind): string => NotificationReachSettings::PREFIX.$kind->type, $kinds);
+        $keys = \array_map(static fn (NotificationKind $kind): string => NotificationReachSettings::PREFIX.$kind->type, $kinds);
         $chosen = $this->settings->texts(new SettingContext($company), $keys);
 
         return static function (NotificationKind $kind) use ($chosen): NotificationReach {

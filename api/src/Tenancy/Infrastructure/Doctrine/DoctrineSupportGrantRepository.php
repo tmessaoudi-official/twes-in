@@ -77,7 +77,7 @@ final readonly class DoctrineSupportGrantRepository implements SupportGrantRepos
             ['type' => ManageSupportAccess::ENTITY_TYPE, 'ended' => ManageSupportAccess::ENDED],
         );
 
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids);
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids);
     }
 
     public function lockedEndUntold(Uuid $id): ?SupportGrant

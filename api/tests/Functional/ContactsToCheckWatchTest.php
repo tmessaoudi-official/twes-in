@@ -55,7 +55,7 @@ final class ContactsToCheckWatchTest extends ApiTestCase
         self::assertSame([
             ['kind' => 'company.contacts_to_check', 'subjectId' => $this->company->getId()->toRfc4122(), 'params' => ['record' => 'profile', 'name' => 'Acme', 'contacts' => 'email,phone_outside_ranges']],
             ['kind' => 'company.contacts_to_check', 'subjectId' => $establishment, 'params' => ['record' => 'establishment', 'name' => 'Agence de Sfax', 'code' => '001', 'contacts' => 'phone_outside_ranges']],
-        ], array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['kind', 'subjectId', 'params'])), $this->jsonList()), 'the profile first, then each establishment by its code');
+        ], \array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['kind', 'subjectId', 'params'])), $this->jsonList()), 'the profile first, then each establishment by its code');
         $this->getJson($this->companyPath().'/watch');
         self::assertContains(['kind' => 'company.contacts_to_check', 'count' => 2], $this->arrayAt($this->json(), 'subjects'));
 
@@ -64,7 +64,7 @@ final class ContactsToCheckWatchTest extends ApiTestCase
         $this->sendJson('PUT', $this->companyPath().'/establishments/'.$establishment, ['version' => $row['version'], 'code' => '001', 'name' => 'Agence de Sfax', 'phone' => '74 400 400']);
         self::assertResponseIsSuccessful();
         $this->getJson($watch);
-        self::assertSame(['profile'], array_map(fn (array $row): mixed => $this->arrayAt($row, 'params')['record'] ?? null, $this->jsonList()), 'the establishment corrected leaves the part');
+        self::assertSame(['profile'], \array_map(fn (array $row): mixed => $this->arrayAt($row, 'params')['record'] ?? null, $this->jsonList()), 'the establishment corrected leaves the part');
 
         $this->login('reader@twes.local', 'password-1234');
         $this->getJson($watch);

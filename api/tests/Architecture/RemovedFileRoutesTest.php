@@ -37,7 +37,7 @@ final class RemovedFileRoutesTest extends KernelTestCase
 
         $read = static::getContainer()->get(ReadRemovedFiles::class);
         self::assertInstanceOf(ReadRemovedFiles::class, $read);
-        $declared = array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->restoreRoute(), $read->owners());
+        $declared = \array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->restoreRoute(), $read->owners());
         self::assertSame(array_unique($declared), $declared, 'no two owners declare one restore route');
         sort($declared);
 

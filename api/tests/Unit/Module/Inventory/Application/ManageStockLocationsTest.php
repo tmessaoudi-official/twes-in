@@ -61,7 +61,7 @@ final class ManageStockLocationsTest extends TestCase
         $first = $this->manage->list($this->company);
         $second = $this->manage->list($this->company);
 
-        self::assertSame([['000', 'Siège', true], ['001', 'Dépôt de Sfax', true]], array_map(static fn (StockLocation $l) => [$l->getCode(), $l->getName(), $l->isDefault()], $first));
+        self::assertSame([['000', 'Siège', true], ['001', 'Dépôt de Sfax', true]], \array_map(static fn (StockLocation $l) => [$l->getCode(), $l->getName(), $l->isDefault()], $first));
         self::assertSame($first, $second);
         self::assertCount(2, $this->locations->locations);
         self::assertSame([], $this->audit->entries, 'a default location is nobody\'s action');

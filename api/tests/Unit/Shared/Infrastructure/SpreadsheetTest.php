@@ -242,7 +242,7 @@ final class SpreadsheetTest extends TestCase
     public static function tooManyFormats(): iterable
     {
         yield 'cell formats' => ['<cellXfs>'.str_repeat('<xf numFmtId="0"/>', 65_491).'</cellXfs>'];
-        yield 'number formats' => ['<numFmts>'.implode('', array_map(static fn (int $id): string => '<numFmt numFmtId="'.$id.'" formatCode="0"/>', range(200, 200 + 65_490))).'</numFmts><cellXfs><xf numFmtId="0"/></cellXfs>'];
+        yield 'number formats' => ['<numFmts>'.implode('', \array_map(static fn (int $id): string => '<numFmt numFmtId="'.$id.'" formatCode="0"/>', range(200, 200 + 65_490))).'</numFmts><cellXfs><xf numFmtId="0"/></cellXfs>'];
     }
 
     /**
@@ -253,7 +253,7 @@ final class SpreadsheetTest extends TestCase
     public function testAColumnWrittenAsTextKeepsWhatIsTypedThere(): void
     {
         $path = $this->path('xlsx');
-        $keys = array_map(static fn (int $column): string => 'column_'.$column, range(0, 52));
+        $keys = \array_map(static fn (int $column): string => 'column_'.$column, range(0, 52));
         (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [$keys], [0, 2, 27, 52]);
 
         $zip = new \ZipArchive();
@@ -330,7 +330,7 @@ final class SpreadsheetTest extends TestCase
 
         $rows = iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Csv));
 
-        self::assertSame(array_map(static fn (string $line): array => explode(';', $line), explode("\n", rtrim($text, "\n"))), array_values($rows));
+        self::assertSame(\array_map(static fn (string $line): array => explode(';', $line), explode("\n", rtrim($text, "\n"))), array_values($rows));
     }
 
     /** A character a chunk's edge cuts in two is judged whole: a long UTF-8 file stays UTF-8, a UTF-16 pair stays one. */
@@ -692,7 +692,7 @@ final class SpreadsheetTest extends TestCase
             $writer = new XlsxWriter();
             $writer->openToFile($path);
             foreach ($rows as $row) {
-                $writer->addRow(new Row(array_map(
+                $writer->addRow(new Row(\array_map(
                     static fn (\DateTimeImmutable|float|int|string $value): Cell => Cell::fromValue($value, $value instanceof \DateTimeInterface ? $date : null),
                     $row,
                 )));

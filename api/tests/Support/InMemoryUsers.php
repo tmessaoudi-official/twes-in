@@ -47,7 +47,7 @@ final class InMemoryUsers implements UserRepository
 
     public function everyId(): array
     {
-        return array_values(array_map(static fn (User $user): Uuid => $user->getId(), $this->users));
+        return array_values(\array_map(static fn (User $user): Uuid => $user->getId(), $this->users));
     }
 
     public function withTotpSecret(): array
@@ -88,7 +88,7 @@ final class InMemoryUsers implements UserRepository
             static fn (User $u): bool => ('' === $needle || str_contains($u->getEmail()->value, $needle) || str_contains(mb_strtolower($u->getDisplayName()), $needle))
                 && (null === $search->active || $u->isActive() === $search->active)
                 && (null === $search->platformOperator || $u->isPlatformOperator() === $search->platformOperator)
-                && !\in_array($u->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), true),
+                && !\in_array($u->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), true),
         ));
         usort($found, static fn (User $a, User $b) => strcmp($a->getEmail()->value, $b->getEmail()->value));
 

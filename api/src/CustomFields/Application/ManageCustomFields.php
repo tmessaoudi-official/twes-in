@@ -58,7 +58,7 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
     /** @return list<CustomFieldRule> */
     public function rules(Company $company, CustomFieldEntity $entity): array
     {
-        return array_map(static fn (CustomFieldDefinition $field): CustomFieldRule => $field->rule(), $this->list($company, $entity));
+        return \array_map(static fn (CustomFieldDefinition $field): CustomFieldRule => $field->rule(), $this->list($company, $entity));
     }
 
     /**

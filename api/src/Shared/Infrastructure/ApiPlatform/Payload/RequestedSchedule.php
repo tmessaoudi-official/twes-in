@@ -47,12 +47,12 @@ final class RequestedSchedule
     /** @return list<string> what a unit may be written as */
     public static function units(): array
     {
-        return array_map(static fn (ScheduleUnit $unit): string => $unit->value, ScheduleUnit::cases());
+        return \array_map(static fn (ScheduleUnit $unit): string => $unit->value, ScheduleUnit::cases());
     }
 
     /** @return list<string> what an anchor may be written as */
     public static function anchors(): array
     {
-        return array_map(static fn (ScheduleAnchor $anchor): string => $anchor->value, ScheduleAnchor::cases());
+        return \array_map(static fn (ScheduleAnchor $anchor): string => $anchor->value, ScheduleAnchor::cases());
     }
 }

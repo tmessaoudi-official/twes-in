@@ -108,13 +108,13 @@ final class StagedLiveChangesTest extends TestCase
         self::assertSame([], $this->publisher->pushed);
         $this->changes->commit();
 
-        self::assertSame([$outer->toRfc4122(), $after->toRfc4122()], array_map(static fn (array $push): ?string => self::told($push)[2], $this->publisher->pushed));
+        self::assertSame([$outer->toRfc4122(), $after->toRfc4122()], \array_map(static fn (array $push): ?string => self::told($push)[2], $this->publisher->pushed));
     }
 
     /** The refused unit's eleventh change folded what the outer unit had staged: those are said one by one again. */
     public function testAnInnerUnitRolledBackUndoesTheBulkItMade(): void
     {
-        $kept = array_map(static fn (): Uuid => Uuid::v7(), range(1, 8));
+        $kept = \array_map(static fn (): Uuid => Uuid::v7(), range(1, 8));
         $this->changes->begin();
         foreach ($kept as $id) {
             $this->changes->stage(new LiveChange('product', $id, 'product.updated', null, $this->company));
@@ -126,7 +126,7 @@ final class StagedLiveChangesTest extends TestCase
         $this->changes->rollBack();
         $this->changes->commit();
 
-        self::assertSame(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $kept), array_map(static fn (array $push): mixed => $push['data']['id'], $this->publisher->pushed));
+        self::assertSame(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $kept), \array_map(static fn (array $push): mixed => $push['data']['id'], $this->publisher->pushed));
     }
 
     public function testAChangeStagedOutsideAUnitOfWorkIsNotADataChangeAndIsDropped(): void
@@ -147,7 +147,7 @@ final class StagedLiveChangesTest extends TestCase
         $this->changes->stage(new LiveChange('invoice', $invoice, 'invoice.revised', null, $this->company));
         $this->changes->commit();
 
-        self::assertSame(['invoice.payment_recorded', 'invoice.revised'], array_map(static fn (array $push) => $push['data']['action'], $this->publisher->pushed));
+        self::assertSame(['invoice.payment_recorded', 'invoice.revised'], \array_map(static fn (array $push) => $push['data']['action'], $this->publisher->pushed));
     }
 
     /**
@@ -166,7 +166,7 @@ final class StagedLiveChangesTest extends TestCase
         self::assertSame([
             ['kind' => 'customer', 'id' => null, 'action' => 'customer.created', 'bulk' => true, 'count' => 11],
             ['kind' => 'customer', 'id' => 'one', 'action' => 'customer.revised', 'bulk' => null, 'count' => null],
-        ], array_map(static fn (array $push): array => ['kind' => $push['data']['kind'], 'id' => null === $push['data']['id'] ? null : 'one', 'action' => $push['data']['action'], 'bulk' => $push['data']['bulk'] ?? null, 'count' => $push['data']['count'] ?? null], $this->publisher->pushed));
+        ], \array_map(static fn (array $push): array => ['kind' => $push['data']['kind'], 'id' => null === $push['data']['id'] ? null : 'one', 'action' => $push['data']['action'], 'bulk' => $push['data']['bulk'] ?? null, 'count' => $push['data']['count'] ?? null], $this->publisher->pushed));
         self::assertSame(['id' => $this->nadia->getId()->toRfc4122(), 'name' => 'Nadia Belkacem'], $this->publisher->pushed[0]['data']['actor']);
         self::assertSame(1, $this->users->reads, 'the actor is read once for the commit');
     }
@@ -350,7 +350,7 @@ final class StagedLiveChangesTest extends TestCase
      */
     public function testAUnitOfManyRecordsHoldsAFewChangesNotOnePerRecord(): void
     {
-        $records = array_map(static fn (): Uuid => Uuid::v7(), range(1, 10_000));
+        $records = \array_map(static fn (): Uuid => Uuid::v7(), range(1, 10_000));
         $this->changes->begin();
         gc_collect_cycles();
         $before = memory_get_usage();
@@ -361,7 +361,7 @@ final class StagedLiveChangesTest extends TestCase
         $this->changes->commit();
 
         self::assertLessThan(2 * 1024 * 1024, $held, 'held while the unit runs');
-        self::assertSame([['bulk' => true, 'count' => 10_000]], array_map(static fn (array $push): array => ['bulk' => $push['data']['bulk'] ?? null, 'count' => $push['data']['count'] ?? null], $this->publisher->pushed));
+        self::assertSame([['bulk' => true, 'count' => 10_000]], \array_map(static fn (array $push): array => ['bulk' => $push['data']['bulk'] ?? null, 'count' => $push['data']['count'] ?? null], $this->publisher->pushed));
     }
 
     public function testAUnitAfterOneThatFoldedStartsFromNothing(): void
@@ -382,7 +382,7 @@ final class StagedLiveChangesTest extends TestCase
         }
         $this->changes->commit();
 
-        self::assertSame([15, null, null, null], array_map(static fn (array $push): ?int => self::told($push)[4], $this->publisher->pushed));
+        self::assertSame([15, null, null, null], \array_map(static fn (array $push): ?int => self::told($push)[4], $this->publisher->pushed));
     }
 
     /**
@@ -393,7 +393,7 @@ final class StagedLiveChangesTest extends TestCase
     {
         $this->requests->push(new Request(server: ['HTTP_X_TAB' => 'tab-1']));
         $companies = [$this->company, Uuid::v7()];
-        $records = array_map(static fn (): Uuid => Uuid::v7(), range(1, 14));
+        $records = \array_map(static fn (): Uuid => Uuid::v7(), range(1, 14));
         $actions = ['product.created', 'product.updated', 'product.deleted', 'vendor.created'];
         mt_srand(20261209);
         for ($round = 0; $round < 300; ++$round) {
@@ -416,7 +416,7 @@ final class StagedLiveChangesTest extends TestCase
             $this->changes->commit();
 
             [$pushes, $said] = self::foldedAtTheCommit($sequence);
-            self::assertSame($pushes, array_map(self::told(...), \array_slice($this->publisher->pushed, $from)), "round $round");
+            self::assertSame($pushes, \array_map(self::told(...), \array_slice($this->publisher->pushed, $from)), "round $round");
             self::assertSame($said, $this->changes->saidHere(), "round $round");
         }
     }
@@ -425,7 +425,7 @@ final class StagedLiveChangesTest extends TestCase
     public function testNestedUnitsSayWhatTheirStandingChangesSayInOneUnit(): void
     {
         $this->requests->push(new Request(server: ['HTTP_X_TAB' => 'tab-1']));
-        $records = array_map(static fn (): Uuid => Uuid::v7(), range(1, 14));
+        $records = \array_map(static fn (): Uuid => Uuid::v7(), range(1, 14));
         $actions = ['product.created', 'product.updated', 'product.deleted'];
         mt_srand(20261222);
         for ($round = 0; $round < 200; ++$round) {
@@ -458,7 +458,7 @@ final class StagedLiveChangesTest extends TestCase
             }
 
             [$pushes, $said] = self::foldedAtTheCommit($standing);
-            self::assertSame($pushes, array_map(self::told(...), \array_slice($this->publisher->pushed, $before)), "round $round");
+            self::assertSame($pushes, \array_map(self::told(...), \array_slice($this->publisher->pushed, $before)), "round $round");
             self::assertSame($said, $this->changes->saidHere(), "round $round");
         }
     }

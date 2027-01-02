@@ -143,7 +143,7 @@ final class PriceListResource
         $resource->isActive = $list->isActive();
         $resource->itemCount = \count($list->getItems());
         $resource->version = $list->getVersion();
-        $resource->items = $withItems ? array_map(PriceListItemRow::of(...), $list->getItems()) : null;
+        $resource->items = $withItems ? \array_map(PriceListItemRow::of(...), $list->getItems()) : null;
 
         return $resource;
     }
@@ -157,7 +157,7 @@ final class PriceListResource
             null === $this->validFrom ? null : new \DateTimeImmutable($this->validFrom),
             null === $this->validTo ? null : new \DateTimeImmutable($this->validTo),
             $this->isActive,
-            null === $this->items ? null : array_map(static fn (PriceListItemRow $row) => $row->input(), $this->items),
+            null === $this->items ? null : \array_map(static fn (PriceListItemRow $row) => $row->input(), $this->items),
         );
     }
 }

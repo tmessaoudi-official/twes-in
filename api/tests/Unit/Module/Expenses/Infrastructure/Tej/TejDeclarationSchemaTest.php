@@ -54,7 +54,7 @@ final class TejDeclarationSchemaTest extends TestCase
         }
 
         self::assertCount(47, $published);
-        self::assertSame($published, array_combine(array_map(static fn (TejOperationCode $code): string => $code->value, TejOperationCode::cases()), array_map(static fn (TejOperationCode $code): string => $code->label(), TejOperationCode::cases())));
+        self::assertSame($published, array_combine(\array_map(static fn (TejOperationCode $code): string => $code->value, TejOperationCode::cases()), \array_map(static fn (TejOperationCode $code): string => $code->label(), TejOperationCode::cases())));
     }
 
     private function document(string $xml): \DOMDocument
@@ -73,7 +73,7 @@ final class TejDeclarationSchemaTest extends TestCase
         try {
             $document->schemaValidate($this->schemaDirectory().'/TEJDeclarationRS_v1.0.xsd');
 
-            return array_map(static fn (\LibXMLError $error): string => \sprintf('%s (line %d)', trim($error->message), $error->line), libxml_get_errors());
+            return \array_map(static fn (\LibXMLError $error): string => \sprintf('%s (line %d)', trim($error->message), $error->line), libxml_get_errors());
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);

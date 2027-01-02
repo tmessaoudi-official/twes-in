@@ -39,7 +39,7 @@ final class InMemoryCustomers implements CustomerRepository
 
             return $text
                 && ([] === $search->kinds || \in_array($profile->kind, $search->kinds, true))
-                && ([] === $search->groups || \in_array($c->getGroup()?->getId()->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->groups), true))
+                && ([] === $search->groups || \in_array($c->getGroup()?->getId()->toRfc4122(), \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->groups), true))
                 && ([] === $search->regimes || \in_array($c->getTaxRegime()->getCode(), $search->regimes, true))
                 && (null === $search->active || $c->isActive() === $search->active)
                 && (null === $search->toCheck || null === $search->checkScope || ($c->getCheckMark()->marked || [] !== $c->checkReasons($search->checkScope)) === $search->toCheck);
@@ -65,12 +65,12 @@ final class InMemoryCustomers implements CustomerRepository
     {
         $shown = array_filter($this->ofCompany($companyId), static fn (Customer $c): bool => '' !== $words && InMemorySearch::finds($words, '', [$c->standingFor()->getProfile()->name]));
 
-        return array_values(array_map(static fn (Customer $c): Uuid => $c->getId(), $shown));
+        return array_values(\array_map(static fn (Customer $c): Uuid => $c->getId(), $shown));
     }
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
 
         return array_values(array_filter($this->ofCompany($companyId), static fn (Customer $c): bool => \in_array($c->getId()->toRfc4122(), $wanted, true)));
     }

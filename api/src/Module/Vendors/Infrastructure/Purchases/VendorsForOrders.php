@@ -38,7 +38,7 @@ final readonly class VendorsForOrders implements OrderVendors
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::vendor(...), $this->vendors->pick($company->getId(), $words, $this->shown));
+        return \array_map(self::vendor(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     public function named(Company $company, string $words): array
@@ -48,7 +48,7 @@ final readonly class VendorsForOrders implements OrderVendors
 
     public function ofIds(Company $company, array $ids): array
     {
-        return array_map(self::vendor(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
+        return \array_map(self::vendor(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
     }
 
     public function standingFor(Company $company, array $ids): array
@@ -68,10 +68,10 @@ final readonly class VendorsForOrders implements OrderVendors
         }
         // An order sent before a merge names the vendor merged away, and a list may be asked with that id: it stands for
         // the vendor kept.
-        $kept = array_values(array_map(static fn (OrderVendor $vendor): Uuid => $vendor->id, $this->standingFor($company, $ids)));
+        $kept = array_values(\array_map(static fn (OrderVendor $vendor): Uuid => $vendor->id, $this->standingFor($company, $ids)));
         $merged = [] === $kept ? [] : $this->vendors->mergedInto($kept, $company->getId());
 
-        return [...$ids, ...$kept, ...array_map(static fn (Vendor $vendor): Uuid => $vendor->getId(), $merged)];
+        return [...$ids, ...$kept, ...\array_map(static fn (Vendor $vendor): Uuid => $vendor->getId(), $merged)];
     }
 
     private static function vendor(Vendor $vendor): OrderVendor

@@ -235,7 +235,7 @@ final readonly class ProductVendorImport implements DeclaresImport
         if ([] === $going) {
             return;
         }
-        foreach ($this->manage->dropVendors($company, $product->getId(), array_map(static fn (Vendor $held): Uuid => $held->getId(), $going), $actorUserId) as $dropped) {
+        foreach ($this->manage->dropVendors($company, $product->getId(), \array_map(static fn (Vendor $held): Uuid => $held->getId(), $going), $actorUserId) as $dropped) {
             $notes->note('vendor_number', 'vendor_dropped', ['number' => $dropped['number'], 'codes' => \count($dropped['codes'])]);
             $context->removed(self::DROPPED, $dropped['link'], [
                 'product' => $key,

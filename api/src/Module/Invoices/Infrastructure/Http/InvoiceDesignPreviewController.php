@@ -62,7 +62,7 @@ final readonly class InvoiceDesignPreviewController
         $layout = $request->query->get('layout');
         $accent = $request->query->get('accent');
         $design = new DocumentDesign(
-            null === $layout ? $saved->layout : (DocumentLayout::tryFrom($layout) ?? throw self::notOneOf('layout', array_map(static fn (DocumentLayout $each): string => $each->value, DocumentLayout::cases()))),
+            null === $layout ? $saved->layout : (DocumentLayout::tryFrom($layout) ?? throw self::notOneOf('layout', \array_map(static fn (DocumentLayout $each): string => $each->value, DocumentLayout::cases()))),
             null === $accent ? $saved->accent : (1 === preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : throw DomainRule::refused('accent', 'A colour written #rrggbb.', 'invalid_value')),
             self::millimetres($request, 'logoWidth', $saved->logoWidthMm, DocumentDesign::LOGO_WIDTH_MM_MIN, DocumentDesign::LOGO_WIDTH_MM_MAX),
             self::millimetres($request, 'logoHeight', $saved->logoHeightMm, DocumentDesign::LOGO_HEIGHT_MM_MIN, DocumentDesign::LOGO_HEIGHT_MM_MAX),
@@ -93,13 +93,13 @@ final readonly class InvoiceDesignPreviewController
         $copies = $request->query->get('watermarkCopies');
         $spread = $request->query->get('watermarkSpread');
         $turn = $request->query->get('watermarkTurn');
-        $counts = array_map(strval(...), DocumentWatermark::COPIES);
-        $turns = array_map(strval(...), DocumentWatermark::TURNS);
+        $counts = \array_map(\strval(...), DocumentWatermark::COPIES);
+        $turns = \array_map(\strval(...), DocumentWatermark::TURNS);
 
         return new DocumentWatermark(
-            null === $intensity ? $saved->intensity : (WatermarkIntensity::tryFrom($intensity) ?? throw self::notOneOf('watermarkIntensity', array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()))),
+            null === $intensity ? $saved->intensity : (WatermarkIntensity::tryFrom($intensity) ?? throw self::notOneOf('watermarkIntensity', \array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()))),
             null === $copies ? $saved->copies : (\in_array($copies, $counts, true) ? (int) $copies : throw self::notOneOf('watermarkCopies', $counts)),
-            null === $spread ? $saved->spread : (WatermarkSpread::tryFrom($spread) ?? throw self::notOneOf('watermarkSpread', array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases()))),
+            null === $spread ? $saved->spread : (WatermarkSpread::tryFrom($spread) ?? throw self::notOneOf('watermarkSpread', \array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases()))),
             null === $turn ? $saved->turn : (\in_array($turn, $turns, true) ? (int) $turn : throw self::notOneOf('watermarkTurn', $turns)),
         );
     }

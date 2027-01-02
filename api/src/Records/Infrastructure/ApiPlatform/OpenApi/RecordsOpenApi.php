@@ -91,7 +91,7 @@ final readonly class RecordsOpenApi implements OpenApiFactoryInterface
             'required' => ['id', 'kind', 'name', 'parentId', 'parentLabel', 'removedAt', 'effectiveAt', 'restorePath'],
             'properties' => [
                 'id' => ['type' => 'string', 'format' => 'uuid'],
-                'kind' => ['type' => 'string', 'enum' => array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->kind(), $this->files->owners())],
+                'kind' => ['type' => 'string', 'enum' => \array_map(static fn (DeclaresRemovedFiles $owner): string => $owner->kind(), $this->files->owners())],
                 'name' => ['type' => 'string', 'description' => 'The file\'s name as it was sent.'],
                 'parentId' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The record it was on.'],
                 'parentLabel' => ['type' => ['string', 'null'], 'description' => 'How that record reads; null when it has no name yet, such as a draft quote.'],

@@ -116,7 +116,7 @@ final class StockWhereaboutResource
         $resource->unitName = $product->getUnit()->getName();
         $resource->unitDecimals = $product->getUnit()->getDecimals();
         $resource->quantity = $holding->quantity;
-        $resource->lines = array_map(static fn (MapHoldingLine $line): StockWhereaboutLine => StockWhereaboutLine::of($line), $holding->lines);
+        $resource->lines = \array_map(static fn (MapHoldingLine $line): StockWhereaboutLine => StockWhereaboutLine::of($line), $holding->lines);
 
         return $resource;
     }

@@ -28,7 +28,7 @@ final readonly class DocumentLanguageNames
      */
     public function checked(?array $names): ?array
     {
-        $unknown = array_diff(array_map(strval(...), array_keys($names ?? [])), $this->languages->documents());
+        $unknown = array_diff(\array_map(\strval(...), array_keys($names ?? [])), $this->languages->documents());
         if ([] !== $unknown) {
             $printed = implode(', ', $this->languages->documents());
             throw new InvalidFiscalValue('names', \sprintf('Documents print in %s, not in %s.', $printed, implode(', ', $unknown)), 'not_one_of', ['choices' => $printed]);

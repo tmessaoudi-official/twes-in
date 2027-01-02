@@ -45,6 +45,6 @@ final class TreeTest extends TestCase
      */
     private static function ids(array $ids): array
     {
-        return array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
+        return \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
     }
 }

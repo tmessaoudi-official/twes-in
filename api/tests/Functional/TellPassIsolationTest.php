@@ -137,7 +137,7 @@ final class TellPassIsolationTest extends ApiTestCase
     /** @return list<Company> */
     private function threeCompanies(): array
     {
-        return array_map(function (string $name): Company {
+        return \array_map(function (string $name): Company {
             $this->createUser(strtolower($name).'@twes.local', 'password-1234', $company = $this->createCompany($name), ['*'], Role::OWNER);
 
             return $company;

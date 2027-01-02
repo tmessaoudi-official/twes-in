@@ -27,7 +27,7 @@ final class ParametersReadTest extends TestCase
         $services = Yaml::parseFile($api.'/config/services.yaml', Yaml::PARSE_CUSTOM_TAGS | Yaml::PARSE_CONSTANT);
         self::assertIsArray($services);
         self::assertIsArray($services['parameters'] ?? null);
-        $parameters = array_filter(array_map(strval(...), array_keys($services['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.'));
+        $parameters = array_filter(\array_map(\strval(...), array_keys($services['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.'));
         self::assertGreaterThan(100, \count($parameters), 'the parameters are read, so an empty set cannot pass');
 
         $read = '';

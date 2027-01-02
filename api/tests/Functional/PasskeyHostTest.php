@@ -88,7 +88,7 @@ final class PasskeyHostTest extends ApiTestCase
             $this->postJson('/api/auth/login', ['email' => 'someone@twes.local', 'password' => self::PASSWORD]);
             $asked = $this->requestOptions();
             // Only the key made for this address is asked for: the other could not answer here.
-            self::assertSame([$authenticator->id()], array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($asked, 'allowCredentials')));
+            self::assertSame([$authenticator->id()], \array_map(static fn (mixed $c): mixed => \is_array($c) ? $c['id'] ?? null : null, $this->arrayAt($asked, 'allowCredentials')));
             $this->postJson('/api/auth/mfa/passkey-login', ['credential' => $authenticator->assert($asked)]);
             self::assertResponseIsSuccessful($address);
         }
@@ -336,7 +336,7 @@ final class PasskeyHostTest extends ApiTestCase
     {
         $this->getJson('/api/auth/mfa/passkeys');
 
-        return array_map(static fn (mixed $p): string => \is_array($p) && \is_string($p['id'] ?? null) ? $p['id'] : '', array_values($this->arrayAt($this->json(), 'passkeys')));
+        return \array_map(static fn (mixed $p): string => \is_array($p) && \is_string($p['id'] ?? null) ? $p['id'] : '', array_values($this->arrayAt($this->json(), 'passkeys')));
     }
 
     private function signOut(): void
@@ -370,6 +370,6 @@ final class PasskeyHostTest extends ApiTestCase
     /** @return list<array{mixed, mixed}> of each listed passkey, in the list's order, whether it works elsewhere than here and where it works */
     private function whereTheyWork(): array
     {
-        return array_map(static fn (mixed $p): array => \is_array($p) ? [$p['elsewhere'] ?? null, $p['address'] ?? null] : [null, null], array_values($this->arrayAt($this->json(), 'passkeys')));
+        return \array_map(static fn (mixed $p): array => \is_array($p) ? [$p['elsewhere'] ?? null, $p['address'] ?? null] : [null, null], array_values($this->arrayAt($this->json(), 'passkeys')));
     }
 }

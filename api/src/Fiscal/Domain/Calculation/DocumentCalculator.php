@@ -75,16 +75,16 @@ final class DocumentCalculator
         $lines = [];
         foreach ($document->lines as $i => $line) {
             // A line's tax and what it comes to with it are figures of their own, kept with the line once issued.
-            $lineTax = Decimal::sum(array_map(static fn (array $levy): Number => $levy[2], $lineTaxes[$i]));
+            $lineTax = Decimal::sum(\array_map(static fn (array $levy): Number => $levy[2], $lineTaxes[$i]));
             $net = $inclusive ? $nets[$i] : $typed[$i];
-            $this->bounded([$amounts[$i], $discounts[$i], $typed[$i], $net, $shares[$i], $lineTax, $net->add($lineTax), ...array_merge(...array_map(static fn (array $levy): array => [$levy[1], $levy[2]], $lineTaxes[$i]))], $i);
+            $this->bounded([$amounts[$i], $discounts[$i], $typed[$i], $net, $shares[$i], $lineTax, $net->add($lineTax), ...array_merge(...\array_map(static fn (array $levy): array => [$levy[1], $levy[2]], $lineTaxes[$i]))], $i);
             $lines[] = new LineTotals(
                 Decimal::format($amounts[$i], $scale),
                 Decimal::format($discounts[$i], $scale),
                 Decimal::format($net, $scale),
                 $inclusive ? Decimal::format($typed[$i], $scale) : null,
                 Decimal::format($shares[$i], $scale),
-                array_map(
+                \array_map(
                     static fn (array $tax) => new LineTax($tax[0], Decimal::format($tax[1], $scale), Decimal::format($tax[2], $scale)),
                     $lineTaxes[$i],
                 ),
@@ -99,7 +99,7 @@ final class DocumentCalculator
                 $tax->code,
                 $tax->rate,
                 Decimal::format($base, $scale),
-                Decimal::format(Decimal::sum(array_map(static fn (int $i) => $shares[$i], $carriers)), $scale),
+                Decimal::format(Decimal::sum(\array_map(static fn (int $i) => $shares[$i], $carriers)), $scale),
                 Decimal::format($amount, $scale),
             );
             $totalTax = $totalTax->add($amount);
@@ -139,7 +139,7 @@ final class DocumentCalculator
             $withheld = $withheld->add($amount);
         }
 
-        $this->bounded([$subtotalNet, Decimal::sum($typed), $documentDiscount, $netAfterDiscount, $totalTax, $total, $withheld, $total->sub($withheld), ...array_merge(...array_map(static fn (array $group): array => [$group[1], $group[2]], $groups))], null);
+        $this->bounded([$subtotalNet, Decimal::sum($typed), $documentDiscount, $netAfterDiscount, $totalTax, $total, $withheld, $total->sub($withheld), ...array_merge(...\array_map(static fn (array $group): array => [$group[1], $group[2]], $groups))], null);
 
         return new DocumentTotals(
             $lines,
@@ -169,10 +169,10 @@ final class DocumentCalculator
     private function allocateDocumentDiscount(array $lines, array $bases, Number $discount, int $scale): array
     {
         if (0 === $discount->compare(0)) {
-            return array_map(static fn () => Decimal::zero(), $bases);
+            return \array_map(static fn () => Decimal::zero(), $bases);
         }
         $charged = array_keys(array_filter($lines, static fn (LineInput $line) => !$line->deduction));
-        $total = Decimal::sum(array_map(static fn (int $i) => $bases[$i], $charged));
+        $total = Decimal::sum(\array_map(static fn (int $i) => $bases[$i], $charged));
         if (Decimal::absolute($discount)->compare(Decimal::absolute($total)) > 0) {
             throw new InvalidDocument('A document discount cannot exceed the amount it discounts.');
         }
@@ -180,13 +180,13 @@ final class DocumentCalculator
         $groups = [];
         foreach ($charged as $i) {
             $line = $lines[$i];
-            $groups[implode("\0", array_map(static fn (TaxInput $tax) => $tax->code, $line->taxes))][] = $i;
+            $groups[implode("\0", \array_map(static fn (TaxInput $tax) => $tax->code, $line->taxes))][] = $i;
         }
         $groups = array_values($groups);
-        $weights = array_map(static fn (array $members) => Decimal::sum(array_map(static fn (int $i) => $bases[$i], $members)), $groups);
+        $weights = \array_map(static fn (array $members) => Decimal::sum(\array_map(static fn (int $i) => $bases[$i], $members)), $groups);
         $groupShares = Decimal::allocate(
             $discount,
-            array_map(static fn (Number $weight) => $discount->mul($weight)->div($total, Decimal::WORKING_SCALE), $weights),
+            \array_map(static fn (Number $weight) => $discount->mul($weight)->div($total, Decimal::WORKING_SCALE), $weights),
             $scale,
         );
 
@@ -197,7 +197,7 @@ final class DocumentCalculator
             }
             $split = Decimal::allocate(
                 $groupShares[$g],
-                array_map(static fn (int $i) => $groupShares[$g]->mul($bases[$i])->div($weights[$g], Decimal::WORKING_SCALE), $members),
+                \array_map(static fn (int $i) => $groupShares[$g]->mul($bases[$i])->div($weights[$g], Decimal::WORKING_SCALE), $members),
                 $scale,
             );
             foreach ($members as $k => $i) {
@@ -205,7 +205,7 @@ final class DocumentCalculator
             }
         }
 
-        return array_map(static fn (int $i) => $byLine[$i] ?? Decimal::zero(), array_keys($bases));
+        return \array_map(static fn (int $i) => $byLine[$i] ?? Decimal::zero(), array_keys($bases));
     }
 
     /**
@@ -220,7 +220,7 @@ final class DocumentCalculator
     private function add(DocumentInput $document, array $nets, int $scale): array
     {
         $taxes = $this->taxesInOrder($document);
-        $computed = array_map(static fn () => [], $nets);
+        $computed = \array_map(static fn () => [], $nets);
         $groups = [];
         $entering = array_filter($taxes, static fn (TaxInput $tax) => $tax->entersVatBase);
         foreach ([...$entering, ...array_filter($taxes, static fn (TaxInput $tax) => !$tax->entersVatBase)] as $tax) {
@@ -248,7 +248,7 @@ final class DocumentCalculator
                 // What is left of the tax, spread over the lines as a rate group is; a deduction's amount is its deposit's.
                 $shares = Decimal::allocate(Decimal::of($left)->mul($document->credit ? -1 : 1), $exact, $scale);
             } elseif (RoundingPoint::PerLine === $document->roundingPoint) {
-                $shares = array_map(static fn (Number $share) => Decimal::round($share, $scale), $exact);
+                $shares = \array_map(static fn (Number $share) => Decimal::round($share, $scale), $exact);
             } else {
                 $shares = Decimal::allocate(Decimal::round(Decimal::sum($exact), $scale), $exact, $scale);
             }
@@ -282,7 +282,7 @@ final class DocumentCalculator
     {
         $taxes = $this->taxesInOrder($document);
         $nets = $grosses;
-        $computed = array_map(static fn () => [], $grosses);
+        $computed = \array_map(static fn () => [], $grosses);
         $groups = [];
         foreach ($taxes as $tax) {
             \assert(null !== $tax->rate);
@@ -293,11 +293,11 @@ final class DocumentCalculator
                     $nets[$i] = Decimal::round($grosses[$i]->div($divisor, Decimal::WORKING_SCALE), $scale);
                 }
             } else {
-                $gross = Decimal::sum(array_map(static fn (int $i) => $grosses[$i], $carriers));
+                $gross = Decimal::sum(\array_map(static fn (int $i) => $grosses[$i], $carriers));
                 $residue = $gross->sub(Decimal::round($gross->div($divisor, Decimal::WORKING_SCALE), $scale));
                 $shares = Decimal::allocate(
                     $residue,
-                    array_map(static fn (int $i) => $grosses[$i]->mul($tax->rate->fraction())->div($divisor, Decimal::WORKING_SCALE), $carriers),
+                    \array_map(static fn (int $i) => $grosses[$i]->mul($tax->rate->fraction())->div($divisor, Decimal::WORKING_SCALE), $carriers),
                     $scale,
                 );
                 foreach ($carriers as $k => $i) {
@@ -355,7 +355,7 @@ final class DocumentCalculator
     {
         $out = [];
         foreach ($document->lines as $i => $line) {
-            $out[] = array_map(static fn (TaxInput $tax) => [$tax->code, ...$computed[$i][$tax->code]], $line->taxes);
+            $out[] = \array_map(static fn (TaxInput $tax) => [$tax->code, ...$computed[$i][$tax->code]], $line->taxes);
         }
 
         return $out;
@@ -369,7 +369,7 @@ final class DocumentCalculator
      */
     private function inFirstAppearance(array $taxes, array $groups): array
     {
-        return array_map(static fn (TaxInput $tax) => $groups[$tax->code], $taxes);
+        return \array_map(static fn (TaxInput $tax) => $groups[$tax->code], $taxes);
     }
 
     /**
@@ -432,8 +432,8 @@ final class DocumentCalculator
             if ($line->deduction && TaxBasis::Inclusive === $document->basis) {
                 throw new UnsupportedTaxCombination(\sprintf('Line %d: a deduction of a deposit invoice is net of tax and cannot be entered tax-inclusive.', $i + 1));
             }
-            $codes = array_map(static fn (TaxInput $tax) => $tax->code, $line->taxes);
-            $stated = array_map(strval(...), array_keys($line->deductedTaxes));
+            $codes = \array_map(static fn (TaxInput $tax) => $tax->code, $line->taxes);
+            $stated = \array_map(\strval(...), array_keys($line->deductedTaxes));
             if ($line->deduction ? ([] !== array_diff($codes, $stated) || [] !== array_diff($stated, $codes)) : [] !== $stated) {
                 throw new InvalidDocument(\sprintf('Line %d: a deduction states what its deposit charged of each of its taxes, and only a deduction does.', $i + 1));
             }

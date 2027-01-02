@@ -46,7 +46,7 @@ final readonly class ReadReceiptCostHistory
             $receipt->getUnitCost(),
             $receipt->isCostTyped(),
             $name($receipt->getCostTypedBy()),
-            array_map(static fn (StockMovement $each): ReplacedCost => new ReplacedCost($each->getCostReplaced(), $name($each->getReplacedCostTypedBy()), $name($each->getRecordedBy()), $each->getAt()), $corrections),
+            \array_map(static fn (StockMovement $each): ReplacedCost => new ReplacedCost($each->getCostReplaced(), $name($each->getReplacedCostTypedBy()), $name($each->getRecordedBy()), $each->getAt()), $corrections),
         );
     }
 }

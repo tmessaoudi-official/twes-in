@@ -84,7 +84,7 @@ final readonly class InvoiceSalesDocuments implements SalesDocuments
             $invoice->getType()->value,
             $snapshot->number ?? $customer->getNumber(),
             $snapshot->name ?? $customer->getProfile()->name,
-            implode('; ', array_map(static fn (string $key, string $value): string => "$key=$value", array_keys($identifiers), $identifiers)),
+            implode('; ', \array_map(static fn (string $key, string $value): string => "$key=$value", array_keys($identifiers), $identifiers)),
             $taxes,
             $atScale($figures->totalNet),
             $atScale($figures->total),

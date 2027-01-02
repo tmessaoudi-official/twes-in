@@ -147,7 +147,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             $types,
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::LATE_CUSTOMER, self::text($row['customer_id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::LATE_CUSTOMER, self::text($row['customer_id']), [
             'customer' => self::text($row['name']),
             'invoices' => (int) self::text($row['invoices']),
             'amount' => self::text($row['amount']),
@@ -184,7 +184,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             ['products' => ArrayParameterType::STRING, 'sold' => ArrayParameterType::STRING],
         );
 
-        return new Page(array_map(static function (array $row) use ($lastSold, $today): WatchItem {
+        return new Page(\array_map(static function (array $row) use ($lastSold, $today): WatchItem {
             $id = self::text($row['id']);
             $since = new \DateTimeImmutable(self::text($lastSold[$id] ?? $row['created']));
 
@@ -219,7 +219,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             $types,
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::INSTRUMENTS_DUE, self::text($row['invoice_id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::INSTRUMENTS_DUE, self::text($row['invoice_id']), [
             'customer' => self::text($row['name']),
             'invoice' => self::text($row['invoice']),
             'kind' => self::text($row['kind']),
@@ -246,7 +246,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             $this->refusedBindings($company) + $paging,
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, self::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, self::text($row['id']), [
             'customer' => self::text($row['name']),
             'taxes' => self::text($row['taxes']),
         ]), $rows), $total, $request);

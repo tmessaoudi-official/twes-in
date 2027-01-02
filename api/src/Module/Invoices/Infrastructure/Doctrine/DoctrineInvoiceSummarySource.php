@@ -40,7 +40,7 @@ final readonly class DoctrineInvoiceSummarySource implements InvoiceSummarySourc
             ...$this->open($companyId),
         );
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             'dueDate' => null === $row['due_date'] ? null : self::day($row['due_date']),
             'amount' => self::text($row['amount']),
             'count' => (int) self::text($row['n']),
@@ -58,7 +58,7 @@ final readonly class DoctrineInvoiceSummarySource implements InvoiceSummarySourc
             $types,
         );
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             'invoiceId' => self::text($row['id']),
             'number' => self::text($row['number']),
             'customerName' => null === $row['customer_name'] ? '' : self::text($row['customer_name']),
@@ -169,7 +169,7 @@ final readonly class DoctrineInvoiceSummarySource implements InvoiceSummarySourc
             ['company' => $companyId->toRfc4122(), 'cancelled' => InvoiceRules::CANCELLED, 'from' => $from->format('Y-m-d'), 'until' => $until->format('Y-m-d'), 'vat' => TaxFamily::Vat->value],
         );
 
-        return array_map(static fn (array $row): array => ['code' => self::text($row['code']), 'rate' => self::text($row['rate']), 'name' => null === $row['name'] ? null : self::text($row['name']), 'amount' => self::text($row['amount'])], $rows);
+        return \array_map(static fn (array $row): array => ['code' => self::text($row['code']), 'rate' => self::text($row['rate']), 'name' => null === $row['name'] ? null : self::text($row['name']), 'amount' => self::text($row['amount'])], $rows);
     }
 
     /** @return array{0: array<string, mixed>, 1: array<string, ArrayParameterType>} */

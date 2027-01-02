@@ -36,7 +36,7 @@ final class DomainEventListenersNamedTest extends KernelTestCase
         self::assertGreaterThanOrEqual(4, \count($events), 'the domain events are found');
         $named = [];
         foreach ($events as $event) {
-            $names = array_map(ListenerNames::of(...), $dispatcher->getListeners($event));
+            $names = \array_map(ListenerNames::of(...), $dispatcher->getListeners($event));
             self::assertSame($names, array_values(array_unique($names)), $event.'\'s listeners each have a name of their own');
             foreach ($names as $name) {
                 [$class, $method] = explode('::', $name);

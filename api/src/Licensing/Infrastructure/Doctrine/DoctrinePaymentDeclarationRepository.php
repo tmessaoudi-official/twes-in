@@ -83,7 +83,7 @@ final readonly class DoctrinePaymentDeclarationRepository implements PaymentDecl
             ->from(PaymentDeclaration::class, 'd')
             ->where('d.status = :status')->setParameter('status', DeclarationStatus::Declared->value)
             ->andWhere('d.company IN (:companies)')
-            ->setParameter('companies', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
+            ->setParameter('companies', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $companyIds), ArrayParameterType::STRING)
             ->getQuery()->getResult();
 
         $byCompany = [];

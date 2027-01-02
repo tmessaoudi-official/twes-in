@@ -361,7 +361,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
                 if ([] === $written->getDefaultTaxComponentIds()) {
                     $notes->note('default_tax_codes', 'no_taxes');
                 } elseif ($this->givesDefaultTaxes($record, null, $context)) {
-                    $notes->note('default_tax_codes', 'default_taxes_given', ['codes' => implode(' ', array_map(static fn (TaxComponent $tax): string => $tax->getCode(), $this->defaultTaxes($company, $context)))]);
+                    $notes->note('default_tax_codes', 'default_taxes_given', ['codes' => implode(' ', \array_map(static fn (TaxComponent $tax): string => $tax->getCode(), $this->defaultTaxes($company, $context)))]);
                 }
                 if ($this->unpriced($record, null, $context)) {
                     $notes->note('unit_price_net', 'price_to_enter');
@@ -731,7 +731,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             return $held->unitPriceNet ?? '0';
         }
         try {
-            return $this->prices->netOf($company, array_map(static fn (Uuid $id): string => $id->toRfc4122(), $taxIds), $gross);
+            return $this->prices->netOf($company, \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $taxIds), $gross);
         } catch (InvalidProduct) {
             // A tax charged on a document rather than on a line: the product's rules refuse it on its own cell.
             return $held->unitPriceNet ?? '0';
@@ -745,7 +745,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             $reached = false;
 
             // The nearest prices are those a net price reaches, so this one is found.
-            return $this->prices->netOf($company, array_map(static fn (Uuid $id): string => $id->toRfc4122(), $taxIds), $nearest);
+            return $this->prices->netOf($company, \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $taxIds), $nearest);
         }
     }
 
@@ -797,7 +797,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         if (null !== $unit && null === $replaced && null !== $current && null === ProductInFile::held($current, BarcodeRole::Unit, $unit)) {
             $replaced = ProductInFile::held($current, BarcodeRole::Unit, null)?->getCode();
         }
-        $going = array_map(Barcode::keyOf(...), array_filter([
+        $going = \array_map(Barcode::keyOf(...), array_filter([
             BarcodeRole::Unit->value => $replaced,
             BarcodeRole::Pack->value => $record->inPlaceOf['pack_barcode'] ?? null,
             BarcodeRole::Supplier->value => $record->inPlaceOf['supplier_code'] ?? null,
@@ -848,7 +848,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
      */
     private static function withVendor(?Product $current, Uuid $vendor): array
     {
-        $ids = array_map(static fn (Vendor $held): Uuid => $held->getId(), $current?->getVendors() ?? []);
+        $ids = \array_map(static fn (Vendor $held): Uuid => $held->getId(), $current?->getVendors() ?? []);
         foreach ($ids as $id) {
             if ($id->equals($vendor)) {
                 return $ids;
@@ -875,7 +875,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             return null;
         }
 
-        return array_values(array_map(static fn (Vendor $held): Uuid => $held->getId(), array_filter($current->getVendors(), static fn (Vendor $held): bool => $number !== $held->getNumber())));
+        return array_values(\array_map(static fn (Vendor $held): Uuid => $held->getId(), array_filter($current->getVendors(), static fn (Vendor $held): bool => $number !== $held->getNumber())));
     }
 
     /**
@@ -1092,10 +1092,10 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     {
         $codes = $record->value('default_tax_codes');
         if ($this->givesDefaultTaxes($record, $current, $context)) {
-            return array_map(static fn (TaxComponent $tax): Uuid => $tax->getId(), $this->defaultTaxes($company, $context));
+            return \array_map(static fn (TaxComponent $tax): Uuid => $tax->getId(), $this->defaultTaxes($company, $context));
         }
         if (null === $codes) {
-            return $record->empties('default_tax_codes') ? [] : array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
+            return $record->empties('default_tax_codes') ? [] : \array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
         }
 
         $ids = [];

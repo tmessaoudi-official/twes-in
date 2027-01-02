@@ -47,13 +47,13 @@ final readonly class DeliveryNoteInput
             $note->getCustomer()->standingFor()->getId(),
             $note->getEstablishment()->getId(),
             new DeliveryNoteHeader(null, $header->deliveryAddress, $header->customerReference, $header->remarksPrinted, $header->notesInternal),
-            array_map(static fn (DeliveryNoteLine $line): DeliveryNoteLineInput => new DeliveryNoteLineInput(
+            \array_map(static fn (DeliveryNoteLine $line): DeliveryNoteLineInput => new DeliveryNoteLineInput(
                 $line->getProduct()?->standingFor()->getId(),
                 $line->getDescription(),
                 $line->getQuantity(),
                 $line->getUnit()->getId(),
                 $line->getUnitPriceNet(),
-                array_map(static fn (DeliveryNoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
+                \array_map(static fn (DeliveryNoteLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
             ), $note->getLines()),
         );
     }

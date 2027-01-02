@@ -70,11 +70,11 @@ final readonly class StockLevelExport implements DeclaresExport
         for ($page = 1;; ++$page) {
             $answer = $this->stock->searchLevels($company, $search, new PageRequest($page, self::BATCH));
             $products = [];
-            foreach ($this->products->ofIdsInCompany(array_map(static fn (StockLevel $level): Uuid => $level->productId, $answer->items), $company->getId()) as $product) {
+            foreach ($this->products->ofIdsInCompany(\array_map(static fn (StockLevel $level): Uuid => $level->productId, $answer->items), $company->getId()) as $product) {
                 $products[$product->getId()->toRfc4122()] = $product;
             }
             $locations = [];
-            foreach ($this->locations->ofIdsInCompany(array_map(static fn (StockLevel $level): Uuid => $level->locationId, $answer->items), $company->getId()) as $place) {
+            foreach ($this->locations->ofIdsInCompany(\array_map(static fn (StockLevel $level): Uuid => $level->locationId, $answer->items), $company->getId()) as $place) {
                 $locations[$place->getId()->toRfc4122()] = $place;
             }
             foreach ($answer->items as $level) {

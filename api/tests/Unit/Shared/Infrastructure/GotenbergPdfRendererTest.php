@@ -37,7 +37,7 @@ final class GotenbergPdfRendererTest extends TestCase
             self::assertMatchesRegularExpression('/name="'.$field.'".*?\r\n\r\n'.preg_quote($value, '/').'\r\n/s', $options['body'], $field);
         }
         self::assertIsArray($options['headers']);
-        self::assertMatchesRegularExpression('/^Content-Type: multipart\/form-data; boundary=/mi', implode("\n", array_filter($options['headers'], is_string(...))));
+        self::assertMatchesRegularExpression('/^Content-Type: multipart\/form-data; boundary=/mi', implode("\n", array_filter($options['headers'], \is_string(...))));
     }
 
     /**
@@ -130,7 +130,7 @@ final class GotenbergPdfRendererTest extends TestCase
     public function testSeveralPdfsAreMergedInTheOrderGivenWhichGotenbergReadsFromTheirNames(): void
     {
         $response = new MockResponse('%PDF-1.4 merged', ['http_code' => 200, 'response_headers' => ['content-type' => 'application/pdf']]);
-        $pdfs = array_map(static fn (int $page): string => "%PDF-1.7 page $page", range(1, 11));
+        $pdfs = \array_map(static fn (int $page): string => "%PDF-1.7 page $page", range(1, 11));
 
         $merged = new GotenbergPdfRenderer(new MockHttpClient($response), self::URL)->merge($pdfs);
 

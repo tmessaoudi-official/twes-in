@@ -415,7 +415,7 @@ class Product implements CompanyOwned
     /** @return list<Vendor> by number */
     public function getVendors(): array
     {
-        $vendors = array_map(static fn (ProductVendor $row): Vendor => $row->getVendor(), $this->vendors->getValues());
+        $vendors = \array_map(static fn (ProductVendor $row): Vendor => $row->getVendor(), $this->vendors->getValues());
         usort($vendors, static fn (Vendor $a, Vendor $b): int => $a->getNumber() <=> $b->getNumber());
 
         return $vendors;
@@ -794,7 +794,7 @@ class Product implements CompanyOwned
      */
     private static function ids(array $ids): array
     {
-        return array_values(array_unique(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)));
+        return array_values(array_unique(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)));
     }
 
     public function getId(): Uuid

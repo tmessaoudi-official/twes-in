@@ -50,7 +50,7 @@ final readonly class ProductHomeOrder
      */
     private function keptAt(Uuid $companyId, array $locationIds): array
     {
-        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->connection->fetchFirstColumn(
+        return \array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->connection->fetchFirstColumn(
             'SELECT DISTINCT product_id::text FROM product_home_location WHERE company_id = :company AND location_id = ANY(CAST(:locations AS uuid[])) ORDER BY 1',
             ['company' => $companyId->toRfc4122(), 'locations' => self::ids($locationIds)],
         ));
@@ -103,7 +103,7 @@ final readonly class ProductHomeOrder
                     $order[$home['establishment']][] = $home;
                 }
             }
-            $first = array_map(static fn (array $staying): int => isset($handedTo[$staying[0]['id']->toRfc4122()]) ? 0 : 1, $order);
+            $first = \array_map(static fn (array $staying): int => isset($handedTo[$staying[0]['id']->toRfc4122()]) ? 0 : 1, $order);
             // Lowest rank first, so that each finds the ones before it already in their place.
             foreach ($homes as $home) {
                 if (isset($back[$home['location']])) {
@@ -154,12 +154,12 @@ final readonly class ProductHomeOrder
      */
     private static function named(array $ids): array
     {
-        return array_fill_keys(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true);
+        return array_fill_keys(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), true);
     }
 
     /** @param list<Uuid> $ids */
     private static function ids(array $ids): string
     {
-        return '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)).'}';
+        return '{'.implode(',', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)).'}';
     }
 }

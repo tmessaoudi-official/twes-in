@@ -31,7 +31,7 @@ final readonly class PickVendors
      */
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::row(...), $this->vendors->pick($company->getId(), $words, $this->shown));
+        return \array_map(self::row(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     /**
@@ -46,7 +46,7 @@ final readonly class PickVendors
      */
     public function byIds(Company $company, array $ids): array
     {
-        return array_map(self::row(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
+        return \array_map(self::row(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
     }
 
     /** @return array{id: string, number: string, name: string, paymentTermsDays: int|null, defaultExpenseCategoryId: string|null} */

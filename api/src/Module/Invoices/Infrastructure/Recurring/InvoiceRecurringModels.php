@@ -48,7 +48,7 @@ final readonly class InvoiceRecurringModels implements RecurringModels
             ->select('i')->from(Invoice::class, 'i')
             ->where('i.company = :company')->andWhere('i.id IN (:ids)')
             ->setParameter('company', $company->getId(), 'uuid')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds))
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds))
             ->getQuery()->getResult();
         $models = [];
         foreach (\is_array($found) ? $found : [] as $invoice) {
@@ -75,9 +75,9 @@ final readonly class InvoiceRecurringModels implements RecurringModels
         $connection = $this->entityManager->getConnection();
         $found = $connection->fetchFirstColumn(
             'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.status <> :cancelled AND i.id = ANY(CAST(:ids AS uuid[])) AND '.TaxUseSql::holds($uses, InvoiceTaxUses::carries('i')).' ORDER BY i.id',
-            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', 'cancelled' => InvoiceStatus::Cancelled->value, ...TaxUseSql::parameters($uses)],
+            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', 'cancelled' => InvoiceStatus::Cancelled->value, ...TaxUseSql::parameters($uses)],
         );
-        $ids = array_map(static fn (mixed $id): string => Rows::text($id), $found);
+        $ids = \array_map(static fn (mixed $id): string => Rows::text($id), $found);
         if (null === $uses->customerId || [] === $ids) {
             return $ids;
         }
@@ -107,6 +107,6 @@ final readonly class InvoiceRecurringModels implements RecurringModels
             ->orderBy('i.id')
             ->getQuery()->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): string => $id instanceof Uuid ? $id->toRfc4122() : Rows::text($id), $found));
+        return array_values(\array_map(static fn (mixed $id): string => $id instanceof Uuid ? $id->toRfc4122() : Rows::text($id), $found));
     }
 }

@@ -38,7 +38,7 @@ final class CustomerInFile
             str_starts_with($column, 'shipping_') => self::address($shipping, substr($column, 9)),
             'customer_group' === $column => $customer->getGroup()?->getName() ?? '',
             'tax_regime_code' === $column => $customer->getTaxRegime()->getCode(),
-            'default_tax_codes' === $column => implode(',', array_map(static fn (string $id): string => $taxCodes[$id] ?? '', $customer->getDefaultTaxComponentIds())),
+            'default_tax_codes' === $column => implode(',', \array_map(static fn (string $id): string => $taxCodes[$id] ?? '', $customer->getDefaultTaxComponentIds())),
             'default_discount_rate' === $column => $profile->defaultDiscountRate ?? '',
             'notes' === $column => $profile->notes ?? '',
             'active' === $column => $customer->isActive() ? 'yes' : 'no',

@@ -72,13 +72,13 @@ final readonly class VendorExport implements DeclaresExport
         $search = VendorSearchReader::read($query->parameters(), $query->text(), $query->order(VendorSearch::SORTS), $company);
         $columns = $this->columns($company);
         $categories = $this->modules->isEnabled($company->getId(), self::EXPENSES) && $this->guard->may($company, self::EXPENSES_READ)
-            ? array_map(static fn (array $category): string => $category['name'], $this->expenseCategories->categoriesInCompany($company->getId()))
+            ? \array_map(static fn (array $category): string => $category['name'], $this->expenseCategories->categoriesInCompany($company->getId()))
             : [];
 
         for ($page = 1;; ++$page) {
             $answer = $this->manage->search($company, $search, new PageRequest($page, self::BATCH));
             foreach ($answer->items as $vendor) {
-                yield array_map(static fn (string $column): string => VendorInFile::cell($vendor, $column, $categories), $columns);
+                yield \array_map(static fn (string $column): string => VendorInFile::cell($vendor, $column, $categories), $columns);
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;

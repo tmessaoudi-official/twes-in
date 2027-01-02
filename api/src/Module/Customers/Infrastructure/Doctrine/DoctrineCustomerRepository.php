@@ -69,11 +69,11 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
         }
         if ([] !== $search->kinds) {
             $query->andWhere('c.kind IN (:kinds)')
-                ->setParameter('kinds', array_map(static fn (CustomerKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
+                ->setParameter('kinds', \array_map(static fn (CustomerKind $each): string => $each->value, $search->kinds), ArrayParameterType::STRING);
         }
         if ([] !== $search->groups) {
             $query->andWhere('c.group IN (:groupIds)')
-                ->setParameter('groupIds', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->groups), ArrayParameterType::STRING);
+                ->setParameter('groupIds', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->groups), ArrayParameterType::STRING);
         }
         if ([] !== $search->regimes) {
             $query->andWhere('r.code IN (:regimes)')->setParameter('regimes', $search->regimes, ArrayParameterType::STRING);
@@ -203,13 +203,13 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
             ->select('c.id')->from(Customer::class, 'c')
             ->where('c.company = :company')->setParameter('company', $companyId, 'uuid')
             ->andWhere('c.mergedInto IN (:kept)')
-            ->setParameter('kept', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $named), ArrayParameterType::STRING))];
+            ->setParameter('kept', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $named), ArrayParameterType::STRING))];
     }
 
     /** @return list<Uuid> a single column is handed back as the database gives it, its type never converted: the id's text */
     private static function ids(QueryBuilder $query): array
     {
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $query->getQuery()->getSingleColumnResult()));
+        return array_values(\array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $query->getQuery()->getSingleColumnResult()));
     }
 
     public function ofNumberInCompany(string $number, Uuid $companyId): ?Customer

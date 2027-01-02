@@ -68,7 +68,7 @@ final class InMemoryStockLots implements StockLotRepository
 
     public function codesOf(Uuid $productId, Uuid $companyId): array
     {
-        return array_map(static fn (StockLot $lot): string => $lot->getCode(), array_values(array_filter($this->ofProduct($productId), static fn (StockLot $lot): bool => $lot->getCompany()->getId()->equals($companyId))));
+        return \array_map(static fn (StockLot $lot): string => $lot->getCode(), array_values(array_filter($this->ofProduct($productId), static fn (StockLot $lot): bool => $lot->getCompany()->getId()->equals($companyId))));
     }
 
     public function lock(Uuid $productId, string $code): void

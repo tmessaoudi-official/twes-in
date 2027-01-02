@@ -114,7 +114,7 @@ final readonly class DeliveryNoteWatch implements DeclaresWatch, ComesDueWithTim
             $types,
         );
 
-        return new Page(array_map(fn (array $row): WatchItem => new WatchItem(self::TO_VALIDATE, Rows::text($row['id']), [
+        return new Page(\array_map(fn (array $row): WatchItem => new WatchItem(self::TO_VALIDATE, Rows::text($row['id']), [
             'customer' => Rows::text($row['customer']),
             'lines' => Rows::int($row['line_count']),
             'hours' => $this->hoursSince(Rows::text($row['updated_at']), $now),
@@ -153,7 +153,7 @@ final readonly class DeliveryNoteWatch implements DeclaresWatch, ComesDueWithTim
             $this->refusedBindings($company) + ['limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, Rows::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, Rows::text($row['id']), [
             'customer' => Rows::text($row['name']),
             'taxes' => Rows::text($row['taxes']),
         ]), $rows), $total, $request);

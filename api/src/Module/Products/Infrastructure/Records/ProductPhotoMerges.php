@@ -76,7 +76,7 @@ final readonly class ProductPhotoMerges implements MergeEffects
      */
     public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void
     {
-        $homes = array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, self::PHOTO, 'product_id'));
+        $homes = \array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, self::PHOTO, 'product_id'));
         foreach (array_keys($this->changes->noted($companyId, $mergeId, self::PHOTO, 'is_main')) as $main) {
             $home = $homes[$main] ?? null;
             if (null === $home) {
@@ -99,7 +99,7 @@ final readonly class ProductPhotoMerges implements MergeEffects
     {
         $this->connection->executeStatement(
             'UPDATE product_photo SET is_main = true WHERE id IN (SELECT DISTINCT ON (p.product_id) p.id FROM product_photo p WHERE p.company_id = :company AND p.product_id = ANY(CAST(:products AS uuid[])) AND p.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM product_photo m WHERE m.product_id = p.product_id AND m.is_main AND m.removed_at IS NULL) ORDER BY p.product_id, array_position(CAST(:before AS uuid[]), p.id), p.position, p.created_at, p.id)',
-            ['company' => $companyId->toRfc4122(), 'products' => self::ids(array_map(static fn (Uuid $id): string => $id->toRfc4122(), [$keptId, ...$mergedIds])), 'before' => self::ids($this->changes->takenByOthers($companyId, $mergeId, $keptId, self::PHOTO, 'product_id', 'is_main', 'true'))],
+            ['company' => $companyId->toRfc4122(), 'products' => self::ids(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), [$keptId, ...$mergedIds])), 'before' => self::ids($this->changes->takenByOthers($companyId, $mergeId, $keptId, self::PHOTO, 'product_id', 'is_main', 'true'))],
         );
     }
 
@@ -113,7 +113,7 @@ final readonly class ProductPhotoMerges implements MergeEffects
         $galleries = [];
         foreach ($this->connection->fetchAllAssociative(
             'SELECT product_id::text AS product, id::text AS photo, position, is_main FROM product_photo WHERE company_id = :company AND product_id = ANY(CAST(:products AS uuid[])) AND removed_at IS NULL ORDER BY position, created_at, id',
-            ['company' => $companyId->toRfc4122(), 'products' => self::ids(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds))],
+            ['company' => $companyId->toRfc4122(), 'products' => self::ids(\array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds))],
         ) as $row) {
             $galleries[Rows::text($row['product'])][] = ['id' => Uuid::fromString(Rows::text($row['photo'])), 'position' => Rows::int($row['position']), 'main' => Rows::bool($row['is_main'])];
         }

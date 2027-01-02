@@ -75,7 +75,7 @@ final class InvoicePickTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(
             [['reference' => 'BOU-001', 'name' => 'Boulon inox', 'unitPriceNet' => '1.2000']],
-            array_map(
+            \array_map(
                 static fn (array $row): array => ['reference' => $row['reference'], 'name' => $row['name'], 'unitPriceNet' => $row['unitPriceNet']],
                 $this->jsonList(),
             ),
@@ -181,7 +181,7 @@ final class InvoicePickTest extends ApiTestCase
         $ids = $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM product WHERE company_id = ? ORDER BY reference', [$this->company->getId()->toRfc4122()]);
         self::assertGreaterThan(20, \count($ids), 'more products than a picker shows of a search');
 
-        $this->getJson($this->path('products').'?'.implode('&', array_map(static fn (mixed $id): string => 'ids[]='.(\is_string($id) ? $id : ''), $ids)));
+        $this->getJson($this->path('products').'?'.implode('&', \array_map(static fn (mixed $id): string => 'ids[]='.(\is_string($id) ? $id : ''), $ids)));
 
         self::assertResponseIsSuccessful();
         self::assertCount(\count($ids), $this->jsonList());
@@ -192,9 +192,9 @@ final class InvoicePickTest extends ApiTestCase
     {
         $this->signedIn(['invoice.read']);
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
-        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
+        $ids = \array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
 
-        $this->getJson($this->path('products').'?'.implode('&', array_map(static fn (string $id): string => 'ids[]='.$id, $ids)));
+        $this->getJson($this->path('products').'?'.implode('&', \array_map(static fn (string $id): string => 'ids[]='.$id, $ids)));
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());

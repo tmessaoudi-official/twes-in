@@ -38,6 +38,6 @@ final readonly class StockStructureCollectionProvider implements ProviderInterfa
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return array_map(static fn (VenueStructure $piece): StockStructureResource => StockStructureResource::of($piece), $built);
+        return \array_map(static fn (VenueStructure $piece): StockStructureResource => StockStructureResource::of($piece), $built);
     }
 }

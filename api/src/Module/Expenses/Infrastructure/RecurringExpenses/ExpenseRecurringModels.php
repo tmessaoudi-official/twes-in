@@ -46,7 +46,7 @@ final readonly class ExpenseRecurringModels implements RecurringExpenseModels
             ->select('e')->from(Expense::class, 'e')
             ->where('e.company = :company')->andWhere('e.id IN (:ids)')
             ->setParameter('company', $company->getId(), 'uuid')
-            ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $expenseIds))
+            ->setParameter('ids', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $expenseIds))
             ->getQuery()->getResult();
         $asRecorded = $this->expenses->namesVendorAsRecorded($company);
         $models = [];
@@ -78,7 +78,7 @@ final readonly class ExpenseRecurringModels implements RecurringExpenseModels
                              WHERE l.expense_id = e.id AND '.TaxUseSql::reaches('t.tax_component_id').')
                     OR EXISTS (SELECT 1 FROM expense_tax d WHERE d.expense_id = e.id AND '.TaxUseSql::reaches('d.tax_component_id').'))
              ORDER BY e.id',
-            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $expenseIds)).'}', ...TaxUseSql::parameters($uses)],
+            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $expenseIds)).'}', ...TaxUseSql::parameters($uses)],
         ));
     }
 }

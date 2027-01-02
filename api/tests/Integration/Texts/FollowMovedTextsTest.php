@@ -229,8 +229,8 @@ final class FollowMovedTextsTest extends KernelTestCase
                 ['company' => '', 'domain' => 'screen', 'text_key' => self::MOVED, 'value' => 'Pour toute l’installation'],
                 ['company' => '', 'domain' => 'screen:labels', 'text_key' => self::MOVED, 'value' => 'Pour toute l’installation'],
             ],
-            array_map(
-                static fn (array $row): array => array_map(static fn (mixed $value): string => Rows::text($value ?? ''), $row),
+            \array_map(
+                static fn (array $row): array => \array_map(static fn (mixed $value): string => Rows::text($value ?? ''), $row),
                 $this->db()->fetchAllAssociative('SELECT c.name AS company, t.domain, t.text_key, t.value FROM text_override t LEFT JOIN company c ON c.id = t.company_id ORDER BY c.name NULLS LAST, t.domain, t.text_key'),
             ),
         );
@@ -252,7 +252,7 @@ final class FollowMovedTextsTest extends KernelTestCase
     {
         $rows = $this->db()->fetchAllKeyValue("SELECT domain || ' ' || text_key, value FROM text_override WHERE company_id IS NOT DISTINCT FROM ? ORDER BY domain, text_key", [$company?->getId()->toRfc4122()]);
 
-        return array_combine(array_map(strval(...), array_keys($rows)), array_map(Rows::text(...), array_values($rows)));
+        return array_combine(\array_map(\strval(...), array_keys($rows)), \array_map(Rows::text(...), array_values($rows)));
     }
 
     private function stored(?Company $company, string $domain, string $key, string $value, string $at, string $original = 'Original'): void

@@ -99,7 +99,7 @@ final class StatefulServicesTest extends TestCase
             }
             $keeping[$class] = true;
             if (!\array_key_exists($class, self::LISTED)) {
-                $unsaid[] = $class.' writes '.implode(', ', array_map(static fn (string $what, string $where): string => $what.' in '.$where.'()', array_keys($writes), $writes));
+                $unsaid[] = $class.' writes '.implode(', ', \array_map(static fn (string $what, string $where): string => $what.' in '.$where.'()', array_keys($writes), $writes));
             }
         }
 

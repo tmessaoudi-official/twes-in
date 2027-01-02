@@ -293,9 +293,9 @@ final class EmailChangeTest extends ApiTestCase
             self::assertSame(1, $this->journalled($action));
             self::assertSame(['fields' => ['email']], json_decode(Rows::text($this->em()->getConnection()->fetchOne('SELECT changes::text FROM audit_log WHERE action = ?', [$action])), true), 'the field, never an address');
         }
-        $actions = array_map(static fn (array $pushed): mixed => $pushed['data']['action'] ?? null, $publisher->pushed);
+        $actions = \array_map(static fn (array $pushed): mixed => $pushed['data']['action'] ?? null, $publisher->pushed);
         self::assertContains(SessionChanges::EMAIL_CHANGED, $actions, 'the person\'s other tabs read the session again');
-        self::assertContains(ConfirmEmailChange::CHANGED, array_map(static fn (array $pushed): mixed => AccountChanges::KIND === ($pushed['data']['kind'] ?? null) ? $pushed['data']['action'] ?? null : null, $publisher->pushed), 'the members\' lists show it');
+        self::assertContains(ConfirmEmailChange::CHANGED, \array_map(static fn (array $pushed): mixed => AccountChanges::KIND === ($pushed['data']['kind'] ?? null) ? $pushed['data']['action'] ?? null : null, $publisher->pushed), 'the members\' lists show it');
     }
 
     public function testOneAddressIsWrittenToThreeTimesAnHour(): void

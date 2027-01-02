@@ -52,7 +52,7 @@ final readonly class DoctrineProductPhotoRepository implements ProductPhotoRepos
             ->select('IDENTITY(p.product) AS productId', 'p.id')->from(ProductPhoto::class, 'p')
             ->where('p.company = :company')->andWhere('p.product IN (:products)')->andWhere('p.isMain = true')->andWhere('p.removedAt IS NULL')
             ->setParameter('company', $companyId, 'uuid')
-            ->setParameter('products', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds), ArrayParameterType::STRING)
+            ->setParameter('products', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds), ArrayParameterType::STRING)
             ->getQuery()->getResult();
         $main = [];
         foreach ($rows as $row) {
@@ -100,7 +100,7 @@ final readonly class DoctrineProductPhotoRepository implements ProductPhotoRepos
             ->setFirstResult($past)->setMaxResults($limit)
             ->getQuery()->getResult();
 
-        return array_map(static fn (array $row): array => [
+        return \array_map(static fn (array $row): array => [
             'company' => $row['company'] instanceof Uuid ? $row['company'] : Uuid::fromString($row['company']),
             'product' => $row['product'] instanceof Uuid ? $row['product'] : Uuid::fromString($row['product']),
             'id' => $row['id'],

@@ -111,7 +111,7 @@ final class ImportContext
     /** @return array<string, list<Uuid>> what the rows created, by table */
     public function createdRecords(): array
     {
-        return array_map(array_values(...), $this->created);
+        return \array_map(array_values(...), $this->created);
     }
 
     /**

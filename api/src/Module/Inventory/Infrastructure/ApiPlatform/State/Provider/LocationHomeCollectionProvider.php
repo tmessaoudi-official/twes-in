@@ -42,6 +42,6 @@ final readonly class LocationHomeCollectionProvider implements ProviderInterface
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return array_map(static fn (ProductHomeLocation $home): LocationHomeResource => LocationHomeResource::of($home), $homes);
+        return \array_map(static fn (ProductHomeLocation $home): LocationHomeResource => LocationHomeResource::of($home), $homes);
     }
 }

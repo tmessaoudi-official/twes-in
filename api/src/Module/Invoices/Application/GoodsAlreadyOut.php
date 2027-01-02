@@ -106,7 +106,7 @@ final readonly class GoodsAlreadyOut
      */
     public function told(Invoice $invoice): array
     {
-        $named = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getLeftWithLineId(), $invoice->getLines())));
+        $named = array_values(array_filter(\array_map(static fn (InvoiceLine $line): ?Uuid => $line->getLeftWithLineId(), $invoice->getLines())));
         if ([] === $named) {
             return [];
         }

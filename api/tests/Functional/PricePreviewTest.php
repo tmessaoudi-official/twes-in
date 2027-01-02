@@ -81,7 +81,7 @@ final class PricePreviewTest extends ApiTestCase
             'no quantity' => ['unitPriceNet' => '1', 'quantities' => []],
             'a quantity of nothing' => ['unitPriceNet' => '1', 'quantities' => ['0']],
             'a quantity that is no number' => ['unitPriceNet' => '1', 'quantities' => ['douze']],
-            'more packs than a product has' => ['unitPriceNet' => '1', 'quantities' => array_map('strval', range(1, 21))],
+            'more packs than a product has' => ['unitPriceNet' => '1', 'quantities' => \array_map('strval', range(1, 21))],
         ] as $case => $body) {
             $this->postJson($this->path(), $body + ['taxComponentIds' => []]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
@@ -122,7 +122,7 @@ final class PricePreviewTest extends ApiTestCase
     {
         $taxes = static::getContainer()->get(TaxComponentRepository::class);
 
-        return array_map(function (string $code) use ($taxes): string {
+        return \array_map(function (string $code) use ($taxes): string {
             $tax = $taxes->ofCodeInCompany($code, $this->company->getId());
             self::assertNotNull($tax, $code);
 

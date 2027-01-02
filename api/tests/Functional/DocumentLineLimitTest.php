@@ -70,7 +70,7 @@ final class DocumentLineLimitTest extends ApiTestCase
     public function testADocumentNamingOneTaxMoreThanTheLimitIsRefused(): void
     {
         $most = static::getContainer()->get(ListLimits::class)->most(ListLimits::RECORD_TAXES);
-        $taxes = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
+        $taxes = \array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most));
 
         $this->postJson($this->companyPath.'/invoices', ['lines' => [['description' => 'Vis']], 'documentTaxComponentIds' => $taxes]);
 
@@ -84,7 +84,7 @@ final class DocumentLineLimitTest extends ApiTestCase
         $violations = $this->json()['violations'] ?? [];
         self::assertIsArray($violations);
 
-        return array_values(array_map(static function (mixed $violation): array {
+        return array_values(\array_map(static function (mixed $violation): array {
             self::assertIsArray($violation);
             $payload = $violation['payload'] ?? null;
 

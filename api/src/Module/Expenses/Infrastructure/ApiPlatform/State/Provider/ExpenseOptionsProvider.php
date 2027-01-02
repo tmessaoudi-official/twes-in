@@ -66,7 +66,7 @@ final readonly class ExpenseOptionsProvider implements ProviderInterface
         }
         $options->paymentMethods = ExpenseResource::methods();
         if (TejOperationCode::PRESET === $company->getFiscalPreset()) {
-            $options->withholdingOperationCodes = array_map(static fn (TejOperationCode $code): array => ['code' => $code->value, 'label' => $code->label()], TejOperationCode::cases());
+            $options->withholdingOperationCodes = \array_map(static fn (TejOperationCode $code): array => ['code' => $code->value, 'label' => $code->label()], TejOperationCode::cases());
         }
 
         return $options;

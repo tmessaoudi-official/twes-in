@@ -68,7 +68,7 @@ final readonly class DoctrineUserRepository implements UserRepository
             ->orderBy('u.createdAt', \SortDirection::Ascending)->addOrderBy('u.id', \SortDirection::Ascending)
             ->getQuery()->getSingleColumnResult();
 
-        return array_values(array_map(static fn (mixed $id): Uuid => $id instanceof Uuid ? $id : Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('An account id read as neither a Uuid nor a string.')), $ids));
+        return array_values(\array_map(static fn (mixed $id): Uuid => $id instanceof Uuid ? $id : Uuid::fromString(\is_string($id) ? $id : throw new \UnexpectedValueException('An account id read as neither a Uuid nor a string.')), $ids));
     }
 
     public function withTotpSecret(): array
@@ -99,7 +99,7 @@ final readonly class DoctrineUserRepository implements UserRepository
             $query->andWhere('u.isPlatformOperator = :operator')->setParameter('operator', $search->platformOperator);
         }
         if ([] !== $search->leftOut) {
-            $query->andWhere('u.id NOT IN (:leftOut)')->setParameter('leftOut', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), ArrayParameterType::STRING);
+            $query->andWhere('u.id NOT IN (:leftOut)')->setParameter('leftOut', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->leftOut), ArrayParameterType::STRING);
         }
         ListOrder::apply($query, $search->order, ['active' => 'u.isActive', 'platformOperator' => 'u.isPlatformOperator', 'createdAt' => 'u.createdAt', 'displayName' => 'u.displayName', 'email' => 'u.email'], [], 'u.email')
             ->setFirstResult($page->offset())->setMaxResults($page->size);

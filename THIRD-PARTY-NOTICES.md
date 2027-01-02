@@ -8,7 +8,7 @@ Base images and service containers (PostgreSQL, nginx, Gotenberg, Mailpit, Frank
 backup image installs (pgBackRest, MIT; restic, BSD-2-Clause; supercronic, MIT; rclone, MIT; curl, curl; see `docs/UPDATE.md`), are
 aggregated, not compiled into what we distribute, and are not listed here.
 
-## api (Composer) — 110 runtime, 55 dev
+## api (Composer) — 110 runtime, 56 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -41,7 +41,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | ergebnis/agent-detector | 3.0.0 | MIT | dev |
 | evenement/evenement | 3.0.2 | MIT | dev |
 | fidry/cpu-core-counter | 1.5.0 | MIT | dev |
-| friendsofphp/php-cs-fixer | 3.95.33 | MIT | dev |
+| friendsofphp/php-cs-fixer | 3.96.3 | MIT | dev |
 | giggsey/libphonenumber-for-php-lite | 9.0.46 | Apache-2.0 | runtime |
 | guzzlehttp/psr7 | 3.8.0 | MIT | runtime |
 | jean85/pretty-package-versions | 2.1.1 | MIT | dev |
@@ -55,6 +55,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
 | phar-io/version | 3.2.1 | BSD-3-Clause | dev |
+| php-cs-fixer/diff | 9.0.1 | BSD-3-Clause | dev |
 | phpdocumentor/reflection-common | 2.2.1 | MIT | runtime |
 | phpdocumentor/reflection-docblock | 6.0.3 | MIT | runtime |
 | phpdocumentor/type-resolver | 2.1.1 | MIT | runtime |

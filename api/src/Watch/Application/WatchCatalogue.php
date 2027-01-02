@@ -41,7 +41,7 @@ final readonly class WatchCatalogue
      */
     public function changedBy(): array
     {
-        $kinds = array_merge(...array_map(static fn (DeclaresWatch $declaration): array => $declaration->changedBy(), $this->declarations));
+        $kinds = array_merge(...\array_map(static fn (DeclaresWatch $declaration): array => $declaration->changedBy(), $this->declarations));
         sort($kinds);
 
         return array_values(array_unique($kinds));

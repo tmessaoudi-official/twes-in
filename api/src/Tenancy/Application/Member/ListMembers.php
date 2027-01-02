@@ -50,8 +50,8 @@ final readonly class ListMembers
         $now = $this->clock->now();
         $ownerReads = null !== $readerId && Role::OWNER === $this->memberships->ofUserInCompany($readerId, $companyId)?->getRole()->getName();
         $memberships = $this->memberships->ofCompany($companyId);
-        $locked = $ownerReads ? $this->lock->shownUntilOf(array_map(static fn (Membership $m) => $m->getUser(), $memberships), $now) : [];
-        $members = array_map(
+        $locked = $ownerReads ? $this->lock->shownUntilOf(\array_map(static fn (Membership $m) => $m->getUser(), $memberships), $now) : [];
+        $members = \array_map(
             fn (Membership $m) => new MemberView(
                 $m->getUser()->getId()->toRfc4122(),
                 $this->demoAccounts->isDemo($m->getUser()->getId()) ? DemoAccounts::SHOWN_AS : $m->getUser()->getEmail()->value,
@@ -64,7 +64,7 @@ final readonly class ListMembers
             $memberships,
         );
         // An invitation names nobody: an existing account is not a member, and not shown as one, until it accepts.
-        $invited = array_map(
+        $invited = \array_map(
             static fn (Invitation $i) => new MemberView(
                 null,
                 $i->getEmail()->value,

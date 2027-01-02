@@ -286,7 +286,7 @@ final class PostgresSessionHandlerTest extends KernelTestCase
     {
         $params = static::getContainer()->get(Connection::class)->getParams();
 
-        return \sprintf('postgresql://%s:%s@%s:%s/%s', ...array_map(
+        return \sprintf('postgresql://%s:%s@%s:%s/%s', ...\array_map(
             static fn (string $key): string => (string) (\is_scalar($params[$key] ?? null) ? $params[$key] : ''),
             ['user', 'password', 'host', 'port', 'dbname'],
         ));

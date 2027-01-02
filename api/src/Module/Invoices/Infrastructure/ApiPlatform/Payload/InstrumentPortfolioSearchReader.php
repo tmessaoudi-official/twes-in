@@ -34,8 +34,8 @@ final class InstrumentPortfolioSearchReader
     {
         $filters = new ListFilters($parameters);
         $named = $filters->choices('status', [...array_column(InstrumentStatus::cases(), 'value'), self::OPEN]);
-        $statuses = array_map(InstrumentStatus::from(...), array_values(array_unique(array_merge(
-            ...array_map(static fn (string $each): array => self::OPEN === $each ? array_column(InstrumentPortfolioSearch::open()->statuses, 'value') : [$each], $named),
+        $statuses = \array_map(InstrumentStatus::from(...), array_values(array_unique(array_merge(
+            ...\array_map(static fn (string $each): array => self::OPEN === $each ? array_column(InstrumentPortfolioSearch::open()->statuses, 'value') : [$each], $named),
         ))));
         $dueOn = $filters->dateRange('dueOn');
         $amount = $filters->decimalRange('amount');
@@ -43,7 +43,7 @@ final class InstrumentPortfolioSearchReader
         return new InstrumentPortfolioSearch(
             $statuses,
             $order,
-            array_map(InstrumentKind::from(...), $filters->choices('kind', array_column(InstrumentKind::cases(), 'value'))),
+            \array_map(InstrumentKind::from(...), $filters->choices('kind', array_column(InstrumentKind::cases(), 'value'))),
             $filters->uuids('customerId'),
             $dueOn->isOpen() ? null : $dueOn,
             $amount->isOpen() ? null : $amount,

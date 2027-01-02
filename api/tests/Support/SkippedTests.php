@@ -73,7 +73,7 @@ final class SkippedTests
         }
         $fix = 'name it in '.self::ALLOWED.' with why, or make it run';
         if ($ci) {
-            return [$status, array_map(static fn (string $test): string => "::warning title=Test skipped::$test was skipped: $fix\n", $unexpected)];
+            return [$status, \array_map(static fn (string $test): string => "::warning title=Test skipped::$test was skipped: $fix\n", $unexpected)];
         }
         $said = [\sprintf("%d test(s) skipped that %s does not name: a skipped case is not a passing one (%s):\n", \count($unexpected), self::ALLOWED, $fix)];
         foreach ($unexpected as $test) {

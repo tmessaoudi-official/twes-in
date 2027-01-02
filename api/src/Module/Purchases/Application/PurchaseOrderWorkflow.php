@@ -111,9 +111,9 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
                 throw new PurchaseOrderNumberTaken(\sprintf('The number %s is already on another purchase order of this company: give the purchase order series of establishment %s a format with {EST}, so that establishments number apart.', $allocated->number, $order->getEstablishment()->getCode()), $allocated->number, $order->getEstablishment()->getCode(), self::DOCUMENT_TYPE);
             }
             // The vendor's codes as the order goes out, whatever was last read when the draft was saved.
-            $order->keepVendorCodes($this->products->vendorCodes($company, $order->getVendorId(), array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())));
+            $order->keepVendorCodes($this->products->vendorCodes($company, $order->getVendorId(), \array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())));
             $printing = PurchaseOrderPrinting::today($this->settings, $order);
-            $units = array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
+            $units = \array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
             $order->send($allocated->number, $allocated->issueDate, VendorCard::of($vendor), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
             $this->orders->save($order);
             $this->record($company, $order, self::SENT, ['number' => $allocated->number], $actorUserId);
@@ -131,7 +131,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
     private function refuseMergedProducts(Company $company, PurchaseOrder $order): void
     {
         $products = [];
-        foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())) as $product) {
+        foreach ($this->products->ofIds($company, \array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())) as $product) {
             $products[$product->id->toRfc4122()] = $product;
         }
         foreach ($order->getLines() as $index => $line) {
@@ -163,7 +163,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             $today = new \DateTimeImmutable($now->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'));
             if (!$seesCost) {
                 // Whoever may not read costs gives none: a cost sent anyway is not theirs to set.
-                $goods = array_map(static fn (ReceivedGoods $part): ReceivedGoods => new ReceivedGoods($part->orderLineId, $part->locationId, $part->quantity, $part->lotCode, $part->lotExpiresOn), $goods);
+                $goods = \array_map(static fn (ReceivedGoods $part): ReceivedGoods => new ReceivedGoods($part->orderLineId, $part->locationId, $part->quantity, $part->lotCode, $part->lotExpiresOn), $goods);
             }
             $receipt = $order->receive($receivedOn, $today, $supplierReference, $goods, $actorUserId, $now, PurchaseReceiptSettings::receiverRule($this->settings, $company), $receiver, PurchaseReceiptSettings::overReceiptTolerance($this->settings, $company));
 
@@ -205,7 +205,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
                 throw new GoodsReceiptNotFound('No such receipt of this order.');
             }
             $receipt = $order->cancelReceipt($receiptId, $this->clock->now(), $actorUserId);
-            $lines = array_map(static fn (GoodsReceiptLine $line): Uuid => $line->getId(), $receipt->getLines());
+            $lines = \array_map(static fn (GoodsReceiptLine $line): Uuid => $line->getId(), $receipt->getLines());
             if ([] === $lines) {
                 throw new \LogicException('The order records no receipt without lines.');
             }

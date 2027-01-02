@@ -155,7 +155,7 @@ final class KeepStockTest extends TestCase
             ['locationId' => $this->rack()->getId(), 'quantity' => '4'],
         ], Uuid::v7(), null, null, null, new ReceiptDocument($vendor, 'BL-7', null));
 
-        self::assertSame([[$vendor, 'BL-7'], [$vendor, 'BL-7']], array_map(static fn (StockMovement $movement): array => [$movement->getVendor(), $movement->getSupplierReference()], $written));
+        self::assertSame([[$vendor, 'BL-7'], [$vendor, 'BL-7']], \array_map(static fn (StockMovement $movement): array => [$movement->getVendor(), $movement->getSupplierReference()], $written));
     }
 
     public function testAReceiptDatedAheadOfTheCompanysTodayIsRefusedAndWritesNothing(): void
@@ -199,7 +199,7 @@ final class KeepStockTest extends TestCase
             ['locationId' => $rack->getId(), 'quantity' => '4'],
         ], $actor);
 
-        self::assertSame(['6.000', '4.000'], array_map(static fn ($movement) => $movement->getQuantity(), $written), 'one receipt per place, in the order given');
+        self::assertSame(['6.000', '4.000'], \array_map(static fn ($movement) => $movement->getQuantity(), $written), 'one receipt per place, in the order given');
         self::assertSame(
             [[$this->laptop->getId()->toRfc4122(), $this->site->getId()->toRfc4122(), '6.000'], [$this->laptop->getId()->toRfc4122(), $rack->getId()->toRfc4122(), '4.000']],
             $this->levels(),
@@ -254,7 +254,7 @@ final class KeepStockTest extends TestCase
 
         self::assertSame(
             [['stock', $this->laptop->getId()->toRfc4122(), 'stock.received', $actor->toRfc4122(), $this->company->getId()->toRfc4122()], ['stock', $this->laptop->getId()->toRfc4122(), 'stock.counted', $actor->toRfc4122(), $this->company->getId()->toRfc4122()]],
-            array_map(static fn ($change) => [$change->kind, $change->id?->toRfc4122(), $change->action, $change->actorUserId?->toRfc4122(), $change->companyId?->toRfc4122()], $this->liveChanges->staged),
+            \array_map(static fn ($change) => [$change->kind, $change->id?->toRfc4122(), $change->action, $change->actorUserId?->toRfc4122(), $change->companyId?->toRfc4122()], $this->liveChanges->staged),
         );
     }
 
@@ -351,7 +351,7 @@ final class KeepStockTest extends TestCase
     /** @return list<array{string, string, string}> */
     private function levels(): array
     {
-        return array_map(static fn (StockLevel $level) => [$level->productId->toRfc4122(), $level->locationId->toRfc4122(), $level->quantity], $this->movements->levels($this->company->getId()));
+        return \array_map(static fn (StockLevel $level) => [$level->productId->toRfc4122(), $level->locationId->toRfc4122(), $level->quantity], $this->movements->levels($this->company->getId()));
     }
 
     public function testAMoveTakesGoodsFromOneLocationToAnotherInOneTransaction(): void
@@ -402,7 +402,7 @@ final class KeepStockTest extends TestCase
         $product = $this->laptop->getId()->toRfc4122();
         self::assertSame(
             [['stock', $product, 'stock.received'], ['stock', $product, 'stock.moved']],
-            array_map(static fn (LiveChange $change) => [$change->kind, $change->id?->toRfc4122(), $change->action], $this->liveChanges->staged),
+            \array_map(static fn (LiveChange $change) => [$change->kind, $change->id?->toRfc4122(), $change->action], $this->liveChanges->staged),
             'one move is one change, not two',
         );
     }
@@ -419,7 +419,7 @@ final class KeepStockTest extends TestCase
 
         self::assertNotNull($first->getLot());
         self::assertSame($first->getLot(), $again->getLot(), 'a code seen before is the same lot');
-        self::assertSame(['L1', 'L2'], array_map(static fn (StockLot $lot) => $lot->getCode(), $this->lots->lots));
+        self::assertSame(['L1', 'L2'], \array_map(static fn (StockLot $lot) => $lot->getCode(), $this->lots->lots));
         self::assertSame('2027-01-31', $first->getLot()->getExpiresOn()?->format('Y-m-d'));
 
         $counted = $this->keep->count($this->company, $this->laptop->getId(), $this->site->getId(), '6', null, new NamedLot('L1'));
@@ -433,7 +433,7 @@ final class KeepStockTest extends TestCase
         [, $in] = $this->keep->move($this->company, $this->laptop->getId(), $this->site->getId(), $rack->getId(), '4', null, new NamedLot('L2'));
         self::assertSame('L2', $in->getLot()?->getCode());
 
-        $levels = array_map(static fn (StockLevel $level) => [$level->locationId->toRfc4122(), $level->lotCode, $level->lotExpiresOn, $level->quantity], $this->movements->levels($this->company->getId()));
+        $levels = \array_map(static fn (StockLevel $level) => [$level->locationId->toRfc4122(), $level->lotCode, $level->lotExpiresOn, $level->quantity], $this->movements->levels($this->company->getId()));
         sort($levels);
         $site = $this->site->getId()->toRfc4122();
         $expected = [[$rack->getId()->toRfc4122(), 'L2', null, '4.000'], [$site, 'L1', '2027-01-31', '6.000'], [$site, 'L2', null, '0.000']];

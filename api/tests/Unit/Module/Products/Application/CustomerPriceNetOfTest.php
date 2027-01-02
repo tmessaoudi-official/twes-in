@@ -65,7 +65,7 @@ final class CustomerPriceNetOfTest extends TestCase
             foreach ($combinations as $turn => $codes) {
                 // Each amount of the vectors with one set of taxes in turn, as the whole search costs a hundred counts.
                 $mine = array_values(array_filter($amounts[$scale], static fn (int $at): bool => $turn === $at % \count($combinations), \ARRAY_FILTER_USE_KEY));
-                $ids = array_map(fn (string $code): string => $this->taxes->ofCodeInCompany($code, $company->getId())?->getId()->toRfc4122() ?? self::fail("$country has no $code"), $codes);
+                $ids = \array_map(fn (string $code): string => $this->taxes->ofCodeInCompany($code, $company->getId())?->getId()->toRfc4122() ?? self::fail("$country has no $code"), $codes);
                 foreach ([...$mine, ...self::spread($scale)] as $gross) {
                     $label = \sprintf('%s %s at %s', $country, implode('+', $codes) ?: 'no tax', $gross);
                     self::assertSame(self::wholeSearch($this->prices, $company, $ids, $gross), self::answer($this->prices, $company, $ids, $gross), $label);
@@ -175,6 +175,6 @@ final class CustomerPriceNetOfTest extends TestCase
             $spread[] = $seed % (100_000 * $unit);
         }
 
-        return array_map(static fn (int $minor): string => \sprintf('%d.%0'.$scale.'d', intdiv($minor, $unit), $minor % $unit), $spread);
+        return \array_map(static fn (int $minor): string => \sprintf('%d.%0'.$scale.'d', intdiv($minor, $unit), $minor % $unit), $spread);
     }
 }

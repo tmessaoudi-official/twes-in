@@ -63,7 +63,7 @@ final readonly class ConfigurationTables
             if ([] === $definitions) {
                 continue;
             }
-            $lines[] = \sprintf('#### `%s`: %s', $chain->value, implode(' → ', array_map(self::levelName(...), $chain->levels())));
+            $lines[] = \sprintf('#### `%s`: %s', $chain->value, implode(' → ', \array_map(self::levelName(...), $chain->levels())));
             $lines[] = '';
             $lines[] = '| Setting | Key | Value | Default | Set for |';
             $lines[] = '|---|---|---|---|---|';
@@ -74,9 +74,9 @@ final readonly class ConfigurationTables
                     '`'.$definition->key.'`',
                     self::accepted($definition),
                     self::shown($definition->default),
-                    implode(', ', array_map(self::levelName(...), $definition->overridableAt)),
+                    implode(', ', \array_map(self::levelName(...), $definition->overridableAt)),
                 ];
-                $lines[] = '| '.implode(' | ', array_map(static fn (string $cell): string => str_replace(['|', "\n"], ['\|', ' '], $cell), $cells)).' |';
+                $lines[] = '| '.implode(' | ', \array_map(static fn (string $cell): string => str_replace(['|', "\n"], ['\|', ' '], $cell), $cells)).' |';
             }
             $lines[] = '';
         }
@@ -117,7 +117,7 @@ final readonly class ConfigurationTables
 
     private static function choices(SettingDefinition $definition): string
     {
-        return implode(', ', array_map(static fn (string $choice): string => '' === $choice ? 'nothing' : '`'.$choice.'`', $definition->choices));
+        return implode(', ', \array_map(static fn (string $choice): string => '' === $choice ? 'nothing' : '`'.$choice.'`', $definition->choices));
     }
 
     private static function shown(mixed $default): string

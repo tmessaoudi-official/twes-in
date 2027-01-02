@@ -43,7 +43,7 @@ final readonly class ProductVendorPickProvider implements ProviderInterface
 
         $ids = $this->asked->of($operation);
 
-        return array_map(ProductVendorPickResource::of(...), [] === $ids
+        return \array_map(ProductVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')
             : $this->vendors->ofIds($company, $ids));
     }

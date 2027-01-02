@@ -98,7 +98,7 @@ final readonly class PrintedInvoiceSelection implements DeclaresMadeFile
 
     public function audited(ExportQuery $query): array
     {
-        return ['subject' => InvoiceExport::KEY, 'filters' => array_map(strval(...), array_keys($query->parameters()))];
+        return ['subject' => InvoiceExport::KEY, 'filters' => \array_map(\strval(...), array_keys($query->parameters()))];
     }
 
     /**

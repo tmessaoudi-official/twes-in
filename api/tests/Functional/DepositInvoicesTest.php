@@ -225,7 +225,7 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $handId = $this->stringAt($this->json(), 'id');
         self::assertSame(['Acomptes', null, null], array_column($this->rows($this->json(), 'lines'), 'section'), 'the first line written from the deposit keeps the title');
-        self::assertSame([['Acomptes', 0, 3]], array_map(static fn (array $section): array => [$section['title'], $section['firstLine'], $section['lineCount']], $this->rows($this->json(), 'sections')));
+        self::assertSame([['Acomptes', 0, 3]], \array_map(static fn (array $section): array => [$section['title'], $section['firstLine'], $section['lineCount']], $this->rows($this->json(), 'sections')));
 
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$handId, ['version' => $this->storedVersion('invoice', $handId)] + $this->handInvoice([['deductsInvoiceId' => $depositId, 'quantity' => '1', 'section' => 'Avances'], ['deductsInvoiceId' => $depositId, 'quantity' => '1', 'section' => 'Reste'], $solde]));
         self::assertResponseIsSuccessful();
@@ -394,7 +394,7 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame(1, $this->refusedByRegime());
 
         $final = $this->invoice($finalId);
-        $lines = array_map(fn (array $line): array => [
+        $lines = \array_map(fn (array $line): array => [
             ...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'deductsInvoiceId'])),
             'taxComponentIds' => array_values(array_filter($this->arrayAt($line, 'taxComponentIds'), fn (mixed $id): bool => $this->taxId('TVA19') !== $id)),
         ], $this->rows($final, 'lines'));
@@ -425,13 +425,13 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->postJson($this->quotePath($quoteId).'/invoice', null);
         $finalId = $this->stringAt($this->json(), 'invoiceId');
         $final = $this->invoice($finalId);
-        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])), $this->rows($final, 'lines'));
+        $lines = \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])), $this->rows($final, 'lines'));
         $sold = array_filter($lines, static fn (array $line): bool => null === $line['deductsInvoiceId']);
         self::assertSame([0, 1], array_keys($sold));
 
         $refused = [
-            'less VAT than the deposit' => array_map(fn (array $line): array => ['taxComponentIds' => [$this->taxId('TVA7')]] + $line, $sold),
-            'less net than the deposit' => array_map(static fn (array $line): array => ['discountRate' => '50'] + $line, $sold),
+            'less VAT than the deposit' => \array_map(fn (array $line): array => ['taxComponentIds' => [$this->taxId('TVA7')]] + $line, $sold),
+            'less net than the deposit' => \array_map(static fn (array $line): array => ['discountRate' => '50'] + $line, $sold),
         ];
         foreach ($refused as $case => $changed) {
             $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'lines' => $changed + $lines]);
@@ -600,7 +600,7 @@ final class DepositInvoicesTest extends ApiTestCase
         // A section a deposit line opened is kept on a part, opened by the next line, as a duplicate does.
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$noteId, [...$this->editable($note), 'lines' => [[...$copied[2], 'section' => 'Acomptes'], $copied[3], $copied[1]]]);
         self::assertResponseIsSuccessful();
-        self::assertSame([['Pose', 'Acomptes']], array_map(static fn (array $line): array => [$line['description'], $line['section']], $this->rows($this->json(), 'lines')));
+        self::assertSame([['Pose', 'Acomptes']], \array_map(static fn (array $line): array => [$line['description'], $line['section']], $this->rows($this->json(), 'lines')));
 
         // The way out the refusal leaves: the labour credited, the deposit invoice is corrected by a credit note of its
         // own though the final invoice gives it back, and a machine is then credited on the final within what it owes.
@@ -767,7 +767,7 @@ final class DepositInvoicesTest extends ApiTestCase
         ] as $query => $ids) {
             $this->getJson($this->companyPath().'/invoices?'.$query);
             self::assertResponseIsSuccessful($query);
-            $listed = array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
+            $listed = \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
             sort($listed);
             sort($ids);
             self::assertSame($ids, $listed, $query);
@@ -777,8 +777,8 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->exportFile($this->companyPath().'/exports/invoices.csv');
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
-        $types = array_map(static fn (string $line): string => (string) array_combine($header, array_map(strval(...), str_getcsv($line, escape: '')))['type'], \array_slice($lines, 1));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));
+        $types = \array_map(static fn (string $line): string => (string) array_combine($header, \array_map(\strval(...), str_getcsv($line, escape: '')))['type'], \array_slice($lines, 1));
         sort($types);
         self::assertSame(['deposit', 'invoice'], $types);
     }
@@ -797,7 +797,7 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertNull($drawn['operationCategory'] ?? null, 'the quote\'s hand-written line says nothing of what its operations are');
         $this->postJson($this->companyPath().'/invoices/'.$depositId.'/issue', []);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'France asks what they are');
-        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($drawn), 'operationCategory' => 'both', 'lines' => array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds'])), $this->rows($drawn, 'lines'))]);
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($drawn), 'operationCategory' => 'both', 'lines' => \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds'])), $this->rows($drawn, 'lines'))]);
         self::assertResponseIsSuccessful();
         $this->issue($depositId);
         $deposit = $this->invoice($depositId);
@@ -828,7 +828,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $deposits = [];
         foreach (['20', '10'] as $share) {
             $depositId = $this->deposit($quoteId, ['depositPercentage' => $share, 'depositAmount' => null]);
-            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($drawn = $this->invoice($depositId)), 'operationCategory' => 'both', 'lines' => array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds'])), $this->rows($drawn, 'lines'))]);
+            $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($drawn = $this->invoice($depositId)), 'operationCategory' => 'both', 'lines' => \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['description', 'quantity', 'unitId', 'unitPriceNet', 'taxComponentIds'])), $this->rows($drawn, 'lines'))]);
             self::assertResponseIsSuccessful();
             $this->issue($depositId);
             $issued = $this->invoice($depositId);
@@ -839,7 +839,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $finalId = $this->stringAt($this->json(), 'invoiceId');
         $final = $this->invoice($finalId);
         self::assertGreaterThan(2, \count(array_filter($this->rows($final, 'lines'), static fn (array $line): bool => null !== ($line['deductsInvoiceId'] ?? null))), 'each deposit is given back rate group by rate group');
-        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'operationCategory' => 'both', 'lines' => array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])), $this->rows($final, 'lines'))]);
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'operationCategory' => 'both', 'lines' => \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])), $this->rows($final, 'lines'))]);
         self::assertResponseIsSuccessful();
         $this->issue($finalId);
 
@@ -944,7 +944,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $depositId = $this->deposit($this->accepted(), ['depositPercentage' => '30', 'depositAmount' => null]);
 
         $deposit = $this->invoice($depositId);
-        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $this->rows($deposit, 'lines'));
+        $lines = \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $this->rows($deposit, 'lines'));
         $lines[0] = [...$lines[0], 'productId' => $this->productId, 'unitId' => $this->unit('C62')->getId()->toRfc4122()];
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($deposit), 'lines' => $lines]);
         self::assertResponseIsSuccessful();
@@ -959,7 +959,7 @@ final class DepositInvoicesTest extends ApiTestCase
 
         // Ticked by hand, the line still brings nothing back: what a credit note returns is held to what its invoice took out.
         $credit = $this->invoice($creditId);
-        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'returned'])), $this->rows($credit, 'lines'));
+        $lines = \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'returned'])), $this->rows($credit, 'lines'));
         $lines[0] = [...$lines[0], 'returned' => true];
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$creditId, [...$this->editable($credit), 'lines' => $lines]);
         self::assertResponseIsSuccessful();
@@ -1106,7 +1106,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/credit-notes', ['creditNoteReason' => 'Retour']);
         self::assertResponseIsSuccessful();
         $note = $this->json();
-        $lines = array_map(static fn (array $line): array => [...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'creditedLineId'])), ...$changes], \array_slice($this->rows($note, 'lines'), $from, $count));
+        $lines = \array_map(static fn (array $line): array => [...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'creditedLineId'])), ...$changes], \array_slice($this->rows($note, 'lines'), $from, $count));
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$this->stringAt($note, 'id'), [...$this->editable($note), 'lines' => $lines]);
         self::assertResponseIsSuccessful();
         $this->issue($this->stringAt($note, 'id'));
@@ -1126,7 +1126,7 @@ final class DepositInvoicesTest extends ApiTestCase
         foreach ($prices as $index => $price) {
             $lines[$index]['unitPriceNet'] = $price;
         }
-        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($deposit), 'lines' => array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $lines)]);
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($deposit), 'lines' => \array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $lines)]);
         self::assertResponseIsSuccessful();
     }
 
@@ -1195,7 +1195,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $rows = [];
         foreach ($this->arrayAt($body, $key) as $row) {
             self::assertIsArray($row, "$key holds objects");
-            $rows[] = array_combine(array_map(strval(...), array_keys($row)), array_values($row));
+            $rows[] = array_combine(\array_map(\strval(...), array_keys($row)), array_values($row));
         }
 
         return $rows;

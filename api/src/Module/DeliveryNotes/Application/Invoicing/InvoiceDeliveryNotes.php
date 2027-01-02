@@ -85,7 +85,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         if ([] === $noteIds) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'An invoice is drafted from at least one delivery note.', 'value_required');
         }
-        $named = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
+        $named = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
         if (\count(array_unique($named)) !== \count($named)) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'Each delivery note is named once.', 'named_twice');
         }
@@ -93,7 +93,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $noteIds, $named, $actorUserId, $quantities): Uuid {
             [$notes, $lines, $header] = $this->plan($company, $noteIds, $named, $quantities);
 
-            return $this->invoicing->createFromLines($company, $notes[0]->getEstablishment(), $notes[0]->getCustomer(), $header, $lines, ['deliveryNoteIds' => array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId);
+            return $this->invoicing->createFromLines($company, $notes[0]->getEstablishment(), $notes[0]->getCustomer(), $header, $lines, ['deliveryNoteIds' => \array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId);
         });
     }
 
@@ -115,7 +115,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         if ([] === $noteIds) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'An invoice is drafted from at least one delivery note.', 'value_required');
         }
-        $named = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
+        $named = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
         if (\count(array_unique($named)) !== \count($named)) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'Each delivery note is named once.', 'named_twice');
         }
@@ -130,8 +130,8 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
             }
             $drafts = [];
             foreach ($groups as $ids) {
-                [$notes, $lines, $header] = $this->plan($company, $ids, array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), null);
-                $drafts[] = $this->invoicing->createFromLines($company, $notes[0]->getEstablishment(), $notes[0]->getCustomer(), $header, $lines, ['deliveryNoteIds' => array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId);
+                [$notes, $lines, $header] = $this->plan($company, $ids, \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids), null);
+                $drafts[] = $this->invoicing->createFromLines($company, $notes[0]->getEstablishment(), $notes[0]->getCustomer(), $header, $lines, ['deliveryNoteIds' => \array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId);
             }
 
             return $drafts;
@@ -158,7 +158,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         if ([] === $noteIds) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'Delivery notes are added to an invoice at least one at a time.', 'value_required');
         }
-        $named = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
+        $named = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $noteIds);
         if (\count(array_unique($named)) !== \count($named)) {
             throw new InvalidDeliveryNote('deliveryNoteIds', 'Each delivery note is named once.', 'named_twice');
         }
@@ -173,7 +173,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 throw new InvalidDeliveryNote('invoiceId', 'Delivery notes are added to an invoice of their customer and their establishment.', 'notes_other_party');
             }
 
-            $this->invoicing->appendLines($company, $invoiceId, $lines, ['deliveryNoteIds' => array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId, $notes[0]->getTaxBasis());
+            $this->invoicing->appendLines($company, $invoiceId, $lines, ['deliveryNoteIds' => \array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes)], $actorUserId, $notes[0]->getTaxBasis());
         });
     }
 
@@ -345,14 +345,14 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 $quantity,
                 $line->getUnit(),
                 $line->getUnitPriceNet(),
-                array_map(static fn (DeliveryNoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+                \array_map(static fn (DeliveryNoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                 $line->getId(),
                 LotCode::carried($product, $line->getLotCode()),
                 $discountRate,
                 $discountAmount,
             );
         }
-        $references = array_values(array_unique(array_map(static fn (DeliveryNote $note): string => $note->getHeader()->customerReference ?? '', $notes)));
+        $references = array_values(array_unique(\array_map(static fn (DeliveryNote $note): string => $note->getHeader()->customerReference ?? '', $notes)));
         $header = new InvoiceHeaderOfNotes(self::lastDelivery($notes), 1 === \count($references) ? $references[0] : null, $first->getTaxBasis());
 
         return [$notes, $lines, $header];
@@ -464,7 +464,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
      */
     private static function allFound(array $notes, array $named): void
     {
-        $found = array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes);
+        $found = \array_map(static fn (DeliveryNote $note): string => $note->getId()->toRfc4122(), $notes);
         foreach ($named as $id) {
             if (!\in_array($id, $found, true)) {
                 throw new InvalidDeliveryNote('deliveryNoteIds', \sprintf('No delivery note of this company has the id %s.', $id), 'unknown_choice');

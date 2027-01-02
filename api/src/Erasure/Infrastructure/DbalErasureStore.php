@@ -121,12 +121,12 @@ final readonly class DbalErasureStore implements ErasureStore
             foreach ($groups as $group) {
                 $table = \is_string($group['table_name']) ? $group['table_name'] : throw new \LogicException('A copied row names its table.');
                 $step = \is_int($group['step']) ? $group['step'] : throw new \LogicException('A copied row names its step.');
-                $columns = array_map(fn (mixed $column): string => $this->name(\is_string($column) ? $column : throw new \LogicException('A column has a name.')), $this->connection->fetchFirstColumn(
+                $columns = \array_map(fn (mixed $column): string => $this->name(\is_string($column) ? $column : throw new \LogicException('A column has a name.')), $this->connection->fetchFirstColumn(
                     'SELECT c.column_name FROM information_schema.columns c WHERE c.table_schema = current_schema() AND c.table_name = :table AND c.is_generated = \'NEVER\' AND EXISTS (SELECT 1 FROM data_erasure_row d CROSS JOIN LATERAL jsonb_object_keys(d.snapshot) AS k(name) WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND k.name = c.column_name) ORDER BY c.ordinal_position',
                     [...$parameters, 'table' => $table, 'step' => $step],
                 ));
                 $this->connection->executeStatement(
-                    \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM data_erasure_row d CROSS JOIN LATERAL jsonb_populate_record(NULL::%1$s, d.snapshot) AS r WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND d.kind = :kind', $this->name($table), implode(', ', $columns), implode(', ', array_map(static fn (string $column): string => 'r.'.$column, $columns))),
+                    \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM data_erasure_row d CROSS JOIN LATERAL jsonb_populate_record(NULL::%1$s, d.snapshot) AS r WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.table_name = :table AND d.step = :step AND d.kind = :kind', $this->name($table), implode(', ', $columns), implode(', ', \array_map(static fn (string $column): string => 'r.'.$column, $columns))),
                     [...$parameters, 'table' => $table, 'step' => $step, 'kind' => DataErasureRow::ROW],
                 );
             }
@@ -203,7 +203,7 @@ final readonly class DbalErasureStore implements ErasureStore
         }
         $this->connection->executeStatement('DELETE FROM data_erasure_row WHERE erasure_id = :erasure AND company_id = :company', $parameters);
 
-        return $this->unnamedFiles->among($companyId, $named, array_map(static fn (NamedFile $file): array => ['table' => $file->table, 'column' => $file->column], $files));
+        return $this->unnamedFiles->among($companyId, $named, \array_map(static fn (NamedFile $file): array => ['table' => $file->table, 'column' => $file->column], $files));
     }
 
     /**
@@ -224,7 +224,7 @@ final readonly class DbalErasureStore implements ErasureStore
                     continue;
                 }
                 $sql .= \sprintf(' AND %s = ANY(CAST(:above AS %s[]))', $this->name($step->parentColumn), $step->byPath ? 'text' : 'uuid');
-                $parameters['above'] = self::array($step->byPath ? array_map(static fn (string $id): string => $companyId->toRfc4122().'/'.$id, $above) : $above);
+                $parameters['above'] = self::array($step->byPath ? \array_map(static fn (string $id): string => $companyId->toRfc4122().'/'.$id, $above) : $above);
             }
             $already = $this->idsOn($plan, $picked, $step->table);
             if ([] !== $already) {
@@ -298,7 +298,7 @@ final readonly class DbalErasureStore implements ErasureStore
     /** @return list<string> */
     private function idsOn(ErasurePlan $plan, PickedRows $picked, string $table): array
     {
-        return array_merge(...array_map(static fn (int $position): array => $picked->taken[$position] ?? [], $plan->stepsOn($table)));
+        return array_merge(...\array_map(static fn (int $position): array => $picked->taken[$position] ?? [], $plan->stepsOn($table)));
     }
 
     /** @return array<string, array<string, int>> */

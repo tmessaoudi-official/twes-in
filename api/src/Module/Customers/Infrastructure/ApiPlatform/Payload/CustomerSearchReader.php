@@ -38,7 +38,7 @@ final class CustomerSearchReader
 
         return new CustomerSearch(
             $text,
-            array_map(CustomerKind::from(...), $filters->choices('kind', array_column(CustomerKind::cases(), 'value'))),
+            \array_map(CustomerKind::from(...), $filters->choices('kind', array_column(CustomerKind::cases(), 'value'))),
             $filters->uuids('customerGroupId'),
             [] === $active ? null : \in_array($active[0], ['true', '1'], true),
             $order,

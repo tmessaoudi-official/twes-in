@@ -25,7 +25,7 @@ final class LegalLanguagesTest extends TestCase
 
     public function testThePagesAreWrittenInTheLanguagesTheCatalogueMarksForThem(): void
     {
-        self::assertSame(['fr', 'en', 'ar'], array_map(static fn (LegalLanguage $language) => $language->value, $this->languages->all()));
+        self::assertSame(['fr', 'en', 'ar'], \array_map(static fn (LegalLanguage $language) => $language->value, $this->languages->all()));
     }
 
     public function testOnlyALanguageOfTheCatalogueIsKnown(): void
@@ -41,7 +41,7 @@ final class LegalLanguagesTest extends TestCase
     /** A page missing in a language is read in the interface's languages, the default first, as people can read those. */
     public function testAPageMissingInALanguageIsReadInTheInterfaceLanguagesInOrder(): void
     {
-        $readIn = fn (string $tag): array => array_map(static fn (LegalLanguage $language) => $language->value, $this->languages->readIn(LegalLanguage::of($tag)));
+        $readIn = fn (string $tag): array => \array_map(static fn (LegalLanguage $language) => $language->value, $this->languages->readIn(LegalLanguage::of($tag)));
 
         self::assertSame(['ar', 'fr', 'en'], $readIn('ar'));
         self::assertSame(['en', 'fr', 'ar'], $readIn('en'));

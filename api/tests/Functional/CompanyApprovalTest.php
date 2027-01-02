@@ -213,7 +213,7 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->deliverQueued();
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
-        self::assertSame(['aide@twes.test'], array_map(static fn ($address) => $address->getAddress(), $message->getReplyTo()));
+        self::assertSame(['aide@twes.test'], \array_map(static fn ($address) => $address->getAddress(), $message->getReplyTo()));
     }
 
     /** With no way to reach the operators set, the mail says so instead of asking for a reply nobody reads. */

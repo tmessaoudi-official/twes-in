@@ -271,7 +271,7 @@ final class WatchTest extends ApiTestCase
         // Counted: what is really there is what is on hand, and the place leaves the list by itself.
         $this->postJson($this->company().'/stock-movements', ['operation' => 'count', 'productId' => $this->products['VIS'], 'locationId' => $site->getId()->toRfc4122(), 'quantity' => '2']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
-        self::assertSame(['GANT'], array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['reference'] : null, $this->rows('stock.below_zero')));
+        self::assertSame(['GANT'], \array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['reference'] : null, $this->rows('stock.below_zero')));
 
         // A role without the stock is shown none of it.
         $this->sendJson('POST', '/api/auth/logout');
@@ -323,7 +323,7 @@ final class WatchTest extends ApiTestCase
         $this->deliver('GANT', '9');
         $this->sendJson('PUT', $this->company().'/products/'.$this->products['VIS'].'/reorder-points/'.$this->establishmentId, ['quantity' => '10', 'version' => $this->storedVersion('product', $this->products['VIS'])]);
         self::assertResponseIsSuccessful();
-        $listed = fn (): array => array_map(fn (string $kind): int => \count($this->rows($kind)), ['stock.lot_expired', 'stock.lot_expiring', 'stock.reorder_point', 'stock.running_out']);
+        $listed = fn (): array => \array_map(fn (string $kind): int => \count($this->rows($kind)), ['stock.lot_expired', 'stock.lot_expiring', 'stock.reorder_point', 'stock.running_out']);
         self::assertSame([1, 1, 1, 1], $listed(), 'while stock is kept of them');
 
         foreach (['VIS', 'GANT', 'COLLE'] as $reference) {
@@ -360,7 +360,7 @@ final class WatchTest extends ApiTestCase
         // 10 received, 9 delivered today, 1 left: at the pace of 30 days it lasts 3 days, at the pace of 10 days 1.
         $this->receive('GANT', '10');
         $this->deliver('GANT', '9');
-        $days = fn (): array => array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['days'] : null, $this->rows('stock.running_out'));
+        $days = fn (): array => \array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['days'] : null, $this->rows('stock.running_out'));
         self::assertSame([3], $days());
 
         $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'watch.pace_days', 10, self::heldNow()));
@@ -465,7 +465,7 @@ final class WatchTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->getJson($this->watch());
         self::assertSame([['invoices.instruments_due', 3]], $this->subjects());
-        self::assertSame([3, 0, -6], array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['days'] : null, $this->rows('invoices.instruments_due')), 'oldest due day first');
+        self::assertSame([3, 0, -6], \array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['days'] : null, $this->rows('invoices.instruments_due')), 'oldest due day first');
 
         // Another company's cheque, also fallen due: the raw SQL bypasses the company filter, so only its own predicate keeps it out.
         $other = $this->createCompany('Autre');
@@ -632,7 +632,7 @@ final class WatchTest extends ApiTestCase
         $subjects = $this->json()['subjects'] ?? null;
         self::assertIsArray($subjects);
 
-        return array_values(array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
+        return array_values(\array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
     }
 
     /** @return list<array{mixed, mixed, mixed}> the rows of one subject, as kind, subject and figures */
@@ -641,13 +641,13 @@ final class WatchTest extends ApiTestCase
         $this->getJson($this->watch().'/'.$kind);
         self::assertResponseIsSuccessful();
 
-        return array_map(static fn (array $row): array => [$row['kind'] ?? null, $row['subjectId'] ?? null, $row['params'] ?? null], $this->jsonList());
+        return \array_map(static fn (array $row): array => [$row['kind'] ?? null, $row['subjectId'] ?? null, $row['params'] ?? null], $this->jsonList());
     }
 
     /** @return list<mixed> the references below zero, as the subject orders them */
     private function belowZero(): array
     {
-        return array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['reference'] ?? null : null, $this->rows('stock.below_zero'));
+        return \array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['reference'] ?? null : null, $this->rows('stock.below_zero'));
     }
 
     /** @return list<string> the references the stock tab's « Sous zéro » answers, `yes` or `no`, sorted */
@@ -655,7 +655,7 @@ final class WatchTest extends ApiTestCase
     {
         $this->getJson($this->company().'/stock-levels?negative='.$answer);
         self::assertResponseIsSuccessful();
-        $references = array_map(fn (array $row): string => $this->stringAt($row, 'productReference'), $this->jsonList());
+        $references = \array_map(fn (array $row): string => $this->stringAt($row, 'productReference'), $this->jsonList());
         sort($references);
 
         return $references;

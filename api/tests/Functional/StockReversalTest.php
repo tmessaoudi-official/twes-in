@@ -352,7 +352,7 @@ final class StockReversalTest extends ApiTestCase
         $this->login('keeper@twes.local', 'password-1234');
         $this->getJson($this->path('watch/stock.receipt_cost_to_complete'));
         self::assertResponseIsSuccessful();
-        self::assertSame(['2026-01-16'], array_map(fn (array $row): mixed => $this->section($row, 'params')['receivedOn'] ?? null, $this->jsonList()));
+        self::assertSame(['2026-01-16'], \array_map(fn (array $row): mixed => $this->section($row, 'params')['receivedOn'] ?? null, $this->jsonList()));
     }
 
     public function testOnlySomeoneWhoKeepsTheStockTakesAMovementBack(): void
@@ -406,7 +406,7 @@ final class StockReversalTest extends ApiTestCase
         foreach ($this->arrayAt($this->json(), 'lines') as $line) {
             self::assertIsArray($line);
             if ($this->laptopId === ($line['productId'] ?? null)) {
-                return array_filter($line, is_string(...), \ARRAY_FILTER_USE_KEY);
+                return array_filter($line, \is_string(...), \ARRAY_FILTER_USE_KEY);
             }
         }
         self::fail('The valuation has no line for the product.');

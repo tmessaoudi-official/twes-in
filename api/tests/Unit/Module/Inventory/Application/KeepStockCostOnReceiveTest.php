@@ -185,7 +185,7 @@ final class KeepStockCostOnReceiveTest extends TestCase
         $this->keep->enterCost($this->company, $receipt->getId(), '8', null, null);
 
         $corrections = array_filter($this->movements->movements, static fn (StockMovement $m): bool => StockMovement::SOURCE_COST_CORRECTION === $m->getSourceType());
-        self::assertSame(null === $booked ? [] : [$booked], array_values(array_map(static fn (StockMovement $m): ?string => $m->getRevaluation(), $corrections)));
+        self::assertSame(null === $booked ? [] : [$booked], array_values(\array_map(static fn (StockMovement $m): ?string => $m->getRevaluation(), $corrections)));
         self::assertSame('8.0000', $this->movements->averageCostOf($vice));
         self::assertSame('8.0000', $vice->getDetails()->costPrice);
     }
@@ -201,7 +201,7 @@ final class KeepStockCostOnReceiveTest extends TestCase
         yield 'a move taken back' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
             $move = StockMovement::move($p, $site, $rack, '10', null, $at);
 
-            return [...$move, ...array_map(static fn (StockMovement $half): StockMovement => StockMovement::takenBack($half, null, $at), $move)];
+            return [...$move, ...\array_map(static fn (StockMovement $half): StockMovement => StockMovement::takenBack($half, null, $at), $move)];
         }, null];
         yield 'a later receipt taken back' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
             $later = StockMovement::receipt($p, $site, '5', null, $at, null, '20');

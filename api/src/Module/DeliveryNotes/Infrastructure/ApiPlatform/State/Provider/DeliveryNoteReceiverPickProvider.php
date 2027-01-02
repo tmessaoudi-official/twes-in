@@ -34,6 +34,6 @@ final readonly class DeliveryNoteReceiverPickProvider implements ProviderInterfa
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), DeliveryNotePermission::WRITE);
 
-        return array_map(DeliveryNoteReceiverPickResource::of(...), $this->contacts->contactsOf($company, CompanyPath::identifier($uriVariables, 'customerId')));
+        return \array_map(DeliveryNoteReceiverPickResource::of(...), $this->contacts->contactsOf($company, CompanyPath::identifier($uriVariables, 'customerId')));
     }
 }

@@ -64,7 +64,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         }
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->flush();
-        [$this->screws, $this->paint, $this->fitting] = array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$screws, $paint, $fitting]);
+        [$this->screws, $this->paint, $this->fitting] = \array_map(static fn (Product $p): string => $p->getId()->toRfc4122(), [$screws, $paint, $fitting]);
         $this->vendor = $vendor->getId()->toRfc4122();
 
         $this->createUser('owner@twes.local', self::PASSWORD, $this->company, ['*'], 'owner');
@@ -375,7 +375,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame([
             ['quantity' => '4.000', 'source_type' => 'receipt', 'unit_cost' => '0.2000', 'supplier_reference' => 'BL-778', 'vendor' => $this->vendor],
             ['quantity' => '6.000', 'source_type' => 'receipt', 'unit_cost' => '0.2600', 'supplier_reference' => null, 'vendor' => $this->vendor],
-        ], array_map(static fn (array $row): array => array_diff_key($row, ['receipt_line' => true]), $movements));
+        ], \array_map(static fn (array $row): array => array_diff_key($row, ['receipt_line' => true]), $movements));
         self::assertNotContains(null, array_column($movements, 'receipt_line'), 'each movement names the receipt line it came from');
         self::assertSame(['purchase_order.received', 'purchase_order.received'], $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE action = 'purchase_order.received'"));
 
@@ -531,7 +531,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $order = $this->json();
         self::assertSame('sent', $order['status']);
-        self::assertSame([['0.000', '10.000'], ['0.000', '2.000']], array_map(static fn (array $line): array => [$line['received'] ?? null, $line['outstanding'] ?? null], $this->rows($order, 'lines')));
+        self::assertSame([['0.000', '10.000'], ['0.000', '2.000']], \array_map(static fn (array $line): array => [$line['received'] ?? null, $line['outstanding'] ?? null], $this->rows($order, 'lines')));
         self::assertIsString($this->rows($order, 'receipts')[0]['cancelledAt'] ?? null, 'the receipt stays, saying when it was cancelled');
         $connection = $this->em()->getConnection();
         self::assertSame(['0.000', '0.000'], $connection->fetchFirstColumn('SELECT SUM(quantity) FROM stock_movement GROUP BY product_id'));
@@ -1055,7 +1055,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         $receiving = $this->json();
         self::assertSame(
             [[$this->site, null, true], [$rack, $this->site, false]],
-            array_map(static fn (array $place): array => [$place['id'] ?? null, $place['parentId'] ?? null, $place['isDefault'] ?? null], $this->rows($receiving, 'places')),
+            \array_map(static fn (array $place): array => [$place['id'] ?? null, $place['parentId'] ?? null, $place['isDefault'] ?? null], $this->rows($receiving, 'places')),
         );
         self::assertSame(['R1', 'Rayon 1'], [$this->rows($receiving, 'places')[1]['code'] ?? null, $this->rows($receiving, 'places')[1]['name'] ?? null]);
         self::assertSame(
@@ -1114,7 +1114,7 @@ final class PurchaseOrdersTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $places = $this->rows($this->json(), 'places');
-        self::assertSame([[null, true]], array_map(static fn (array $place): array => [$place['parentId'] ?? null, $place['isDefault'] ?? null], $places));
+        self::assertSame([[null, true]], \array_map(static fn (array $place): array => [$place['parentId'] ?? null, $place['isDefault'] ?? null], $places));
         self::assertSame([$places[0]['id'] ?? null], array_column($this->rows($this->json(), 'homes'), 'locationId'), 'the line arrives at that place');
     }
 
@@ -1158,7 +1158,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['draft', null, null, null, false], [$copy['status'], $copy['number'], $copy['issueDate'], $copy['expectedOn'], $copy['late']], 'a copy starts on time');
         self::assertSame([$sent['vendorId'], $sent['establishmentId'], 'Livrer le matin', 'Relancer vendredi'], [$copy['vendorId'], $copy['establishmentId'], $copy['remarksPrinted'], $copy['notesInternal']]);
         $lines = $this->rows($copy, 'lines');
-        self::assertSame([[$this->screws, '10.000', 'Vis 6 mm', '0.3000'], [$this->screws, '4.000', 'Vis inox', '0.4500']], array_map(static fn (array $line): array => [$line['productId'] ?? null, $line['quantity'] ?? null, $line['description'] ?? null, $line['unitPriceNet'] ?? null], $lines), 'the product merged away is named by the one kept');
+        self::assertSame([[$this->screws, '10.000', 'Vis 6 mm', '0.3000'], [$this->screws, '4.000', 'Vis inox', '0.4500']], \array_map(static fn (array $line): array => [$line['productId'] ?? null, $line['quantity'] ?? null, $line['description'] ?? null, $line['unitPriceNet'] ?? null], $lines), 'the product merged away is named by the one kept');
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'purchase_order.created' AND entity_id = ? AND changes->>'duplicateOfPurchaseOrderId' = ?", [$copyId, $original]), 'audited as made from the order copied');
         $this->getJson($this->path($original));
         self::assertSame(['sent', $sent['number']], [$this->json()['status'], $this->json()['number']], 'the original is untouched');
@@ -1274,7 +1274,7 @@ final class PurchaseOrdersTest extends ApiTestCase
     {
         $ids = $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM purchase_order_line WHERE purchase_order_id = ? ORDER BY position', [$orderId]);
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail('an id reads as text'), $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : self::fail('an id reads as text'), $ids);
     }
 
     /**

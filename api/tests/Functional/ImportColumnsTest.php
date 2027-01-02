@@ -105,7 +105,7 @@ final class ImportColumnsTest extends ApiTestCase
             }
             // A switch is worded by the screen alone, so it has nothing but these keys to show.
             foreach ($catalogue->declaration($subject)->subjectFor($this->company)->switches as $switch) {
-                foreach (array_filter([$switch->label, $switch->note, ...array_map(static fn (ImportChoice $choice): string => $choice->label, $switch->choices)]) as $key) {
+                foreach (array_filter([$switch->label, $switch->note, ...\array_map(static fn (ImportChoice $choice): string => $choice->label, $switch->choices)]) as $key) {
                     $this->assertScreenKeyTranslated($key);
                     ++$switches;
                 }

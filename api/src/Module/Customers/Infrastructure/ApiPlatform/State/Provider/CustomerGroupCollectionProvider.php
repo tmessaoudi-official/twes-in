@@ -30,6 +30,6 @@ final readonly class CustomerGroupCollectionProvider implements ProviderInterfac
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CustomerPermission::READ);
 
-        return array_map(fn (CustomerGroup $group) => CustomerGroupResource::of($group, $this->manage->customerCount($group)), $this->manage->list($company));
+        return \array_map(fn (CustomerGroup $group) => CustomerGroupResource::of($group, $this->manage->customerCount($group)), $this->manage->list($company));
     }
 }

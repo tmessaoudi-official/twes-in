@@ -466,7 +466,7 @@ final class RefusalReasonsTest extends KernelTestCase
                 }
             }
             // A setting's rule refuses what its value alone cannot say (whether the installation may take it now).
-            $answers = array_map(static fn (GovernsSetting $rule): array => [$rule->key(), $rule->refusals()], self::settingRules());
+            $answers = \array_map(static fn (GovernsSetting $rule): array => [$rule->key(), $rule->refusals()], self::settingRules());
             foreach (SettingChain::cases() as $chain) {
                 foreach ($catalog->ofChain($chain) as $definition) {
                     $answers[] = [$definition->key, $definition->refusals()];

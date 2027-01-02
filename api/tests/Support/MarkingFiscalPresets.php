@@ -51,7 +51,7 @@ final readonly class MarkingFiscalPresets implements FiscalPresets
                 $presets[$key] = $read->get($key);
             }
         } finally {
-            array_map(unlink(...), glob($dir.'/*') ?: []);
+            \array_map(unlink(...), glob($dir.'/*') ?: []);
             rmdir($dir);
         }
 

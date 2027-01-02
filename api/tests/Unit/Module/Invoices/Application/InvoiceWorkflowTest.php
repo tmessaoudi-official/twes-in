@@ -267,7 +267,7 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame($invoice, $correct->correct($this->company, $invoice->getId(), new ReceiverChoice($sami->toRfc4122()), $actor));
         self::assertEquals(Receiver::named('Sami Trabelsi', $sami), $invoice->getHeader()->receivedBy);
         self::assertSame('Mauvais 4821', $invoice->getPrintedReceiverName());
-        self::assertSame([['Mauvais 4821', $actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $invoice->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
+        self::assertSame([['Mauvais 4821', $actor->toRfc4122()]], \array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $invoice->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $correct->correct($this->company, $invoice->getId(), new ReceiverChoice($sami->toRfc4122()), $actor);
         self::assertCount(1, $corrections(), 'sent again unchanged, nothing is recorded');
         $entry = $corrections()[0];
@@ -453,7 +453,7 @@ final class InvoiceWorkflowTest extends TestCase
         $finalOf = function () use ($customer, $quoteId): array {
             $deposit = $this->workflow->issue($this->company, $this->deposit($customer, $quoteId, '60')->getId(), null);
             $sold = $deposit->getLines()[0];
-            $taxes = array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $sold->getTaxes());
+            $taxes = \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $sold->getTaxes());
 
             return [$deposit, $this->workflow->issue($this->company, $this->draft($customer, null, [
                 new InvoiceLineDetails(null, 'Pièce', '1', $sold->getUnit(), '40', null, $taxes),
@@ -492,7 +492,7 @@ final class InvoiceWorkflowTest extends TestCase
         $given = $deposit->getLines()[0];
         $final = $this->draft($customer, null, [
             new InvoiceLineDetails(null, 'Pièce', '1', $given->getUnit(), $sold, null, []),
-            new InvoiceLineDetails(null, 'Acompte', '1', $given->getUnit(), '60', null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $given->getTaxes()), deduction: new Deduction($deposit, ['TVA19' => '11.400'])),
+            new InvoiceLineDetails(null, 'Acompte', '1', $given->getUnit(), '60', null, \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $given->getTaxes()), deduction: new Deduction($deposit, ['TVA19' => '11.400'])),
         ]);
 
         try {
@@ -521,7 +521,7 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame([
             ['invoice', $credit->getId(), 'invoice.issued', $actor, ['number' => 'AV-2026-09-00001'], $this->company->getId()],
             ['invoice', $invoice->getId(), 'invoice.credited', $actor, ['creditNoteId' => $credit->getId()->toRfc4122(), 'number' => 'AV-2026-09-00001', 'amount' => '12.900'], $this->company->getId()],
-        ], array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], \array_slice($this->audit->entries, 1)));
+        ], \array_map(static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId], \array_slice($this->audit->entries, 1)));
         $event = $this->events->published[1];
         self::assertInstanceOf(InvoiceIssued::class, $event);
         self::assertSame([$credit->getId(), InvoiceType::CreditNote, 'AV-2026-09-00001'], [$event->invoiceId, $event->type, $event->number]);
@@ -546,7 +546,7 @@ final class InvoiceWorkflowTest extends TestCase
         // 595 of its own is under the threshold; the credit note withholds because its invoice did.
         $first = $this->workflow->issue($this->company, $this->creditOf($invoice, 0)->getId(), null);
         // It completes nothing, so it keeps the stamp, which the credit note completing the invoice gives back once.
-        self::assertSame([[['RS1', '-5.950']], '-589.050'], [array_map(static fn (array $held): array => [$held['code'], $held['amount']], $first->getIssuedFigures()->withholdings ?? []), $first->getIssuedFigures()?->amountDue]);
+        self::assertSame([[['RS1', '-5.950']], '-589.050'], [\array_map(static fn (array $held): array => [$held['code'], $held['amount']], $first->getIssuedFigures()->withholdings ?? []), $first->getIssuedFigures()?->amountDue]);
         self::assertSame([InvoiceStatus::PartiallyPaid, '590.050'], [$invoice->getStatus(), $invoice->getIssuedFigures()?->amountDue]);
 
         $second = $this->workflow->issue($this->company, $this->creditOf($invoice, 1)->getId(), null);
@@ -579,7 +579,7 @@ final class InvoiceWorkflowTest extends TestCase
      */
     private function held(Invoice $document): array
     {
-        return array_map(static fn (array $each): array => [$each['code'], $each['amount']], $document->getIssuedFigures()->withholdings ?? []);
+        return \array_map(static fn (array $each): array => [$each['code'], $each['amount']], $document->getIssuedFigures()->withholdings ?? []);
     }
 
     public function testACreditNoteOfAnInvoiceThatWithheldNothingWithholdsNothing(): void
@@ -591,8 +591,8 @@ final class InvoiceWorkflowTest extends TestCase
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
         $line = $invoice->getLines()[0];
         $credit->revise($credit->getEstablishment(), $credit->getCustomer(), $credit->getHeader(), [
-            new InvoiceLineDetails(null, 'Pièce', '1', $line->getUnit(), '2000', null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
-        ], array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes()), $this->clock->now());
+            new InvoiceLineDetails(null, 'Pièce', '1', $line->getUnit(), '2000', null, \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
+        ], \array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes()), $this->clock->now());
 
         $totals = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
         self::assertSame([], $totals->of($credit)->withholdings);
@@ -618,11 +618,11 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame(TaxBasis::Inclusive, $credit->getTaxBasis());
         self::assertSame('14.789', Decimal::format(Decimal::of($charged->totalNet)->add(Decimal::of($charged->totalTax)), 3), 'what was typed, less the discount');
         self::assertSame(
-            array_map($negative, [$charged->totalNet, $charged->totalTax, $charged->documentDiscount, $charged->total]),
+            \array_map($negative, [$charged->totalNet, $charged->totalTax, $charged->documentDiscount, $charged->total]),
             [$given->totalNet, $given->totalTax, $given->documentDiscount, $given->total],
             'net, tax, discount and stamp alike',
         );
-        self::assertSame(array_map($negative, array_column($charged->lines, 'net')), array_column($given->lines, 'net'));
+        self::assertSame(\array_map($negative, array_column($charged->lines, 'net')), array_column($given->lines, 'net'));
         self::assertSame([], $this->totals()->chargesLeftOut($credit));
     }
 
@@ -639,7 +639,7 @@ final class InvoiceWorkflowTest extends TestCase
         // As many lines at another price are no more the invoice than fewer of them.
         $repriced = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
         $lines = $repriced->getLines();
-        $repriced->revise($repriced->getEstablishment(), $repriced->getCustomer(), $repriced->getHeader(), array_map(static fn (InvoiceLine $line, string $price): InvoiceLineDetails => new InvoiceLineDetails(null, $line->getDescription(), '1', $line->getUnit(), $price, null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()), creditedLineId: $line->getCreditedLineId()), $lines, ['9', '21']), [], $this->clock->now());
+        $repriced->revise($repriced->getEstablishment(), $repriced->getCustomer(), $repriced->getHeader(), \array_map(static fn (InvoiceLine $line, string $price): InvoiceLineDetails => new InvoiceLineDetails(null, $line->getDescription(), '1', $line->getUnit(), $price, null, \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()), creditedLineId: $line->getCreditedLineId()), $lines, ['9', '21']), [], $this->clock->now());
         $this->assertCreditedInPart(fn () => $this->totals()->checked($repriced));
     }
 
@@ -666,7 +666,7 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertNotNull($unit);
         self::assertNotNull($vat);
         self::assertNotNull($stamp);
-        $lines = array_map(static fn (string $price): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $unit, $price, null, [$vat]), $prices);
+        $lines = \array_map(static fn (string $price): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $unit, $price, null, [$vat]), $prices);
         $invoice = Invoice::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], $this->customer('standard', null), new InvoiceHeader(discountAmount: $discount), $lines, [$stamp], $this->clock->now(), taxBasis: TaxBasis::Inclusive);
         $this->invoices->save($invoice);
 
@@ -699,7 +699,7 @@ final class InvoiceWorkflowTest extends TestCase
             self::assertSame([], $kept->of($credit)->fixedCharges);
             self::assertSame(['TIMBRE' => ChargeLeftOut::Kept], $kept->chargesLeftOut($credit));
         } finally {
-            array_map(unlink(...), glob($presets.'/*') ?: []);
+            \array_map(unlink(...), glob($presets.'/*') ?: []);
             rmdir($presets);
         }
     }
@@ -910,7 +910,7 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertNotNull($vat);
         self::assertNotNull($stamp);
         self::assertNotNull($withholding);
-        $lines = array_map(static fn (string $price): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $unit, $price, null, [$vat]), $prices);
+        $lines = \array_map(static fn (string $price): InvoiceLineDetails => new InvoiceLineDetails(null, 'Pièce', '1', $unit, $price, null, [$vat]), $prices);
         $invoice = Invoice::create($this->company, $this->establishments->ofCompany($this->company->getId())[0], $this->customer('standard', null), new InvoiceHeader(), $lines, [$stamp, $withholding], $this->clock->now());
         $this->invoices->save($invoice);
 
@@ -922,9 +922,9 @@ final class InvoiceWorkflowTest extends TestCase
     {
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
         $line = $invoice->getLines()[$index];
-        $taxes = array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes());
+        $taxes = \array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes());
         $credit->revise($credit->getEstablishment(), $credit->getCustomer(), $credit->getHeader(), [
-            new InvoiceLineDetails($line->getProduct(), $line->getDescription(), $line->getQuantity(), $line->getUnit(), $line->getUnitPriceNet(), $line->getDiscountRate(), array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
+            new InvoiceLineDetails($line->getProduct(), $line->getDescription(), $line->getQuantity(), $line->getUnit(), $line->getUnitPriceNet(), $line->getDiscountRate(), \array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
         ], $taxes, $this->clock->now());
         $this->invoices->save($credit);
 

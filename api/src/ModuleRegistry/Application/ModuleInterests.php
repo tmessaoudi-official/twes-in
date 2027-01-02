@@ -55,7 +55,7 @@ final readonly class ModuleInterests implements DeclaresAuditActions
     /** @return list<string> the planned modules the company waits for, in key order */
     public function keysOf(Uuid $companyId): array
     {
-        $keys = array_map(static fn (ModuleInterest $row) => $row->getKey(), $this->rows->waitingOfCompany($companyId));
+        $keys = \array_map(static fn (ModuleInterest $row) => $row->getKey(), $this->rows->waitingOfCompany($companyId));
         sort($keys);
 
         return $keys;
@@ -125,7 +125,7 @@ final readonly class ModuleInterests implements DeclaresAuditActions
     {
         $told = 0;
         $failed = null;
-        foreach (array_map(static fn (ModuleInterest $row): array => [$row->getKey(), $row->getCompany()->getId()], $this->rows->waiting()) as [$key, $companyId]) {
+        foreach (\array_map(static fn (ModuleInterest $row): array => [$row->getKey(), $row->getCompany()->getId()], $this->rows->waiting()) as [$key, $companyId]) {
             $manifest = $this->catalog->get($key);
             // Still planned, or dropped from the plan altogether: nothing has arrived.
             if (null === $manifest || null !== $manifest->planned) {

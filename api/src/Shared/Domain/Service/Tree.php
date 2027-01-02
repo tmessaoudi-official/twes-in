@@ -32,7 +32,7 @@ final class Tree
             }
         }
         $found = [];
-        $waiting = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $picked);
+        $waiting = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $picked);
         while ([] !== $waiting) {
             $id = array_shift($waiting);
             if (isset($found[$id])) {

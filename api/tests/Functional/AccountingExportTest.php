@@ -64,7 +64,7 @@ final class AccountingExportTest extends ApiTestCase
             ['2026-09-10', 'invoice', 'TVA19', '100.000', '19.000', '119.000'],
             ['2026-09-12', 'invoice', 'TVA19', '200.000', '38.000', '238.000'],
             ['2026-09-20', 'credit_note', 'TVA19', '-200.000', '-38.000', '-238.000'],
-        ], array_map(static fn (array $row): array => [$row['date'], $row['type'], $row['tax_code'], $row['base'], $row['tax'], $row['document_total']], $rows), 'the draft and the October invoice are not in September; a credit note counts against it');
+        ], \array_map(static fn (array $row): array => [$row['date'], $row['type'], $row['tax_code'], $row['base'], $row['tax'], $row['document_total']], $rows), 'the draft and the October invoice are not in September; a credit note counts against it');
         self::assertSame(['CLI-0001', 'Carthage Conseil', 'TND'], [$rows[0]['customer_number'], $rows[0]['customer'], $rows[0]['currency']]);
         self::assertSame('19', rtrim(rtrim($rows[0]['tax_rate'], '0'), '.'));
         self::assertNotSame('', $rows[0]['number']);
@@ -90,11 +90,11 @@ final class AccountingExportTest extends ApiTestCase
 
         $payments = $this->rows('payments-journal', '2026-09-01', '2026-09-30');
         self::assertSame(['date', 'invoice_number', 'customer_number', 'customer', 'method', 'reference', 'amount', 'currency'], array_keys($payments[0] ?? []));
-        self::assertSame([['2026-09-15', 'transfer', '50.000']], array_map(static fn (array $row): array => [$row['date'], $row['method'], $row['amount']], $payments));
+        self::assertSame([['2026-09-15', 'transfer', '50.000']], \array_map(static fn (array $row): array => [$row['date'], $row['method'], $row['amount']], $payments));
 
         $purchases = $this->rows('purchases-journal', '2026-09-01', '2026-09-30');
         self::assertSame(['date', 'reference', 'vendor', 'description', 'category', 'tax_code', 'tax_rate', 'base', 'tax', 'net', 'gross', 'withholding', 'status', 'paid_on', 'payment_method', 'currency'], array_keys($purchases[0] ?? []));
-        self::assertSame([['2026-09-05', 'Sotumag', 'Carburant', 'TVA19', '100.000', '19.000', '100.000', '119.000', 'recorded']], array_map(static fn (array $row): array => [$row['date'], $row['vendor'], $row['category'], $row['tax_code'], $row['base'], $row['tax'], $row['net'], $row['gross'], $row['status']], $purchases), 'a draft is not in the books, and October is not September');
+        self::assertSame([['2026-09-05', 'Sotumag', 'Carburant', 'TVA19', '100.000', '19.000', '100.000', '119.000', 'recorded']], \array_map(static fn (array $row): array => [$row['date'], $row['vendor'], $row['category'], $row['tax_code'], $row['base'], $row['tax'], $row['net'], $row['gross'], $row['status']], $purchases), 'a draft is not in the books, and October is not September');
     }
 
     /** Money the customer already had with the company is told apart from money received, and by no internal word. */
@@ -111,7 +111,7 @@ final class AccountingExportTest extends ApiTestCase
 
         $payments = $this->rows('payments-journal', $this->today(), $this->today());
 
-        self::assertSame([['transfer', 'VIR-7'], ['customer_credit', '']], array_map(static fn (array $row): array => [$row['method'], $row['reference']], $payments));
+        self::assertSame([['transfer', 'VIR-7'], ['customer_credit', '']], \array_map(static fn (array $row): array => [$row['method'], $row['reference']], $payments));
     }
 
     /**
@@ -128,14 +128,14 @@ final class AccountingExportTest extends ApiTestCase
             ['FODEC', '1.000', '1000.000', '10.000', '1200.000', '1416.900'],
             ['TVA7', '7.000', '200.000', '14.000', '1200.000', '1416.900'],
             ['TIMBRE', '', '', '1.000', '1200.000', '1416.900'],
-        ], array_map(static fn (array $row): array => [$row['tax_code'], $row['tax_rate'], $row['base'], $row['tax'], $row['net'], $row['gross']], $purchases));
+        ], \array_map(static fn (array $row): array => [$row['tax_code'], $row['tax_rate'], $row['base'], $row['tax'], $row['net'], $row['gross']], $purchases));
 
         $summary = $this->rows('vat-summary', '2026-09-01', '2026-09-30');
         self::assertSame([
             ['FODEC', '1000.000', '10.000'],
             ['TVA19', '1010.000', '191.900'],
             ['TVA7', '200.000', '14.000'],
-        ], array_map(static fn (array $row): array => [$row['tax_code'], $row['purchases_base'], $row['purchases_tax']], $summary), 'the stamp is no rate');
+        ], \array_map(static fn (array $row): array => [$row['tax_code'], $row['purchases_base'], $row['purchases_tax']], $summary), 'the stamp is no rate');
     }
 
     public function testTheVatSummaryAddsTheSalesAndThePurchasesByTaxAndRate(): void
@@ -145,7 +145,7 @@ final class AccountingExportTest extends ApiTestCase
         $rows = $this->rows('vat-summary', '2026-09-01', '2026-09-30');
 
         self::assertSame(['tax_code', 'tax_rate', 'sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'], array_keys($rows[0] ?? []));
-        self::assertSame([['TVA19', '100.000', '19.000', '100.000', '19.000']], array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_base'], $row['sales_tax'], $row['purchases_base'], $row['purchases_tax']], $rows));
+        self::assertSame([['TVA19', '100.000', '19.000', '100.000', '19.000']], \array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_base'], $row['sales_tax'], $row['purchases_base'], $row['purchases_tax']], $rows));
     }
 
     /**
@@ -163,11 +163,11 @@ final class AccountingExportTest extends ApiTestCase
 
         $sales = $this->rows('sales-journal', '2026-09-01', '2026-09-30');
         self::assertSame(['date', 'number', 'type', 'customer_number', 'customer', 'customer_identifiers', 'tax_code', 'tax_rate', 'base', 'tax', 'document_net', 'document_total', 'currency', 'account'], array_keys($sales[0] ?? []));
-        self::assertSame([['TVA19', '4366'], ['TVA19', '4366'], ['TVA19', '4366']], array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $sales));
+        self::assertSame([['TVA19', '4366'], ['TVA19', '4366'], ['TVA19', '4366']], \array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $sales));
         $purchases = $this->rows('purchases-journal', '2026-09-01', '2026-09-30');
-        self::assertSame([['TVA19', '4366.2']], array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $purchases));
+        self::assertSame([['TVA19', '4366.2']], \array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $purchases));
         $summary = $this->rows('vat-summary', '2026-09-01', '2026-09-30');
-        self::assertSame([['TVA19', '4366', '4366.2']], array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_account'], $row['purchases_account']], $summary));
+        self::assertSame([['TVA19', '4366', '4366.2']], \array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_account'], $row['purchases_account']], $summary));
 
         $this->expense('2026-09-09', true, [['100', ['TVA7']]]);
         $untagged = array_values(array_filter($this->rows('purchases-journal', '2026-09-01', '2026-09-30'), static fn (array $row): bool => 'TVA7' === $row['tax_code']));
@@ -291,9 +291,9 @@ final class AccountingExportTest extends ApiTestCase
         $this->exportFile($this->path().'/exports/'.$subject.'.csv?from='.$from.'&to='.$to);
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
-        $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
+        $header = \array_map(\strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));
 
-        return array_map(static fn (string $line): array => array_combine($header, array_map(strval(...), str_getcsv($line, escape: ''))), \array_slice($lines, 1));
+        return \array_map(static fn (string $line): array => array_combine($header, \array_map(\strval(...), str_getcsv($line, escape: ''))), \array_slice($lines, 1));
     }
 
     private function draft(string $net): string
@@ -343,8 +343,8 @@ final class AccountingExportTest extends ApiTestCase
             'description' => 'Gasoil',
             'vendorId' => $this->vendorId,
             'categoryId' => $this->categoryId,
-            'lines' => array_map(fn (array $line): array => ['amountNet' => $line[0], 'taxComponentIds' => array_map($this->taxId(...), $line[1])], $lines ?? [['100', ['TVA19']]]),
-            'documentTaxComponentIds' => array_map($this->taxId(...), $charges),
+            'lines' => \array_map(fn (array $line): array => ['amountNet' => $line[0], 'taxComponentIds' => \array_map($this->taxId(...), $line[1])], $lines ?? [['100', ['TVA19']]]),
+            'documentTaxComponentIds' => \array_map($this->taxId(...), $charges),
             'notes' => null,
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

@@ -75,7 +75,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $first = $this->json();
         self::assertSame('draft', $first['status']);
-        self::assertSame([[$lathe, null, '2.000', '1250.0000', 'Tour CNC']], array_map(static fn (array $line): array => [$line['sourceInvoiceLineId'], $line['sourceQuoteLineId'], $line['quantity'], $line['unitPriceNet'], $line['description']], $this->listOf($first, 'lines')));
+        self::assertSame([[$lathe, null, '2.000', '1250.0000', 'Tour CNC']], \array_map(static fn (array $line): array => [$line['sourceInvoiceLineId'], $line['sourceQuoteLineId'], $line['quantity'], $line['unitPriceNet'], $line['description']], $this->listOf($first, 'lines')));
         self::assertSame(['invoiceId' => $invoiceId, 'number' => $this->invoiceNumber($invoiceId)], $first['invoice'], 'the note links to the invoice it delivers');
         self::assertSame('CMD-7', $first['customerReference']);
 
@@ -107,7 +107,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $this->postJson($this->deliver($invoiceId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $second = $this->json();
-        self::assertSame([[$lathe, '4.000']], array_map(static fn (array $line): array => [$line['sourceInvoiceLineId'], $line['quantity']], $this->listOf($second, 'lines')), 'with no quantities, what is left of every line of goods');
+        self::assertSame([[$lathe, '4.000']], \array_map(static fn (array $line): array => [$line['sourceInvoiceLineId'], $line['quantity']], $this->listOf($second, 'lines')), 'with no quantities, what is left of every line of goods');
         $this->postJson($this->deliver($invoiceId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nothing is left');
         self::assertSame(['invoice_delivered_whole', ['reference']], $this->refusedWholeAs());
@@ -117,13 +117,13 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $this->getJson($this->path('invoices', $invoiceId));
         $invoice = $this->json();
         self::assertSame(['whole', 2], [$invoice['delivery'], \count($this->listOf($invoice, 'deliveredBy'))]);
-        self::assertSame([[$lathe, '6.000', '0.000', '6.000', '6.000', '0.000']], array_map(static fn (array $line): array => [$line['lineId'], $line['quantity'], $line['returned'], $line['onNotes'], $line['delivered'], $line['left']], $this->listOf($invoice, 'deliveries')));
+        self::assertSame([[$lathe, '6.000', '0.000', '6.000', '6.000', '0.000']], \array_map(static fn (array $line): array => [$line['lineId'], $line['quantity'], $line['returned'], $line['onNotes'], $line['delivered'], $line['left']], $this->listOf($invoice, 'deliveries')));
 
         $this->postJson($this->path('delivery-notes', $firstId).'/cancel', null);
         self::assertResponseIsSuccessful();
         self::assertSame('4', $this->onHand(), 'cancelling it gives nothing back either');
         $movements = $this->em()->getConnection()->fetchAllAssociative('SELECT source_type, quantity::text AS quantity FROM stock_movement WHERE product_id = ? AND source_type <> ? ORDER BY at', [$this->productId, 'receipt']);
-        self::assertSame([['invoice', '-6.000']], array_map(static fn (array $row): array => [$row['source_type'], $row['quantity']], $movements), 'the goods left once, with the invoice');
+        self::assertSame([['invoice', '-6.000']], \array_map(static fn (array $row): array => [$row['source_type'], $row['quantity']], $movements), 'the goods left once, with the invoice');
         $this->getJson($this->path('invoices', $invoiceId));
         self::assertSame('partly', $this->json()['delivery'], 'what a cancelled note took is left to deliver again');
     }
@@ -144,12 +144,12 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         self::assertSame(['note_of_issued_invoice', ['reference']], $this->refusedWholeAs());
         $this->postJson($this->path('invoices').'/from-delivery-notes/check', ['deliveryNoteIds' => [$noteId]]);
         self::assertResponseIsSuccessful();
-        self::assertSame([['skipped', 'invoiced']], array_map(static fn (array $row): array => [$row['outcome'], $row['reason']], $this->listOf($this->json(), 'rows')), 'the bulk check leaves it out as invoiced');
+        self::assertSame([['skipped', 'invoiced']], \array_map(static fn (array $row): array => [$row['outcome'], $row['reason']], $this->listOf($this->json(), 'rows')), 'the bulk check leaves it out as invoiced');
         $this->postJson($this->path('invoices').'/from-delivery-notes/check', ['deliveryNoteIds' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'deliveryNoteIds', 'reason' => 'selection_count', 'params' => ['max' => static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION]]]], $this->refusals(), 'a selection the check cannot take is said on the selection, with its limit');
         $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
-        $many = array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $most));
+        $many = \array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $most));
         foreach (['/from-delivery-notes/check', '/from-delivery-notes', '/from-delivery-notes/each'] as $way) {
             $this->postJson($this->path('invoices').$way, ['deliveryNoteIds' => $many]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $way);
@@ -183,7 +183,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         self::assertSame(['invoice_delivered_whole', ['reference']], $this->refusedWholeAs());
 
         $this->getJson($this->path('invoices', $invoiceId));
-        self::assertSame([['2.000', '4.000', '0.000']], array_map(static fn (array $line): array => [$line['returned'], $line['onNotes'], $line['left']], $this->listOf($this->json(), 'deliveries')));
+        self::assertSame([['2.000', '4.000', '0.000']], \array_map(static fn (array $line): array => [$line['returned'], $line['onNotes'], $line['left']], $this->listOf($this->json(), 'deliveries')));
         $this->postJson($this->deliver($creditId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a credit note delivers nothing');
         self::assertStringContainsString('credit note', $this->detail());
@@ -206,7 +206,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $this->credited($invoiceId, '6');
         self::assertSame('8', $this->onHand());
         $this->getJson($this->path('invoices', $invoiceId));
-        self::assertSame([['4.000', '0.000'], ['2.000', '2.000']], array_map(static fn (array $line): array => [$line['returned'], $line['left']], $this->listOf($this->json(), 'deliveries')));
+        self::assertSame([['4.000', '0.000'], ['2.000', '2.000']], \array_map(static fn (array $line): array => [$line['returned'], $line['left']], $this->listOf($this->json(), 'deliveries')));
         $this->postJson($this->deliver($invoiceId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertSame(['2.000'], array_column($this->listOf($this->json(), 'lines'), 'quantity'), 'eight billed, six back');
@@ -301,7 +301,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), 'quantity' => '5', 'description' => 'Tour CNC, carter gris']]]);
         self::assertResponseIsSuccessful();
-        self::assertSame([[$lathe, '5.000', 'Tour CNC, carter gris']], array_map(static fn (array $each): array => [$each['sourceInvoiceLineId'], $each['quantity'], $each['description']], $this->listOf($this->json(), 'lines')));
+        self::assertSame([[$lathe, '5.000', 'Tour CNC, carter gris']], \array_map(static fn (array $each): array => [$each['sourceInvoiceLineId'], $each['quantity'], $each['description']], $this->listOf($this->json(), 'lines')));
 
         $note = $this->json();
         $line = $this->listOf($note, 'lines')[0];
@@ -490,7 +490,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
                 $notes[] = $this->stringAt($this->json(), 'id');
             }
             $said = function () use ($notes): array {
-                return array_map(function (string $id): array {
+                return \array_map(function (string $id): array {
                     $this->getJson($this->path('delivery-notes', $id));
                     $note = $this->json();
                     $line = $this->rows($note, 'lines')[0];
@@ -618,7 +618,7 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         $rows = [];
         foreach ($this->arrayAt($body, $key) as $row) {
             self::assertIsArray($row, "$key holds objects");
-            $rows[] = array_combine(array_map(strval(...), array_keys($row)), array_values($row));
+            $rows[] = array_combine(\array_map(\strval(...), array_keys($row)), array_values($row));
         }
 
         return $rows;

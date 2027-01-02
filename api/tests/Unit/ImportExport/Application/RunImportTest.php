@@ -87,7 +87,7 @@ final class RunImportTest extends TestCase
     {
         $report = $this->importRows([1 => ['number', 'name'], 2 => ['A-1', 'Alpha']]);
 
-        self::assertSame([[RunImport::RUN_KIND, $report->run?->toRfc4122(), RunImport::COMMITTED, ['subject' => 'things', 'mode' => 'create'], $this->company->getId()->toRfc4122()]], array_map(
+        self::assertSame([[RunImport::RUN_KIND, $report->run?->toRfc4122(), RunImport::COMMITTED, ['subject' => 'things', 'mode' => 'create'], $this->company->getId()->toRfc4122()]], \array_map(
             static fn (AuditEntry $entry): array => [$entry->entityType, $entry->entityId?->toRfc4122(), $entry->action, $entry->changes, $entry->companyId?->toRfc4122()],
             $this->audit->entries,
         ));

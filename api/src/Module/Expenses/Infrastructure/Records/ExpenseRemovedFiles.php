@@ -53,7 +53,7 @@ final readonly class ExpenseRemovedFiles implements DeclaresRemovedFiles
             $labels = [];
             foreach ($this->connection->fetchAllAssociative(
                 'SELECT id, COALESCE(reference, description) AS label FROM expense WHERE company_id = :company AND id IN (:ids)',
-                ['company' => $company->getId()->toRfc4122(), 'ids' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)],
+                ['company' => $company->getId()->toRfc4122(), 'ids' => \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids)],
                 ['ids' => ArrayParameterType::STRING],
             ) as $row) {
                 $labels[Rows::text($row['id'])] = Rows::textOrNull($row['label']);

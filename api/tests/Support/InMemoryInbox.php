@@ -87,7 +87,7 @@ final class InMemoryInbox implements InboxRepository
      */
     private function of(Uuid $recipientId, array $outside = []): array
     {
-        $left = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outside);
+        $left = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outside);
 
         return array_values(array_filter($this->items, static fn (InboxItem $item) => $item->getRecipient()->getId()->equals($recipientId)
             && !\in_array($item->getCompany()?->getId()->toRfc4122(), $left, true)));

@@ -51,7 +51,7 @@ final readonly class NotificationsController
         $page = $this->centre->latest($userId, $this->entry->awaitingProof($userId));
 
         return new JsonResponse([
-            'items' => array_map(self::item(...), $page->items),
+            'items' => \array_map(self::item(...), $page->items),
             'unread' => $page->unread,
         ]);
     }

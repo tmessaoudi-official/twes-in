@@ -201,7 +201,7 @@ final readonly class DemoDataset
 
             $this->planExpenses($demo, $timeline, $company, $vendors, $tax, $actor);
             $this->planRecurringExpense($demo, $timeline, $company, $vendors[0], $tax, $actor);
-            $contacts = array_map(static fn (array $contact): string => $contact[0].' '.$contact[1], $demo->contacts);
+            $contacts = \array_map(static fn (array $contact): string => $contact[0].' '.$contact[1], $demo->contacts);
             $this->planDeliveryNotes($timeline, $company, $customerIds, $goods, $tracked, $contacts, $actor);
             $this->planPurchaseOrders($timeline, $company, $vendors, $goods, $homes, $actor);
             $this->planQuotes($timeline, $company, $customerIds, $sellable, $contacts, $actor);
@@ -294,7 +294,7 @@ final readonly class DemoDataset
         $establishment ??= throw new \LogicException("$demo->name was provisioned without a default establishment.");
         // Each family of goods has its rack on the drawn depot, the rack is its goods' home, and they are received
         // there: deliveries leave from a product's home, and the stock map has goods to show where they lie.
-        $families = array_values(array_unique(array_map(
+        $families = array_values(array_unique(\array_map(
             static fn (array $row): string => $row['category'],
             array_values(array_filter($demo->products, static fn (array $row): bool => !isset($row['service']) && !isset($row['inactive']))),
         )));
@@ -313,7 +313,7 @@ final readonly class DemoDataset
                 new ProductDetails($row['name'], null, $service ? ProductKind::Service : ProductKind::Goods, $row['price'], $service ? null : bcmul($row['price'], '0.6', $demo->scale), $row['group'] ?? null),
                 $unit($row['unit']),
                 $categoryIds[$row['category']],
-                array_map($tax, $row['taxes']),
+                \array_map($tax, $row['taxes']),
                 !isset($row['inactive']),
                 barcodes: $service ? [] : self::codes($n, $row['ref'], $vendors[$n % \count($vendors)]['id']),
                 tracking: $tracking,
@@ -441,10 +441,10 @@ final readonly class DemoDataset
                     new ExpenseDetails($date, \sprintf('%s, %s', $vendor['name'], $date->format('m/Y')), \sprintf('F-%s-%04d', $date->format('Y'), 310 + $e)),
                     null === $mixed
                         ? ExpenseInput::oneLine($amount, $vendor['untaxed'] ? null : $tax($demo->vatCode))
-                        : array_map(static fn (array $line): array => ['amountNet' => bcmul($amount, $line['share'], $demo->scale), 'taxComponentIds' => array_map($tax, $line['taxes'])], $mixed['lines']),
+                        : \array_map(static fn (array $line): array => ['amountNet' => bcmul($amount, $line['share'], $demo->scale), 'taxComponentIds' => \array_map($tax, $line['taxes'])], $mixed['lines']),
                     $vendor['id'],
                     $vendor['category'],
-                    null === $mixed ? [] : array_map($tax, $mixed['charges']),
+                    null === $mixed ? [] : \array_map($tax, $mixed['charges']),
                 ), $actor);
                 if (0 !== $e % 3) {
                     $this->expenses->recordInBooks($company(), $expense->getId(), $actor);

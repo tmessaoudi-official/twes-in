@@ -118,7 +118,7 @@ final class VendorCheckTest extends ApiTestCase
      */
     private static function numbers(array $vendors): array
     {
-        $numbers = array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), array_filter($vendors, static fn (Vendor $vendor): bool => $vendor->isActive()));
+        $numbers = \array_map(static fn (Vendor $vendor): string => $vendor->getNumber(), array_filter($vendors, static fn (Vendor $vendor): bool => $vendor->isActive()));
         sort($numbers);
 
         return $numbers;

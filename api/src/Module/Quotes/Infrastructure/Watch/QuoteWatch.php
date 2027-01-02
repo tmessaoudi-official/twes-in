@@ -103,7 +103,7 @@ final readonly class QuoteWatch implements DeclaresWatch
             $this->bindings($company, $today) + ['limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static function (array $row) use ($today): WatchItem {
+        return new Page(\array_map(static function (array $row) use ($today): WatchItem {
             $until = Rows::text($row['valid_until']);
             $apart = new \DateTimeImmutable($until)->diff($today);
 
@@ -128,7 +128,7 @@ final readonly class QuoteWatch implements DeclaresWatch
             $this->refusedBindings($company) + ['limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, Rows::text($row['id']), [
+        return new Page(\array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, Rows::text($row['id']), [
             'customer' => Rows::text($row['name']),
             'taxes' => Rows::text($row['taxes']),
         ]), $rows), $total, $request);

@@ -87,11 +87,11 @@ final class CustomFieldsTest extends ApiTestCase
     {
         $this->signedIn(['company.read', 'company.settings']);
         $most = $this->choicesMost();
-        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => array_map(static fn (int $n): string => "c$n", range(1, $most + 1))]);
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => \array_map(static fn (int $n): string => "c$n", range(1, $most + 1))]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'choices', 'reason' => 'choices_count', 'params' => ['max' => $most]]], $this->refusals());
 
-        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => array_map(static fn (int $n): string => "c$n", range(1, $most))]);
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => \array_map(static fn (int $n): string => "c$n", range(1, $most))]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
@@ -215,7 +215,7 @@ final class CustomFieldsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('/problems/record-changed', $this->json()['type']);
         $this->getJson($this->path().'?entity=customer');
-        self::assertSame([['Activité', 2]], array_map(static fn (array $row): array => [$row['label'], $row['version']], $this->jsonList()));
+        self::assertSame([['Activité', 2]], \array_map(static fn (array $row): array => [$row['label'], $row['version']], $this->jsonList()));
     }
 
     public function testARevisionThatChangesNothingKeepsItsVersionAndOneWithoutAVersionIsRefused(): void

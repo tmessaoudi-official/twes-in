@@ -47,7 +47,7 @@ final readonly class AccountDeletionController
         } catch (SoleOwner $sole) {
             return new JsonResponse([
                 'error' => 'sole_owner',
-                'companies' => array_map(static fn (OwnedAlone $company): array => ['id' => $company->companyId->toRfc4122(), 'name' => $company->name], $sole->companies),
+                'companies' => \array_map(static fn (OwnedAlone $company): array => ['id' => $company->companyId->toRfc4122(), 'name' => $company->name], $sole->companies),
             ], Response::HTTP_CONFLICT);
         }
 

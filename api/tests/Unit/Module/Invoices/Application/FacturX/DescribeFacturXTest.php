@@ -89,9 +89,9 @@ final class DescribeFacturXTest extends TestCase
         self::assertSame(['PO-77', '2026-09-14', '2026-10-15'], [$cii->buyerReference, $cii->deliveryDate?->format('Y-m-d'), $cii->dueDate?->format('Y-m-d')]);
         self::assertSame(['FR7630006000011234567890189', 'AGRIFRPP'], [$cii->payeeIban, $cii->payeeBic]);
         self::assertSame([], $cii->precedingInvoices);
-        self::assertSame([['1', 'Réglage du tour', null, '150.0000', '2.000', 'C62', null, null, null, 'S', '20.00', null, '300.00']], array_map(self::lineRow(...), $cii->lines));
+        self::assertSame([['1', 'Réglage du tour', null, '150.0000', '2.000', 'C62', null, null, null, 'S', '20.00', null, '300.00']], \array_map(self::lineRow(...), $cii->lines));
         self::assertSame([], $cii->allowances);
-        self::assertSame([['S', '20.00', null, '300.00', '60.00']], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame([['S', '20.00', null, '300.00', '60.00']], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['300.00', '0.00', '300.00', '60.00', '360.00', '360.00'], self::totals($cii));
     }
 
@@ -109,15 +109,15 @@ final class DescribeFacturXTest extends TestCase
             ['1', 'Arbre usiné', null, '100.0000', '3.000', 'C62', '10.00', '300.00', '30.00', 'S', '20.00', null, '270.00'],
             ['2', 'Main-d\'œuvre', null, '45.5000', '2.000', 'HUR', null, null, null, 'S', '5.50', null, '91.00'],
             ['3', 'Graisse', null, '19.9900', '1.000', 'C62', null, null, null, 'S', '10.00', null, '19.99'],
-        ], array_map(self::lineRow(...), $cii->lines));
+        ], \array_map(self::lineRow(...), $cii->lines));
         // 20.00 off 380.99 of lines, pro rata by group: 14.1736, 4.7770 and 1.0494, floored to 19.98, the two cents left
         // going to the largest remainders (1.04 and 4.77), as DocumentCalculator allocates it.
-        self::assertSame([['14.17', 'S', '20.00'], ['4.78', 'S', '5.50'], ['1.05', 'S', '10.00']], array_map(static fn (CiiAllowance $allowance): array => [$allowance->amount, $allowance->vat->category, $allowance->vat->rate], $cii->allowances));
+        self::assertSame([['14.17', 'S', '20.00'], ['4.78', 'S', '5.50'], ['1.05', 'S', '10.00']], \array_map(static fn (CiiAllowance $allowance): array => [$allowance->amount, $allowance->vat->category, $allowance->vat->rate], $cii->allowances));
         self::assertSame([
             ['S', '20.00', null, '255.83', '51.17'],
             ['S', '5.50', null, '86.22', '4.74'],
             ['S', '10.00', null, '18.94', '1.89'],
-        ], array_map(self::breakdown(...), $cii->vatBreakdown));
+        ], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['380.99', '20.00', '360.99', '57.80', '418.79', '418.79'], self::totals($cii));
         self::assertCoherent($cii);
     }
@@ -132,7 +132,7 @@ final class DescribeFacturXTest extends TestCase
 
         $cii = $this->describe->describe($this->company, $invoice->getId());
 
-        self::assertSame([['1', 'Arbre usiné', null, '100.0000', '3.000', 'C62', null, null, '30.00', 'S', '20.00', null, '270.00']], array_map(self::lineRow(...), $cii->lines));
+        self::assertSame([['1', 'Arbre usiné', null, '100.0000', '3.000', 'C62', null, null, '30.00', 'S', '20.00', null, '270.00']], \array_map(self::lineRow(...), $cii->lines));
         self::assertSame(['270.00', '0.00', '270.00', '54.00', '324.00', '324.00'], self::totals($cii));
         self::assertCoherent($cii);
     }
@@ -147,10 +147,10 @@ final class DescribeFacturXTest extends TestCase
         $cii = $this->describe->describe($this->company, $credit->getId());
 
         self::assertSame(['381', 'AV-2026-00001', '2026-09-20'], [$cii->typeCode, $cii->number, $cii->issueDate->format('Y-m-d')]);
-        self::assertSame([['FA-2026-00001', '2026-09-15']], array_map(static fn (CiiPrecedingInvoice $preceding): array => [$preceding->number, $preceding->issueDate?->format('Y-m-d')], $cii->precedingInvoices));
+        self::assertSame([['FA-2026-00001', '2026-09-15']], \array_map(static fn (CiiPrecedingInvoice $preceding): array => [$preceding->number, $preceding->issueDate?->format('Y-m-d')], $cii->precedingInvoices));
         self::assertSame(['Pièce défectueuse'], $cii->notes, 'why it corrects its invoice');
-        self::assertSame([['1', 'Réglage du tour', null, '150.0000', '2.000', 'C62', null, null, null, 'S', '20.00', null, '300.00']], array_map(self::lineRow(...), $cii->lines));
-        self::assertSame([['S', '20.00', null, '300.00', '60.00']], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame([['1', 'Réglage du tour', null, '150.0000', '2.000', 'C62', null, null, null, 'S', '20.00', null, '300.00']], \array_map(self::lineRow(...), $cii->lines));
+        self::assertSame([['S', '20.00', null, '300.00', '60.00']], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['300.00', '0.00', '300.00', '60.00', '360.00', '360.00'], self::totals($cii));
     }
 
@@ -174,7 +174,7 @@ final class DescribeFacturXTest extends TestCase
 
         self::assertSame('380', $cii->typeCode);
         self::assertSame(['300.0000', '-1.000', '-300.00'], [$cii->lines[1]->netPrice, $cii->lines[1]->quantity, $cii->lines[1]->lineTotal]);
-        self::assertSame([['S', '20.00', null, '700.00', '140.00']], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame([['S', '20.00', null, '700.00', '140.00']], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['700.00', '0.00', '700.00', '140.00', '840.00', '840.00'], self::totals($cii));
         self::assertCoherent($cii);
     }
@@ -205,7 +205,7 @@ final class DescribeFacturXTest extends TestCase
             return;
         }
         $cii = $this->describe->describe($this->company, $final->getId());
-        self::assertSame([['S', '20.00', null, '70.02', $left]], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame([['S', '20.00', null, '70.02', $left]], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['70.02', '0.00', '70.02', '14.01', '84.03', '84.03'], self::totals($cii));
     }
 
@@ -246,8 +246,8 @@ final class DescribeFacturXTest extends TestCase
 
         $cii = $this->describe->describe($this->company, $invoice->getId());
 
-        self::assertSame([['1', 'Arbre usiné', null, '80.0000', '4.000', 'C62', null, null, null, 'K', '0.00', 'VATEX-EU-IC', '320.00']], array_map(self::lineRow(...), $cii->lines));
-        self::assertSame([['K', '0.00', 'VATEX-EU-IC', '320.00', '0.00']], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame([['1', 'Arbre usiné', null, '80.0000', '4.000', 'C62', null, null, null, 'K', '0.00', 'VATEX-EU-IC', '320.00']], \array_map(self::lineRow(...), $cii->lines));
+        self::assertSame([['K', '0.00', 'VATEX-EU-IC', '320.00', '0.00']], \array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['DE123456789', 'DE'], [$cii->buyer->vatId, $cii->buyer->countryCode]);
         self::assertSame(['320.00', '0.00', '320.00', '0.00', '320.00', '320.00'], self::totals($cii));
     }
@@ -363,16 +363,16 @@ final class DescribeFacturXTest extends TestCase
     {
         $minus = static fn (string $a, string $b): string => Decimal::format(Decimal::of($a)->sub(Decimal::of($b)), 2);
         $totals = $cii->totals;
-        self::assertSame($totals->lineTotal, self::sumOf(array_map(static fn (CiiLine $line): string => $line->lineTotal, $cii->lines)), 'BR-CO-10');
-        self::assertSame($totals->allowanceTotal, self::sumOf(array_map(static fn (CiiAllowance $allowance): string => $allowance->amount, $cii->allowances)), 'BR-CO-11');
+        self::assertSame($totals->lineTotal, self::sumOf(\array_map(static fn (CiiLine $line): string => $line->lineTotal, $cii->lines)), 'BR-CO-10');
+        self::assertSame($totals->allowanceTotal, self::sumOf(\array_map(static fn (CiiAllowance $allowance): string => $allowance->amount, $cii->allowances)), 'BR-CO-11');
         self::assertSame($totals->taxBasisTotal, $minus($totals->lineTotal, $totals->allowanceTotal), 'BR-CO-13');
-        self::assertSame($totals->taxTotal, self::sumOf(array_map(static fn (CiiVatBreakdown $each): string => $each->tax, $cii->vatBreakdown)), 'BR-CO-14');
+        self::assertSame($totals->taxTotal, self::sumOf(\array_map(static fn (CiiVatBreakdown $each): string => $each->tax, $cii->vatBreakdown)), 'BR-CO-14');
         self::assertSame($totals->grandTotal, self::sumOf([$totals->taxBasisTotal, $totals->taxTotal]), 'BR-CO-15');
         self::assertSame($totals->duePayable, $totals->grandTotal, 'BR-CO-16');
         foreach ($cii->vatBreakdown as $each) {
             $lines = array_values(array_filter($cii->lines, static fn (CiiLine $line): bool => $line->vat == $each->vat));
             $allowances = array_values(array_filter($cii->allowances, static fn (CiiAllowance $allowance): bool => $allowance->vat == $each->vat));
-            self::assertSame($each->basis, $minus(self::sumOf(array_map(static fn (CiiLine $line): string => $line->lineTotal, $lines)), self::sumOf(array_map(static fn (CiiAllowance $allowance): string => $allowance->amount, $allowances))), 'BR-S-08');
+            self::assertSame($each->basis, $minus(self::sumOf(\array_map(static fn (CiiLine $line): string => $line->lineTotal, $lines)), self::sumOf(\array_map(static fn (CiiAllowance $allowance): string => $allowance->amount, $allowances))), 'BR-S-08');
             self::assertSame($each->tax, Decimal::format(Decimal::round(Decimal::of($each->basis)->mul(Decimal::of((string) $each->vat->rate))->div(100, Decimal::WORKING_SCALE), 2), 2), 'BR-CO-17');
         }
     }

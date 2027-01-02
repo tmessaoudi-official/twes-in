@@ -92,7 +92,7 @@ final readonly class ImportOrder
             new ImportNotation(DecimalMark::from(self::text($options, 'decimals')), DayOrder::from(self::text($options, 'days'))),
             ImportMode::from(self::text($options, 'mode')),
             $options['dryRun'],
-            array_map(self::string(...), $switches),
+            \array_map(self::string(...), $switches),
             self::named($answers),
             self::named($pairing),
             $contentHash,

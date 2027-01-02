@@ -75,7 +75,7 @@ final readonly class PriceReviewWatch implements DeclaresWatch
             ['company' => $company->getId()->toRfc4122(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
-        return new Page(array_map(static function (array $row): WatchItem {
+        return new Page(\array_map(static function (array $row): WatchItem {
             $review = new PriceReview(self::text($row['price_review_cost']), self::text($row['cost_price']), self::text($row['unit_price_net']));
 
             return new WatchItem(self::MARGIN_MOVED, self::text($row['id']), [

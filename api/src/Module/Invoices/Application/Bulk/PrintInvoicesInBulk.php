@@ -94,6 +94,6 @@ final readonly class PrintInvoicesInBulk
      */
     public function merged(Company $company, array $ids, bool $drafts, bool $cancelled): string
     {
-        return $this->renderer->merge(array_map(static fn (PrintedInvoice $printed): string => $printed->contents, $this->each($company, $ids, $drafts, $cancelled)));
+        return $this->renderer->merge(\array_map(static fn (PrintedInvoice $printed): string => $printed->contents, $this->each($company, $ids, $drafts, $cancelled)));
     }
 }

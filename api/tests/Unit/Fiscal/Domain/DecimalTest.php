@@ -38,9 +38,9 @@ final class DecimalTest extends TestCase
      */
     private function shares(string $total, array $exact): array
     {
-        return array_map(
+        return \array_map(
             static fn (Number $share): string => Decimal::format($share, 3),
-            Decimal::allocate(Decimal::of($total), array_map(static fn (string $each): Number => Decimal::of($each), $exact), 3),
+            Decimal::allocate(Decimal::of($total), \array_map(static fn (string $each): Number => Decimal::of($each), $exact), 3),
         );
     }
 }

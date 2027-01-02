@@ -119,7 +119,7 @@ final class SummarizeInvoicesTest extends KernelTestCase
         ], $summary->aging);
         self::assertSame(
             [['FAC-O3', 'Transports Sahel', '2026-07-01', '881.000', 82], ['FAC-O2', 'Garage Ben Arous', '2026-08-10', '300.000', 42], ['FAC-O1', 'Pharmacie Ennasr', '2026-09-11', '850.050', 10], ['FAC-S', 'Sousse Print', '2026-09-24', '300.000', -3]],
-            array_map(static fn (array $row): array => [$row['number'], $row['customerName'], $row['dueDate'], $row['amountDue'], $row['daysLate']], $summary->toChase),
+            \array_map(static fn (array $row): array => [$row['number'], $row['customerName'], $row['dueDate'], $row['amountDue'], $row['daysLate']], $summary->toChase),
         );
         self::assertSame([4, '2331.050'], [$summary->toChaseCount, $summary->toChaseAmount]);
         self::assertSame([
@@ -155,7 +155,7 @@ final class SummarizeInvoicesTest extends KernelTestCase
             ['late_1', ['from' => 1, 'to' => 30], 1],
             ['late_2', ['from' => 31, 'to' => 60], 1],
             ['late_last', ['after' => 60], 1],
-        ], array_map(static fn (array $bracket): array => [$bracket['bucket'], $bracket['params'], $bracket['count']], $aging));
+        ], \array_map(static fn (array $bracket): array => [$bracket['bucket'], $bracket['params'], $bracket['count']], $aging));
     }
 
     public function testAnInvoiceDueTodayIsNotLateAndOneDueInAWeekIsToChase(): void
@@ -167,7 +167,7 @@ final class SummarizeInvoicesTest extends KernelTestCase
         $summary = $this->summarize->handle($this->company);
 
         self::assertSame(['0.000', 0, null], [$summary->overdue, $summary->overdueCount, $summary->oldestOverdueDays]);
-        self::assertSame([['FAC-T', 0], ['FAC-W', -7]], array_map(static fn (array $row): array => [$row['number'], $row['daysLate']], $summary->toChase));
+        self::assertSame([['FAC-T', 0], ['FAC-W', -7]], \array_map(static fn (array $row): array => [$row['number'], $row['daysLate']], $summary->toChase));
     }
 
     public function testOnlyFourAreShownToChaseTheMostLateFirstAndTheCountAndSumAreAllOfThem(): void
@@ -409,7 +409,7 @@ final class SummarizeInvoicesTest extends KernelTestCase
         $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $company->getId());
         self::assertNotNull($unit);
         $components = static::getContainer()->get(TaxComponentRepository::class);
-        $taxes = array_map(static fn (string $code): TaxComponent => $components->ofCodeInCompany($code, $company->getId()) ?? throw new \LogicException($code), $taxCodes);
+        $taxes = \array_map(static fn (string $code): TaxComponent => $components->ofCodeInCompany($code, $company->getId()) ?? throw new \LogicException($code), $taxCodes);
 
         return new InvoiceLineDetails(null, 'Pièce', '1', $unit, '1', null, $taxes);
     }

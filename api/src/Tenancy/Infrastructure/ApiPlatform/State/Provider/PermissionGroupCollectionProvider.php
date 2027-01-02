@@ -30,6 +30,6 @@ final readonly class PermissionGroupCollectionProvider implements ProviderInterf
     {
         $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
 
-        return array_map(static fn (PermissionGroup $group) => PermissionGroupResource::of($group), $this->permissions->groups());
+        return \array_map(static fn (PermissionGroup $group) => PermissionGroupResource::of($group), $this->permissions->groups());
     }
 }

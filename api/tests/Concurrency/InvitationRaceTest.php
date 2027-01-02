@@ -74,8 +74,8 @@ final class InvitationRaceTest extends ApiTestCase
             'invitation' => $this->invitationId, 'tokens' => [$this->token->raw, $this->token->raw], 'email' => $this->email, 'password' => 'a-long-enough-password-'.bin2hex(random_bytes(6)),
         ]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertStringContainsString($refused, $outcomes[1]->message, $said);
         $connection = $this->em()->getConnection();
         $company = $this->company->getId()->toRfc4122();
@@ -99,8 +99,8 @@ final class InvitationRaceTest extends ApiTestCase
             'invitation' => '', 'tokens' => ['', ''], 'email' => 'first-'.bin2hex(random_bytes(6)).'@twes.local', 'password' => '',
         ]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::OK], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertSame(1, Rows::int($this->em()->getConnection()->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ? AND accepted_at IS NULL', [$company->getId()->toRfc4122()])), 'the invitations still open');
     }
 
@@ -135,8 +135,8 @@ final class InvitationRaceTest extends ApiTestCase
             'invitation' => $sent[0], 'tokens' => [$tokens[0], $tokens[1] ?? $tokens[0]], 'email' => '', 'password' => 'a-long-enough-password-'.bin2hex(random_bytes(6)),
         ]);
 
-        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
-        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        $said = implode("\n", \array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], \array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
         self::assertStringContainsString('InvitationNotUsable', $outcomes[1]->message, $said);
         $connection = $this->em()->getConnection();
         $id = $company->getId()->toRfc4122();

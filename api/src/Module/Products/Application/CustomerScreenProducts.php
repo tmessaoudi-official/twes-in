@@ -36,10 +36,10 @@ final readonly class CustomerScreenProducts
         $products = $this->products->pick($company->getId(), $words, $this->shown);
         $photos = [] === $products ? [] : $this->photos->mainPhotoIdsOf(
             $company->getId(),
-            array_map(static fn (Product $product): Uuid => $product->getId(), $products),
+            \array_map(static fn (Product $product): Uuid => $product->getId(), $products),
         );
 
-        return array_map(fn (Product $product): array => $this->row($product, $photos[$product->getId()->toRfc4122()] ?? null), $products);
+        return \array_map(fn (Product $product): array => $this->row($product, $photos[$product->getId()->toRfc4122()] ?? null), $products);
     }
 
     /** @return array{id: string, name: string, reference: string, barcode: string|null, finalPrice: string, photoId: string|null} */

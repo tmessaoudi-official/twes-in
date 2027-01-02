@@ -89,7 +89,7 @@ final readonly class DoctrinePaymentInstrumentRepository implements PaymentInstr
         if ([] !== $search->customers) {
             // A customer's instruments are also those made out to a customer merged into it.
             $query->andWhere(KeptRecords::askedDql('c', Customer::class, ':customerIds'))
-                ->setParameter('customerIds', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
+                ->setParameter('customerIds', \array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customers), ArrayParameterType::STRING);
         }
         Intervals::days($query, 'i.dueOn', 'due', $search->dueOn);
         Intervals::amounts($query, 'i.amount', 'amount', $search->amount);

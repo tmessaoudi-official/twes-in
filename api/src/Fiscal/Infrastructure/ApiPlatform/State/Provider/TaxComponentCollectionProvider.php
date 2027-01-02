@@ -33,6 +33,6 @@ final readonly class TaxComponentCollectionProvider implements ProviderInterface
 
         $printed = $this->presets->get($company->getFiscalPreset())->invoiceFields;
 
-        return array_map(static fn (TaxComponent $component) => TaxComponentResource::of($component, $printed), $this->manage->list($company));
+        return \array_map(static fn (TaxComponent $component) => TaxComponentResource::of($component, $printed), $this->manage->list($company));
     }
 }

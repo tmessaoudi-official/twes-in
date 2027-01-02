@@ -250,7 +250,7 @@ final class VendorResource
         $resource->toCheck = $mark->marked;
         $resource->checkNote = $mark->note;
         $resource->nameDoubtful = $vendor->isNameDoubtful();
-        $resource->checkReasons = array_map(static fn (VendorCheckReason $reason): string => $reason->value, $vendor->checkReasons());
+        $resource->checkReasons = \array_map(static fn (VendorCheckReason $reason): string => $reason->value, $vendor->checkReasons());
         $resource->defaultExpenseCategoryId = $profile->defaultExpenseCategoryId?->toRfc4122();
         $kept = $vendor->getMergedInto();
         $resource->mergedInto = null === $kept ? null : ['id' => $kept->getId()->toRfc4122(), 'number' => $kept->getNumber(), 'name' => $kept->getProfile()->name];

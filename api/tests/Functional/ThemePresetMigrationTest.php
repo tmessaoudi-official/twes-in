@@ -70,7 +70,7 @@ final class ThemePresetMigrationTest extends ApiTestCase
     /** @return list<mixed> */
     private function presetsOf(string $userId): array
     {
-        return array_map(
+        return \array_map(
             static fn (mixed $value): mixed => json_decode(\is_string($value) ? $value : 'null', true),
             $this->em()->getConnection()->fetchFirstColumn("SELECT value FROM setting WHERE level = 'user' AND level_id = ? AND key = 'presentation.theme-preset'", [$userId]),
         );

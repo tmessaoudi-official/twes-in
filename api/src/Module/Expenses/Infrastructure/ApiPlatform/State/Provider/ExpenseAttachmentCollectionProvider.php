@@ -32,7 +32,7 @@ final readonly class ExpenseAttachmentCollectionProvider implements ProviderInte
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ExpensePermission::READ);
 
         try {
-            return array_map(ExpenseAttachmentResource::of(...), $this->manage->attachments($company, CompanyPath::identifier($uriVariables, 'expenseId')));
+            return \array_map(ExpenseAttachmentResource::of(...), $this->manage->attachments($company, CompanyPath::identifier($uriVariables, 'expenseId')));
         } catch (ExpenseNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

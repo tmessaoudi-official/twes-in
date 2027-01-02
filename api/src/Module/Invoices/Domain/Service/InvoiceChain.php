@@ -65,7 +65,7 @@ final class InvoiceChain
             'totalTax' => self::scaled($document['totalTax'], self::AMOUNT_SCALE),
             'totalGross' => self::scaled($document['totalGross'], self::AMOUNT_SCALE),
             'withholding' => self::scaled($document['withholding'], self::AMOUNT_SCALE),
-            'lines' => array_map(static fn (array $line): array => [
+            'lines' => \array_map(static fn (array $line): array => [
                 'position' => $line['position'],
                 'description' => $line['description'],
                 'quantity' => self::scaled($line['quantity'], self::AMOUNT_SCALE),

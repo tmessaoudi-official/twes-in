@@ -83,7 +83,7 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
         $establishments = array_values(array_filter($this->establishments->ofCompany($company->getId()), static fn (Establishment $establishment): bool => $establishment->mayBeNamed(($points[$establishment->getId()->toRfc4122()] ?? null)?->getEstablishment())));
         usort($establishments, static fn (Establishment $a, Establishment $b): int => strcmp($a->getCode(), $b->getCode()));
 
-        return array_map(static fn (Establishment $establishment): array => [$establishment, $points[$establishment->getId()->toRfc4122()] ?? null], $establishments);
+        return \array_map(static fn (Establishment $establishment): array => [$establishment, $points[$establishment->getId()->toRfc4122()] ?? null], $establishments);
     }
 
     /**

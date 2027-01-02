@@ -74,7 +74,7 @@ final readonly class SettingCollectionProvider implements ProviderInterface
         // The platform chain is its operators' (/api/platform/settings), so a company asking for it asked for nothing.
         $known = \is_string($chain) ? SettingChain::tryFrom($chain) : null;
         if (null === $known || !\in_array($known, SettingChain::ofCompanies(), true)) {
-            throw new BadRequestHttpException(\sprintf('chain: expected one of %s.', implode(', ', array_map(static fn (SettingChain $one): string => $one->value, SettingChain::ofCompanies()))));
+            throw new BadRequestHttpException(\sprintf('chain: expected one of %s.', implode(', ', \array_map(static fn (SettingChain $one): string => $one->value, SettingChain::ofCompanies()))));
         }
 
         return [$known];

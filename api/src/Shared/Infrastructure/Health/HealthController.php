@@ -82,7 +82,7 @@ final readonly class HealthController
                 'build' => $this->build(),
                 'deployment' => $this->releaseOnly() ? null : self::given($this->deployment),
                 'statusUrl' => $reachable ? $this->statusUrl() : null,
-                'passkeys' => ['places' => array_map(static fn (PasskeyPlace $place): array => ['host' => $place->host, 'address' => $place->address], $this->passkeyHost->places())],
+                'passkeys' => ['places' => \array_map(static fn (PasskeyPlace $place): array => ['host' => $place->host, 'address' => $place->address], $this->passkeyHost->places())],
                 'web' => [
                     'errorReportsPerPage' => $this->errorReportsPerPage,
                     'errorReportBytes' => $this->errorReportBytes,

@@ -157,7 +157,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             foreach ($removal->recordIds() as $id) {
                 $this->audit->record(new AuditEntry($removal->getSubject(), $id, $removal->getSubject().($merge ? '.merge_undone' : '.restored'), $actorUserId, [], $company->getId()));
             }
-            $placed = array_map(static fn (RecordReference $reference): string => $reference->table.'.'.$reference->column, array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Placed === $reference->onDelete));
+            $placed = \array_map(static fn (RecordReference $reference): string => $reference->table.'.'.$reference->column, array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Placed === $reference->onDelete));
             foreach ($left as $links) {
                 if (\in_array($links['table'].'.'.$links['column'], $placed, true)) {
                     $this->saying->said(new Effect(self::PLACED_NOT_RESTORED, $removal->getId(), $links));
@@ -167,11 +167,11 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             }
             // A link the delete emptied, written back or not, changed rows of another table that no audit entry names.
             $emptied = [...array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onDelete, [RecordUse::Cleared, RecordUse::Placed], true)), ...$this->catalogue->ofAliases($removal->getSubject())];
-            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($emptied, static fn (RecordReference $reference): bool => $reference->table !== $removal->getSubject()))) as $table) {
+            foreach (array_unique(\array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($emptied, static fn (RecordReference $reference): bool => $reference->table !== $removal->getSubject()))) as $table) {
                 $this->liveChanges->stage(new LiveChange($table, null, $removal->getSubject().'.restored', $actorUserId, $company->getId()));
             }
             if ($merge) {
-                foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true)))) as $table) {
+                foreach (array_unique(\array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true)))) as $table) {
                     if ($table !== $removal->getSubject()) {
                         $this->liveChanges->stage(new LiveChange($table, null, $removal->getSubject().'.merge_undone', $actorUserId, $company->getId()));
                     }

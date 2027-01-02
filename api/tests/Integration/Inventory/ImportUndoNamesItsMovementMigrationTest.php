@@ -55,7 +55,7 @@ final class ImportUndoNamesItsMovementMigrationTest extends KernelTestCase
         $second = $second->getId()->toRfc4122();
         self::assertSame(
             [$second, $second, null, null, null, null],
-            array_map(static fn (StockMovement $movement): mixed => $connection->fetchOne('SELECT reverses_source_id FROM stock_movement WHERE id = ?', [$movement->getId()->toRfc4122()]), [$undo, $redo, $typed, $first, $dearer, $later]),
+            \array_map(static fn (StockMovement $movement): mixed => $connection->fetchOne('SELECT reverses_source_id FROM stock_movement WHERE id = ?', [$movement->getId()->toRfc4122()]), [$undo, $redo, $typed, $first, $dearer, $later]),
         );
     }
 
@@ -77,7 +77,7 @@ final class ImportUndoNamesItsMovementMigrationTest extends KernelTestCase
         [$first, $second] = [$first->getId()->toRfc4122(), $second->getId()->toRfc4122()];
         self::assertSame(
             [$second, $first, $first, $first],
-            array_map(static fn (StockMovement $movement): mixed => $connection->fetchOne('SELECT reverses_source_id FROM stock_movement WHERE id = ?', [$movement->getId()->toRfc4122()]), [...$undos, $back, $again]),
+            \array_map(static fn (StockMovement $movement): mixed => $connection->fetchOne('SELECT reverses_source_id FROM stock_movement WHERE id = ?', [$movement->getId()->toRfc4122()]), [...$undos, $back, $again]),
         );
     }
 

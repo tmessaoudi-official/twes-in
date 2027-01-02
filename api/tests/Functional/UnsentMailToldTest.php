@@ -80,7 +80,7 @@ final class UnsentMailToldTest extends ApiTestCase
     /** @return list<array{string, array<mixed>}> */
     private function told(): array
     {
-        return array_map(static function (array $row): array {
+        return \array_map(static function (array $row): array {
             self::assertIsString($row['recipient_id']);
             self::assertIsString($row['payload']);
             $payload = json_decode($row['payload'], true);

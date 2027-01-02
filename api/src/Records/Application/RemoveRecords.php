@@ -105,7 +105,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
                 throw new RecordsInUse($records);
             }
 
-            $items = array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $chosen);
+            $items = \array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $chosen);
             // The record first: every row copied names it.
             $now = $this->clock->now();
             $removal = new RecordRemoval(Uuid::v7(), $company, $subject->table, $items, $actorUserId, $now, $this->windows->keptFrom($company, $now));
@@ -160,7 +160,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             // An import's undo takes only what nothing names: a link that only sets something up keeps the record too,
             // whatever the company's deletes do with those.
             $usedBy = [...self::of($naming, RecordUse::Uses), ...self::of($naming, RecordUse::Cleared)];
-            $byImport = array_map(static fn (RecordReference $reference): RecordReference => $reference->rowsOfImport($runId->toRfc4122()), array_values(array_filter($naming, static fn (RecordReference $reference): bool => null !== $reference->importRunColumn)));
+            $byImport = \array_map(static fn (RecordReference $reference): RecordReference => $reference->rowsOfImport($runId->toRfc4122()), array_values(array_filter($naming, static fn (RecordReference $reference): bool => null !== $reference->importRunColumn)));
             // A record kept names others as any row does: what it names is kept too, until nothing more is. The rows among
             // those still going are left out of each count, since they go with them.
             $using = [];

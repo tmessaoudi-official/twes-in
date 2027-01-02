@@ -50,7 +50,7 @@ final class KeepProductHomesTest extends TestCase
         $locations = new InMemoryStockLocations();
         $manage = new ManageStockLocations($locations, new InMemoryStockMovements(), $establishments, new InMemoryAuditTrail($transactions), $clock, $transactions, new InMemoryRecordVersions());
         $site = $manage->defaultOf($main);
-        [$first, $second] = array_map(static fn (string $code) => $manage->create($company, $main->getId(), $site->getId(), StockLocationKind::Rack, $code, 'Rayon '.$code, null), ['R1', 'R2']);
+        [$first, $second] = \array_map(static fn (string $code) => $manage->create($company, $main->getId(), $site->getId(), StockLocationKind::Rack, $code, 'Rayon '.$code, null), ['R1', 'R2']);
         $products = new InMemoryProducts();
         $product = Product::create($company, 'ART-001', new ProductDetails('Portable', null, ProductKind::Goods, '1250'), Unit::create($company, 'C62', 'Pièce', 0, 1, $now), null, [], $now);
         $products->save($product);
@@ -79,6 +79,6 @@ final class KeepProductHomesTest extends TestCase
 
         new KeepProductHomes($homes, $locations, $products, $held, new InMemoryAuditTrail($transactions), $clock, $transactions)->set($company, $product->getId(), $second->getId(), null);
 
-        self::assertSame(['R2', 'R1'], array_map(static fn (ProductHomeLocation $home): string => $home->getLocation()->getCode(), $homes->ofProduct($product->getId(), $company->getId())));
+        self::assertSame(['R2', 'R1'], \array_map(static fn (ProductHomeLocation $home): string => $home->getLocation()->getCode(), $homes->ofProduct($product->getId(), $company->getId())));
     }
 }

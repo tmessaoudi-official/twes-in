@@ -37,7 +37,7 @@ final readonly class PlacesForOrders implements ReceivingPlaces
             static fn (StockLocation $location): bool => $location->getEstablishment()->getId()->equals($establishmentId),
         );
 
-        return array_values(array_map(static fn (StockLocation $location): ReceivingPlace => new ReceivingPlace(
+        return array_values(\array_map(static fn (StockLocation $location): ReceivingPlace => new ReceivingPlace(
             $location->getId(),
             $location->getParent()?->getId(),
             $location->getCode(),
@@ -56,7 +56,7 @@ final readonly class PlacesForOrders implements ReceivingPlaces
         foreach ($this->products->ofIdsInCompany($productIds, $company->getId()) as $product) {
             $kept[$product->getId()->toRfc4122()] = $product->standingFor();
         }
-        $homes = $this->homes->ofProducts(array_values(array_map(static fn (Product $product): Uuid => $product->getId(), $kept)), $company->getId());
+        $homes = $this->homes->ofProducts(array_values(\array_map(static fn (Product $product): Uuid => $product->getId(), $kept)), $company->getId());
         $found = [];
         foreach ($kept as $asked => $product) {
             foreach ($homes[$product->getId()->toRfc4122()] ?? [] as $home) {

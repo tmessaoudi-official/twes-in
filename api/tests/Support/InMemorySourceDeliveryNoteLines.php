@@ -33,7 +33,7 @@ final class InMemorySourceDeliveryNoteLines implements SourceDeliveryNoteLines
 
     public function ofIds(array $lineIds, Uuid $companyId): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
+        $wanted = \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $lineIds);
 
         return array_filter($this->lines, static fn (string $id): bool => \in_array($id, $wanted, true), \ARRAY_FILTER_USE_KEY);
     }

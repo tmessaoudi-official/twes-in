@@ -48,7 +48,7 @@ final readonly class ReminderSettings implements DeclaresSettings
         if (1 !== preg_match(self::STAGES_PATTERN, $written)) {
             return [];
         }
-        $days = array_values(array_unique(array_filter(array_map(intval(...), explode(',', $written)), static fn (int $day): bool => $day > 0)));
+        $days = array_values(array_unique(array_filter(\array_map(\intval(...), explode(',', $written)), static fn (int $day): bool => $day > 0)));
         sort($days);
 
         return $days;

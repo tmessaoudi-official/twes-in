@@ -144,7 +144,7 @@
     "brianium/paratest": "^7.31.0",
     "dama/doctrine-test-bundle": ">=8.8.0",
     "doctrine/doctrine-fixtures-bundle": "^4.3",
-    "friendsofphp/php-cs-fixer": ">=3.95.33",
+    "friendsofphp/php-cs-fixer": ">=3.96.3",
     "phpstan/extension-installer": ">=1.4.4",
     "phpstan/phpstan": ">=2.4.1",
     "phpstan/phpstan-doctrine": ">=2.1.10",

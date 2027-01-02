@@ -199,7 +199,7 @@ class DeliveryNoteLine implements CompanyOwned
             $this->quantity,
             $this->unit->getId()->toRfc4122(),
             $this->unitPriceNet,
-            array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
+            \array_map(static fn (DeliveryNoteLineTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $this->getTaxes()),
             $this->lotCode,
             $this->sourceQuoteLineId?->toRfc4122(),
             $this->sourceInvoiceLineId?->toRfc4122(),

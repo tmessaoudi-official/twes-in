@@ -112,7 +112,7 @@ final readonly class RecordCatalogue
      */
     public function counted(string $subject): array
     {
-        return array_map(fn (RecordReference $reference): RecordReference => $this->heldByAliases($reference) ? $reference->leavingAliasesOut() : $reference, $this->naming($subject));
+        return \array_map(fn (RecordReference $reference): RecordReference => $this->heldByAliases($reference) ? $reference->leavingAliasesOut() : $reference, $this->naming($subject));
     }
 
     /**
@@ -123,7 +123,7 @@ final readonly class RecordCatalogue
      */
     public function ofAliases(string $subject): array
     {
-        return array_map(static fn (RecordReference $reference): RecordReference => $reference->ofAliasesAlone(), array_values(array_filter($this->naming($subject), $this->heldByAliases(...))));
+        return \array_map(static fn (RecordReference $reference): RecordReference => $reference->ofAliasesAlone(), array_values(array_filter($this->naming($subject), $this->heldByAliases(...))));
     }
 
     private function heldByAliases(RecordReference $reference): bool

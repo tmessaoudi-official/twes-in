@@ -88,7 +88,7 @@ final class UnauthenticatedSweepTest extends ApiTestCase
     {
         /** @var array{security: array{access_control: list<array{path: string, roles: string}>}} $config */
         $config = Yaml::parseFile(__DIR__.'/../../config/packages/security.yaml');
-        $public = array_values(array_map(
+        $public = array_values(\array_map(
             static fn (array $rule): string => $rule['path'],
             array_filter($config['security']['access_control'], static fn (array $rule): bool => 'PUBLIC_ACCESS' === $rule['roles']),
         ));

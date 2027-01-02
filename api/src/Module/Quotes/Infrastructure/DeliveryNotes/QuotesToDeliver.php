@@ -60,11 +60,11 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
         if ([] === $quotes) {
             return [];
         }
-        $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes));
-        $standing = $this->invoices->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
+        $deposits = $this->invoices->depositsOf($company, \array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes));
+        $standing = $this->invoices->standing($company, array_values(array_filter(\array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
         $out = $this->invoices->goodsAlreadyOut($company, $quotes);
 
-        return array_map(static fn (Quote $quote): QuoteToDeliver => self::told($quote, $deposits[$quote->getId()->toRfc4122()] ?? [], $standing, $out), $quotes);
+        return \array_map(static fn (Quote $quote): QuoteToDeliver => self::told($quote, $deposits[$quote->getId()->toRfc4122()] ?? [], $standing, $out), $quotes);
     }
 
     /**
@@ -89,7 +89,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
             $invoice?->number,
             null !== $discount && 0 !== Decimal::of($discount)->compare(0),
             [] !== array_filter($deposits, static fn (QuoteDeposit $deposit): bool => $deposit->stands),
-            array_map(static fn (QuoteLine $line): QuoteLineToDeliver => new QuoteLineToDeliver(
+            \array_map(static fn (QuoteLine $line): QuoteLineToDeliver => new QuoteLineToDeliver(
                 $line->getId(),
                 $line->getPosition(),
                 $line->getProduct(),
@@ -97,7 +97,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
                 $line->getQuantity(),
                 $line->getUnit(),
                 $line->getUnitPriceNet(),
-                array_map(static fn (QuoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
+                \array_map(static fn (QuoteLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
                 $line->getDiscountRate(),
                 $line->getDiscountAmount(),
                 $out[$line->getId()->toRfc4122()] ?? '0.000',

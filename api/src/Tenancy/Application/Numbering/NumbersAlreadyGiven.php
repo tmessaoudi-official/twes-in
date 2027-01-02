@@ -77,7 +77,7 @@ final readonly class NumbersAlreadyGiven
     private function met(\Closure $nextOn, Company $company, string $documentType, NumberFormat $format, string $establishmentCode): ?array
     {
         $today = $this->today($company);
-        $months = array_filter(array_map(static fn (NumberingSeries $one): ?\DateTimeImmutable => $one->getDocumentType() === $documentType ? $one->furthestMonth() : null, $this->series->ofCompany($company->getId())));
+        $months = array_filter(\array_map(static fn (NumberingSeries $one): ?\DateTimeImmutable => $one->getDocumentType() === $documentType ? $one->furthestMonth() : null, $this->series->ofCompany($company->getId())));
         $last = null;
         $met = null;
         foreach ($format->daysPrintedAgain($today, [] === $months ? null : max($months)) as $day) {

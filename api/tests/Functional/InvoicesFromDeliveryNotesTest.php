@@ -175,7 +175,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertCount(2, $drafts);
         self::assertSame(
             [[$this->customerId, 'draft', 2], [$otherCustomer, 'draft', 1]],
-            array_map(fn (mixed $id): array => [
+            \array_map(fn (mixed $id): array => [
                 $this->em()->getConnection()->fetchOne('SELECT customer_id::text FROM invoice WHERE id = ?', [$id]),
                 $this->em()->getConnection()->fetchOne('SELECT status FROM invoice WHERE id = ?', [$id]),
                 $this->em()->getConnection()->fetchOne('SELECT count(*) FROM invoice_line WHERE invoice_id = ?', [$id]),
@@ -372,7 +372,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(
             [[$goods, '10.000', '6.000', '4.000'], [$transport, '4.000', '4.000', '0.000']],
-            array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'lineId'), array_column($this->arrayAt($this->json(), 'lines'), 'quantity'), array_column($this->arrayAt($this->json(), 'lines'), 'invoiced'), array_column($this->arrayAt($this->json(), 'lines'), 'left')),
+            \array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'lineId'), array_column($this->arrayAt($this->json(), 'lines'), 'quantity'), array_column($this->arrayAt($this->json(), 'lines'), 'invoiced'), array_column($this->arrayAt($this->json(), 'lines'), 'left')),
             'what a draft holds is already taken',
         );
 
@@ -727,7 +727,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertSame(['SN-7', null], array_column($lines, 'lotCode'));
         self::assertSame(['serial', 'serial'], array_column($lines, 'productTracking'));
 
-        $echo = array_map(static fn (mixed $line): array => array_diff_key(\is_array($line) ? $line : [], ['net' => true]), $lines);
+        $echo = \array_map(static fn (mixed $line): array => array_diff_key(\is_array($line) ? $line : [], ['net' => true]), $lines);
         $this->sendJson('PUT', $this->invoicePath($this->stringAt($invoice, 'id')), [...$this->invoiceBody($invoice), 'lines' => $echo]);
         self::assertResponseIsSuccessful();
         self::assertSame(['SN-7', null], array_column($this->arrayAt($this->json(), 'lines'), 'lotCode'), 'what was read is saved back as it was');
@@ -858,7 +858,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
     {
         $ids = $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM delivery_note_line WHERE delivery_note_id = ? ORDER BY position', [$noteId]);
 
-        return array_map(static fn (mixed $id): string => \is_string($id) ? $id : '', $ids);
+        return \array_map(static fn (mixed $id): string => \is_string($id) ? $id : '', $ids);
     }
 
     /**

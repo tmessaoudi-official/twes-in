@@ -65,7 +65,7 @@ final class ExpenseBillTest extends TestCase
             'TVA7' => ['percentage_line', '7.000', '500.000', '35.000', null],
             'TIMBRE' => ['fixed_document', null, null, '1.000', null],
         ], $this->taxes($expense), 'FODEC enters the 19 % base; the stamp is in no base');
-        self::assertSame([['1000.000', ['TVA19', 'FODEC']], ['500.000', ['TVA7']]], array_map(static fn ($line): array => [$line->getAmountNet(), $line->getTaxCodes()], $expense->getLines()));
+        self::assertSame([['1000.000', ['TVA19', 'FODEC']], ['500.000', ['TVA7']]], \array_map(static fn ($line): array => [$line->getAmountNet(), $line->getTaxCodes()], $expense->getLines()));
     }
 
     public function testAPrintedAmountReplacesTheWorkedOutOneWithinAMillimeALineAndNoFurther(): void
@@ -98,7 +98,7 @@ final class ExpenseBillTest extends TestCase
         $expense->pay(PaymentMethod::Transfer, new \DateTimeImmutable('2026-09-12'), new \DateTimeImmutable('2026-09-15'), $this->now, '1', 3, vendor: Vendor::create($this->acme, 'FRN-0001', new VendorProfile('Sotumag'), $this->now));
 
         self::assertSame(['1.000', '17.369', '1720.531'], [$expense->getWithholdingRate(), $expense->getWithholdingAmount(), $expense->getAmountPaid()], '12.019 on 1201.900 and 5.350 on 535.000; the stamp is handed over whole');
-        self::assertSame(['12.019', '5.350'], array_map(static fn (WithholdingOperation $operation): string => $operation->withheld('1.000', 3), $expense->getWithholdingOperations()));
+        self::assertSame(['12.019', '5.350'], \array_map(static fn (WithholdingOperation $operation): string => $operation->withheld('1.000', 3), $expense->getWithholdingOperations()));
     }
 
     public function testWhatNoVatTaxesIsAnOperationAtNoRate(): void
@@ -123,8 +123,8 @@ final class ExpenseBillTest extends TestCase
     {
         $expense = $this->expense(new ExpenseAmounts($lines($this), printed: ['FODEC' => $printed]));
 
-        self::assertSame($operations, array_map(static fn (WithholdingOperation $operation): array => [$operation->vatRate, $operation->amountExcludingVat, $operation->vat, $operation->amountIncludingVat], $expense->getWithholdingOperations()));
-        self::assertSame($expense->getWithholdingBase(), Decimal::format(Decimal::sum(array_map(static fn (WithholdingOperation $operation) => Decimal::of($operation->amountIncludingVat), $expense->getWithholdingOperations())), 3), 'the operations add up to the bill without its stamp');
+        self::assertSame($operations, \array_map(static fn (WithholdingOperation $operation): array => [$operation->vatRate, $operation->amountExcludingVat, $operation->vat, $operation->amountIncludingVat], $expense->getWithholdingOperations()));
+        self::assertSame($expense->getWithholdingBase(), Decimal::format(Decimal::sum(\array_map(static fn (WithholdingOperation $operation) => Decimal::of($operation->amountIncludingVat), $expense->getWithholdingOperations())), 3), 'the operations add up to the bill without its stamp');
     }
 
     /** @return iterable<string, array{\Closure(self): list<ExpenseAmountLine>, string, list<array{?string, string, string, string}>}> */

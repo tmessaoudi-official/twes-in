@@ -193,8 +193,8 @@ final class ProductMergeTest extends ApiTestCase
             $connection->insert('price_list_item', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'price_list_id' => $list, 'product_id' => $product, 'min_quantity' => 1, 'unit_price_net' => 10 + $index]);
             $connection->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'product', 'level_id' => $this->companyId().'/'.$product, 'key' => 'article.stock_tracking', 'value' => 0 === $index ? 'true' : 'false', 'updated_at' => '2026-10-20 08:00:00']);
         }
-        $before = array_map($this->ownOf(...), [$kept, ...$merged]);
-        $merges = array_map(fn (string $product): array => $this->merged($kept, [$product]), $merged);
+        $before = \array_map($this->ownOf(...), [$kept, ...$merged]);
+        $merges = \array_map(fn (string $product): array => $this->merged($kept, [$product]), $merged);
 
         $this->undone($merges[$undoneFirst]);
 
@@ -205,7 +205,7 @@ final class ProductMergeTest extends ApiTestCase
 
         $this->undone($merges[1 - $undoneFirst]);
 
-        self::assertSame($before, array_map($this->ownOf(...), [$kept, ...$merged]));
+        self::assertSame($before, \array_map($this->ownOf(...), [$kept, ...$merged]));
         self::assertSame([], $this->effects('records.merge_values_kept'));
     }
 
@@ -476,7 +476,7 @@ final class ProductMergeTest extends ApiTestCase
         $merge = $this->merged($kept, [$merged]);
 
         $this->getJson($this->path('product-categories'));
-        self::assertSame([[0, true]], array_map(static fn (array $row): array => [$row['productCount'] ?? null, $row['offersDelete'] ?? null], $this->jsonList()));
+        self::assertSame([[0, true]], \array_map(static fn (array $row): array => [$row['productCount'] ?? null, $row['offersDelete'] ?? null], $this->jsonList()));
         $this->getJson($this->path('product-substitution-groups'));
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->jsonList(), 'nor is it counted among what may replace another');
@@ -670,7 +670,7 @@ final class ProductMergeTest extends ApiTestCase
 
         $released = static fn (string $product): array => $connection->fetchAllKeyValue('SELECT code, released_by::text || released_at::text FROM stock_lot WHERE product_id = ? ORDER BY code', [$product]);
         self::assertSame($released($merged), $released($kept), 'by whom and when, as decided');
-        self::assertSame(['L-1' => true, 'L-2' => true, 'L-3' => false], array_map(static fn (mixed $by): bool => null !== $by, $released($kept)));
+        self::assertSame(['L-1' => true, 'L-2' => true, 'L-3' => false], \array_map(static fn (mixed $by): bool => null !== $by, $released($kept)));
     }
 
     /** A serial number is one piece: the product kept holding it already, the two pieces are the shop's to sort out. */
@@ -1200,7 +1200,7 @@ final class ProductMergeTest extends ApiTestCase
 
         $this->getJson($this->path('products?search=VIS-6'));
         self::assertResponseIsSuccessful();
-        self::assertNotContains($merged, array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
+        self::assertNotContains($merged, \array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
         $this->getJson($this->path("products/$merged"));
         self::assertResponseIsSuccessful();
         self::assertSame(['id' => $kept, 'reference' => 'VIS-6', 'name' => 'VIS-6'], $this->json()['mergedInto'] ?? null);
@@ -1221,8 +1221,8 @@ final class ProductMergeTest extends ApiTestCase
         $this->getJson($this->path("reports/sales-by-product?from=$today&to=$today"));
 
         self::assertResponseIsSuccessful();
-        $rows = array_map(static fn (mixed $row): mixed => \is_array($row) ? ($row['cells'] ?? null) : null, $this->arrayAt($this->json(), 'rows'));
-        self::assertSame(['VIS-6'], array_map(static fn (mixed $cells): mixed => \is_array($cells) ? ($cells['product'] ?? null) : null, $rows));
+        $rows = \array_map(static fn (mixed $row): mixed => \is_array($row) ? ($row['cells'] ?? null) : null, $this->arrayAt($this->json(), 'rows'));
+        self::assertSame(['VIS-6'], \array_map(static fn (mixed $cells): mixed => \is_array($cells) ? ($cells['product'] ?? null) : null, $rows));
         // The books keep the product the line named.
         self::assertSame($merged, $this->productOf('invoice_line', 'invoice_id', $invoice));
     }
@@ -1263,12 +1263,12 @@ final class ProductMergeTest extends ApiTestCase
             // The levels stand on the product kept too: its goods, beside the emptied place of the one merged away.
             $this->getJson($this->path("stock-levels?productId[]=$asked"));
             self::assertResponseIsSuccessful();
-            self::assertSame([['VIS-6', '4.000'], ['VIS-6B', '0.000']], array_map(static fn (array $row): array => [$row['productReference'], $row['quantity']], $this->jsonList()));
+            self::assertSame([['VIS-6', '4.000'], ['VIS-6B', '0.000']], \array_map(static fn (array $row): array => [$row['productReference'], $row['quantity']], $this->jsonList()));
 
             // A note validated before the merge keeps the product merged away, and asks the plan where its goods are.
             $this->getJson($this->path("stock-whereabouts?productId[]=$asked"));
             self::assertResponseIsSuccessful();
-            self::assertSame([[$asked, '4.000']], array_map(static fn (array $row): array => [$row['productId'], $row['quantity']], $this->jsonList()));
+            self::assertSame([[$asked, '4.000']], \array_map(static fn (array $row): array => [$row['productId'], $row['quantity']], $this->jsonList()));
         }
     }
 
@@ -1287,7 +1287,7 @@ final class ProductMergeTest extends ApiTestCase
         $this->getJson($this->path('watch/stock.running_out'));
         self::assertResponseIsSuccessful();
         // One sold in thirty days and one left: thirty days, the carry's leaving half being no sale.
-        self::assertSame([[$kept, '1.000', 30]], array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? $row['params']['onHand'] ?? null : null, \is_array($row['params'] ?? null) ? $row['params']['days'] ?? null : null], $this->jsonList()));
+        self::assertSame([[$kept, '1.000', 30]], \array_map(static fn (array $row): array => [$row['subjectId'] ?? null, \is_array($row['params'] ?? null) ? $row['params']['onHand'] ?? null : null, \is_array($row['params'] ?? null) ? $row['params']['days'] ?? null : null], $this->jsonList()));
     }
 
     /** « Pas vendu » reads the product kept with what was sold under the product merged into it, as the dead stock does. */
@@ -1509,10 +1509,10 @@ final class ProductMergeTest extends ApiTestCase
      */
     private function reportRows(array $columns): array
     {
-        return array_values(array_map(static function (mixed $row) use ($columns): array {
+        return array_values(\array_map(static function (mixed $row) use ($columns): array {
             $cells = \is_array($row) && \is_array($row['cells'] ?? null) ? $row['cells'] : [];
 
-            return array_map(static fn (string $column): mixed => $cells[$column] ?? null, $columns);
+            return \array_map(static fn (string $column): mixed => $cells[$column] ?? null, $columns);
         }, $this->arrayAt($this->json(), 'rows')));
     }
 

@@ -41,9 +41,9 @@ final readonly class ReadImportRuns
     {
         $window = new \DateInterval($this->undoableFor);
         $runs = $this->runs->since($company->getId(), $subjects, $this->clock->now()->sub($window));
-        $names = $this->names->namesOf(array_values(array_filter(array_map(static fn (ImportRun $run): ?Uuid => $run->getImportedBy(), $runs))));
+        $names = $this->names->namesOf(array_values(array_filter(\array_map(static fn (ImportRun $run): ?Uuid => $run->getImportedBy(), $runs))));
 
-        return array_map(
+        return \array_map(
             static fn (ImportRun $run): array => [
                 'run' => $run,
                 'by' => null === $run->getImportedBy() ? null : $names[$run->getImportedBy()->toRfc4122()] ?? null,

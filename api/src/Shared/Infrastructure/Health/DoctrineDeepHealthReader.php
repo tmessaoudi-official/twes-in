@@ -46,7 +46,7 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
         if (false === $marks) {
             throw new \RuntimeException(\sprintf('The start steps under %s cannot be listed.', $this->startStepsDirectory));
         }
-        $names = array_map(static fn (string $mark): string => basename($mark, '.failed'), $marks);
+        $names = \array_map(static fn (string $mark): string => basename($mark, '.failed'), $marks);
         sort($names);
 
         return $names;

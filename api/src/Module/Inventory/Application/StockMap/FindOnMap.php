@@ -88,7 +88,7 @@ final readonly class FindOnMap
             }
         }
 
-        return array_filter(array_map(\count(...), $wanted), static fn (int $count): bool => $count > 0);
+        return array_filter(\array_map(\count(...), $wanted), static fn (int $count): bool => $count > 0);
     }
 
     /**

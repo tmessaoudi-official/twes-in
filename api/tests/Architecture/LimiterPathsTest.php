@@ -84,7 +84,7 @@ final class LimiterPathsTest extends TestCase
         foreach ($spent as $limiter => $methods) {
             $declared = self::PATHS[$limiter]['spent'] ?? [];
             foreach (array_diff($methods, array_keys($declared)) as $method) {
-                $already = [] === $declared ? 'nothing yet' : implode(', ', array_map(static fn (string $m, string $f): string => "$m ($f)", array_keys($declared), $declared));
+                $already = [] === $declared ? 'nothing yet' : implode(', ', \array_map(static fn (string $m, string $f): string => "$m ($f)", array_keys($declared), $declared));
                 $wrong[] = "$method spends « $limiter », undeclared. Already on it: $already. A person's path spends them all from one budget: run every e2e crossing more than one of them, then declare it here with its family.";
             }
             foreach (array_diff(array_keys($declared), $methods) as $gone) {
@@ -172,7 +172,7 @@ final class LimiterPathsTest extends TestCase
         self::assertGreaterThanOrEqual(20, $injected, 'some twenty limiter factories are injected today: fewer found means the reading lost them');
         self::assertSame([], $untraced, 'a limiter factory is injected with #[Target(<its name>)], or this test cannot say what spends it');
 
-        return array_map(static function (array $methods): array {
+        return \array_map(static function (array $methods): array {
             sort($methods);
 
             return array_values(array_unique($methods));
@@ -198,6 +198,6 @@ final class LimiterPathsTest extends TestCase
         $config = Yaml::parseFile(self::LIMITERS);
         $limiters = \is_array($config) && \is_array($config['framework'] ?? null) && \is_array($config['framework']['rate_limiter'] ?? null) ? $config['framework']['rate_limiter'] : [];
 
-        return array_map(strval(...), array_keys($limiters));
+        return \array_map(\strval(...), array_keys($limiters));
     }
 }

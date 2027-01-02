@@ -114,7 +114,7 @@ final readonly class TakeBackStockMovement
     public function takeBackReceived(Company $company, array $receiptLineIds, ?Uuid $actorUserId, bool $costShown): void
     {
         $this->transactions->run(function () use ($company, $receiptLineIds, $actorUserId, $costShown): void {
-            $received = array_merge(...array_map(fn (Uuid $line): array => $this->movements->ofSource(StockMovement::SOURCE_RECEIPT, $line, $company->getId()), $receiptLineIds));
+            $received = array_merge(...\array_map(fn (Uuid $line): array => $this->movements->ofSource(StockMovement::SOURCE_RECEIPT, $line, $company->getId()), $receiptLineIds));
             if ([] === $received) {
                 return;
             }
@@ -156,7 +156,7 @@ final readonly class TakeBackStockMovement
     {
         $this->held($movements);
         $this->movements->readAgain(...$movements);
-        if ([] !== $this->movements->reversalsOf(array_map(static fn (StockMovement $movement): Uuid => $movement->getId(), $movements), $company->getId())) {
+        if ([] !== $this->movements->reversalsOf(\array_map(static fn (StockMovement $movement): Uuid => $movement->getId(), $movements), $company->getId())) {
             throw new StockMovementNotTakenBack('reversed', 'This movement was already taken back.');
         }
     }
