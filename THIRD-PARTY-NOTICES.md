@@ -496,7 +496,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @yuku-toolchain/win32-x64 | 0.27.0 | MIT | dev |
 | acorn | 8.19.2 | MIT | dev |
 | acorn-jsx | 5.3.2 | MIT | dev |
-| agent-base | 9.0.0 | MIT | dev |
+| agent-base | 9.0.1 | MIT | dev |
 | ajv | 6.15.1 | MIT | dev |
 | ajv | 8.20.0 | MIT | dev |
 | ajv-formats | 3.0.1 | MIT | dev |
@@ -617,7 +617,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | hosted-git-info | 10.1.1 | ISC | dev |
 | html-encoding-sniffer | 7.0.0 | MIT | dev |
 | htmlparser2 | 12.0.0 | MIT | dev |
-| https-proxy-agent | 9.1.0 | MIT | dev |
+| https-proxy-agent | 9.1.2 | MIT | dev |
 | iconv-lite | 0.7.4 | MIT | dev |
 | ignore | 5.3.2 | MIT | dev |
 | ignore | 7.0.18 | MIT | dev |
@@ -723,7 +723,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | prettier | 3.10.3 | MIT | dev |
 | proc-log | 7.0.0 | ISC | dev |
 | protobufjs | 7.6.6 | BSD-3-Clause | runtime |
-| proxy-agent-negotiate | 1.1.0 | MIT | dev |
+| proxy-agent-negotiate | 1.1.1 | MIT | dev |
 | punycode | 2.3.1 | MIT | dev |
 | qified | 0.13.4 | MIT | dev |
 | rc9 | 3.1.0 | MIT | dev |
