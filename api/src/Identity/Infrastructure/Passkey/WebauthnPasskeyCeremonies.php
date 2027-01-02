@@ -96,7 +96,7 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
 
     public function verifyRegistration(string $optionsJson, string $credentialJson): VerifiedPasskey
     {
-        // The library's credential denormalizer hands back the raw array when there is no `id`, rather than refusing it.
+        // An answer naming no passkey is refused before the library reads any of it.
         $this->credentialIdOf($credentialJson) ?? throw new PasskeyRefused();
 
         try {

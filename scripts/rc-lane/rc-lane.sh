@@ -16,8 +16,8 @@
 #   rc-lane.sh summary <out-dir>             <out-dir>/summary.md from steps.tsv (step, exit), versions.txt,
 #                                            deprecations.log and each step's <step>.log
 #
-# php-cs-fixer is not run: it refuses a PHP it does not know yet (« supports PHP syntax only up to PHP 8.5 »), which the
-# summary says. Exit 2: a usage or a refused input.
+# php-cs-fixer is not run: it reads how the code is laid out, which no PHP or Symfony changes, and refuses a PHP newer than
+# it knows, which the summary says. Exit 2: a usage or a refused input.
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
@@ -72,7 +72,7 @@ summary() {
       echo "Composer could not install the next Symfony, so the deprecations, PHPStan and the suite were not run."
     fi
     echo
-    echo "php-cs-fixer is not run here: it refuses a PHP it does not know yet."
+    echo "php-cs-fixer is not run here: it reads the layout alone, and refuses a PHP newer than it knows."
     echo
     if [[ -f "$dir/deprecations.log" ]]; then
       count=$(grep -c '^ \* ' "$dir/deprecations.log")

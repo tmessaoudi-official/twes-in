@@ -557,7 +557,7 @@ runs weekly, by hand, and on a push changing the dependencies. It copies `api/` 
 directory, never the tree, moves the copy to Symfony's next minor (`RC_SYMFONY`, default 8.3) on PHP's release candidate,
 then installs it, lists the container's deprecations, runs PHPStan and the suite on a database of its own (`twes_test_rc*`),
 and writes what each step gave to `var/rc-lane/summary.md`. It reports and never fails on what it finds: on GitHub a
-failed step is a warning on the run's page. php-cs-fixer is not run there, since it refuses a PHP it does not know yet.
+failed step is a warning on the run's page. php-cs-fixer is not run there: it reads the layout alone, and refuses a PHP newer than it knows.
 It runs the whole suite, so it takes the gate's lock: never beside a gate.
 
 `make check` is the quick look before them, in seconds rather than the gate's quarter of an hour: each tool is given

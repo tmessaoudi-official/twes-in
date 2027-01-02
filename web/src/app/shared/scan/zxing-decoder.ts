@@ -69,7 +69,7 @@ export function codeReader(
 
 /**
  * Fetches the WebAssembly now rather than with the first reading, so one that did not arrive is told from a frame that
- * cannot be read. The package keeps the failure and would answer it to every later reading: it is made to forget it.
+ * cannot be read. The package is made to forget a failed fetch, so the next reading asks for it anew.
  */
 async function fetchDecoder(zxing: Zxing): Promise<void> {
   try {
