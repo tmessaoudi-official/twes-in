@@ -3,7 +3,7 @@
 # and PSScriptAnalyzer. Microsoft ships PowerShell in a container only inside the .NET SDK image now
 # (https://learn.microsoft.com/powershell/scripting/install/powershell-in-docker); the PowerShell images still on MCR
 # stopped at 7.5.0. Pinned by digest, the .NET 11 image, PowerShell 7.7 (docs/UPDATE.md).
-FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute@sha256:7de6e0973ac8baa9af23acc32c63d6de85604c5ca4371b5af729264520033bd8
 
 ARG PSSCRIPTANALYZER_VERSION=1.25.0
 
