@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f2961f3cd61dba4a7c9cacc9f50d4b02",
+    "content-hash": "a6bd9d499f16ab0f11f1241a3a7c251b",
     "packages": [
         {
             "name": "api-platform/core",
@@ -2268,16 +2268,16 @@
         },
         {
             "name": "openspout/openspout",
-            "version": "v5.20.2",
+            "version": "v5.21.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openspout/openspout.git",
-                "reference": "7486ddcc183bd28f05c839c320c67009b4f8ef22"
+                "reference": "702253aa500c1c05dbc2370c387322940f19c505"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openspout/openspout/zipball/7486ddcc183bd28f05c839c320c67009b4f8ef22",
-                "reference": "7486ddcc183bd28f05c839c320c67009b4f8ef22",
+                "url": "https://api.github.com/repos/openspout/openspout/zipball/702253aa500c1c05dbc2370c387322940f19c505",
+                "reference": "702253aa500c1c05dbc2370c387322940f19c505",
                 "shasum": ""
             },
             "require": {
@@ -2348,7 +2348,7 @@
             ],
             "support": {
                 "issues": "https://github.com/openspout/openspout/issues",
-                "source": "https://github.com/openspout/openspout/tree/v5.20.2"
+                "source": "https://github.com/openspout/openspout/tree/v5.21.0"
             },
             "funding": [
                 {
@@ -2360,8 +2360,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-29T20:16:23+00:00",
-            "published-time": "2026-12-29T20:18:05+00:00"
+            "time": "2026-12-31T08:19:21+00:00",
+            "published-time": "2026-12-31T08:28:00+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -3360,16 +3360,16 @@
         },
         {
             "name": "spomky-labs/cbor-php",
-            "version": "3.5.1",
+            "version": "3.5.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Spomky-Labs/cbor-php.git",
-                "reference": "0fe47ba58ebba10c7748cdcca0ec69650dc669db"
+                "reference": "803cc0592deae69340e0f1834fc60a5b1252ddc0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Spomky-Labs/cbor-php/zipball/0fe47ba58ebba10c7748cdcca0ec69650dc669db",
-                "reference": "0fe47ba58ebba10c7748cdcca0ec69650dc669db",
+                "url": "https://api.github.com/repos/Spomky-Labs/cbor-php/zipball/803cc0592deae69340e0f1834fc60a5b1252ddc0",
+                "reference": "803cc0592deae69340e0f1834fc60a5b1252ddc0",
                 "shasum": ""
             },
             "require": {
@@ -3415,7 +3415,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Spomky-Labs/cbor-php/issues",
-                "source": "https://github.com/Spomky-Labs/cbor-php/tree/3.5.1"
+                "source": "https://github.com/Spomky-Labs/cbor-php/tree/3.5.2"
             },
             "funding": [
                 {
@@ -3427,8 +3427,8 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-23T15:14:15+00:00",
-            "published-time": "2026-12-24T22:22:43+00:00"
+            "time": "2026-12-31T16:23:27+00:00",
+            "published-time": "2026-12-31T16:27:47+00:00"
         },
         {
             "name": "spomky-labs/otphp",

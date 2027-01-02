@@ -51,7 +51,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | league/mime-type-detection | 1.17.0 | MIT | runtime |
 | monolog/monolog | 3.14.0 | MIT | runtime |
 | nikic/php-parser | 5.10.0 | BSD-3-Clause | dev |
-| openspout/openspout | 5.20.2 | MIT | runtime |
+| openspout/openspout | 5.21.0 | MIT | runtime |
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
 | phar-io/version | 3.2.1 | BSD-3-Clause | dev |
@@ -103,7 +103,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | sentry/sentry | 5.0.0 | MIT | runtime |
 | sentry/sentry-symfony | 6.0.0 | MIT | runtime |
 | spomky-labs/aes-key-wrap | 7.0.2 | MIT | runtime |
-| spomky-labs/cbor-php | 3.5.1 | MIT | runtime |
+| spomky-labs/cbor-php | 3.5.2 | MIT | runtime |
 | spomky-labs/otphp | 11.6.1 | MIT | runtime |
 | spomky-labs/pki-framework | 1.7.0 | MIT | runtime |
 | staabm/side-effects-detector | 1.0.6 | MIT | dev |
