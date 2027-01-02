@@ -175,7 +175,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | symfony/yaml | 8.2.3 | MIT | runtime |
 | twig/twig | 3.32.1 | BSD-3-Clause | runtime |
 | web-auth/cose-lib | 4.9.1 | MIT | runtime |
-| web-auth/webauthn-lib | 5.4.1 | MIT | runtime |
+| web-auth/webauthn-lib | 6.0.1 | MIT | runtime |
 | webmozart/assert | 2.6.0 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 

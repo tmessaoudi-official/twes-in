@@ -64,8 +64,6 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
 
     public function __construct(
         private PasskeyHost $host,
-        #[Autowire(param: 'app.product_name')]
-        private string $rpName,
         #[Autowire(param: 'app.mfa.pending_ttl')]
         string $pendingTtl,
     ) {
@@ -78,7 +76,7 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
     public function creationOptions(string $userHandle, string $userName, string $displayName, array $excludeCredentialIds): string
     {
         return $this->toJson(PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create($this->rpName, $this->host->current()),
+            PublicKeyCredentialRpEntity::create($this->host->current()),
             PublicKeyCredentialUserEntity::create($userName, $userHandle, $displayName),
             random_bytes(32),
             [PublicKeyCredentialParameters::createPk(self::ES256), PublicKeyCredentialParameters::createPk(self::RS256)],
