@@ -96,7 +96,7 @@ echo "deploy"
 d=$(repo); e=$(envfile)
 out=$(run "$d" --build "$e"); check "a clean release tag deploys" $? 0 "$out" "v2026.10.12.1"
 check "with the five files and the instance's own values" 0 0 "$(called)" "--env-file $e -f compose.yaml -f compose.prod.yaml -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml up -d --build --wait --remove-orphans"
-check "built as the version git says it is" 0 0 "$(called)" "API_BUILD_VERSION=2026."
+check "built as the version git says it is" 0 0 "$(called)" "API_BUILD_VERSION=$(TZ=Europe/Paris git -C "$d" log -1 --format=%cd --date=format-local:%Y.%m.%d).1 "
 
 d=$(repo); e=$(envfile); echo b > "$d/api/b.php"; git -C "$d" add -A; git -C "$d" commit -qm after
 out=$(run "$d" --build "$e"); check "a commit past the tag is refused" $? 1 "$out" "release tag"
